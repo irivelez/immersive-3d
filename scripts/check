@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() { printf 'Check failed: %s\n' "$1" >&2; exit 1; }
+
+git rev-parse --show-toplevel >/dev/null
+for file in AGENTS.md CLAUDE.md README.md .github/workflows/check.yml scripts/check; do
+  [[ -s "$file" ]] || fail "Missing or empty $file"
+done
+grep -Fxq '@AGENTS.md' CLAUDE.md || fail 'CLAUDE.md must import @AGENTS.md'
+
+product=false
+while IFS= read -r -d '' file; do
+  case "${file##*/}" in
+    .env.example) ;;
+    .env|.env.*|*.key|*.pem|*.p12|*.pfx|*.tfstate|*.tfstate.*)
+      fail "Do not track $file. Check for exposed credentials." ;;
+  esac
+  case "$file" in
+    AGENTS.md|CLAUDE.md|README.md|.gitignore|scripts/check|.github/*|docs/*) ;;
+    *) product=true ;;
+  esac
+done < <(git ls-files --cached --others --exclude-standard -z)
+
+if [[ -f scripts/test ]]; then
+  git ls-files --error-unmatch scripts/test >/dev/null 2>&1 || fail 'Stage scripts/test so a clean checkout can use it'
+  [[ -x scripts/test ]] || fail 'Make scripts/test executable'
+  exec ./scripts/test
+elif [[ "$product" == true ]]; then
+  fail 'Connect the product build and tests in scripts/test before merging'
+fi
+printf '%s\n' 'Template checks passed. No product files found yet.'

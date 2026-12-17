@@ -1,0 +1,6 @@
+{
+  "name": "Immersive 3D",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "node",
+  "postCreateCommand": "./scripts/setup"
+}

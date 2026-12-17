@@ -15,7 +15,7 @@ The setup requires npm registry and Playwright browser download access. A minima
 
 ## Verify the environment
 
-[GitHub Actions](../../actions/workflows/check.yml) runs `./scripts/check` on a clean Ubuntu runner for pull requests, pushes to `main` and manual runs. This installs the locked dependencies, type-checks the tests, bundles a Three.js import in memory with Vite and checks WebGL 2 in Chromium at desktop and touch-phone sizes. Software rendering checks compatibility in CI. It cannot measure real-device GPU performance.
+[GitHub Actions](https://github.com/irivelez/immersive-3d/actions/workflows/check.yml) runs `./scripts/check` on a clean Ubuntu runner for pull requests, pushes to `main` and manual runs. This installs the locked dependencies, type-checks the tests, bundles a Three.js import in memory with Vite and checks WebGL 2 in Chromium at desktop and touch-phone sizes. Software rendering checks compatibility in CI. It cannot measure real-device GPU performance.
 
 ## Where work belongs
 
