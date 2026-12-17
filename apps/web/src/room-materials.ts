@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bakedSurface } from './baked-surfaces'
 
 export function noise(seed: number) {
   return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296)
@@ -17,7 +18,7 @@ export function painted(width: number, height: number, draw: (p:CanvasRenderingC
 }
 
 // Stippled lime plaster. Keep the grain continuous both along and across the flutes.
-export function limestone() {
+function proceduralLimestone() {
   const random = noise(912)
   const map = painted(512,512,p => {
     p.fillStyle = '#dbc6ac'
@@ -35,6 +36,11 @@ export function limestone() {
       p.fillRect(random()*512,random()*512,1.2*random()+.3,1.6*random())
     }
   })
+  return map
+}
+
+export function limestone() {
+  const map = bakedSurface('lime') ?? proceduralLimestone()
   return new T.MeshLambertMaterial({map})
 }
 

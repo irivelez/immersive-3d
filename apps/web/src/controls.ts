@@ -1,7 +1,7 @@
 interface Actions {
   canWalk(): boolean
   move(direction: number): void
-  toggleWalk(): void
+  toggleWalk(x:number,y:number): void
   look(dx: number, dy: number): void
   action(): void
   escape(): void
@@ -102,7 +102,7 @@ export function createControls(canvas: HTMLElement, actions: Actions) {
     movePointer(event)
     const walk = drag && !drag.dragged && !drag.dial && actions.canWalk()
     releasePointer()
-    if (walk) actions.toggleWalk()
+    if (walk) actions.toggleWalk(event.clientX,event.clientY)
   }, options)
   const cancel = (event: PointerEvent) => {
     if (event.pointerId === drag?.id) releasePointer()

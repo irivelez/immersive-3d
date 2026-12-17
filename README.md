@@ -1,6 +1,6 @@
 # Alejandría · The Meridian Hall
 
-A browser visit to the Library of Alexandria imagined in 2026. Walk behind the reader in blue, measure a shadow and compare two accounts of Earth's circumference. See the [visit notes](docs/first-visit.md) for the controls, historical evidence, test results and limits.
+A browser visit to the Library of Alexandria imagined in 2026. Walk behind the reader in blue, measure a shadow and compare two accounts of Earth's circumference. The [daylight study](docs/daylight-study.md) adds a second encounter, shared illumination and an early start. The [first visit](docs/first-visit.md) records the earlier prototype.
 
 ## Run in the prepared workspace
 

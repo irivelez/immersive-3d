@@ -187,17 +187,22 @@ function mane() {
   map.magFilter=THREE.LinearFilter
   map.needsUpdate=true
   const hair = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
-    color:0x452825, roughness:.48, vertexColors:true, side:THREE.DoubleSide, map
+    color:0x4a3028, roughness:.52, vertexColors:true, side:THREE.DoubleSide, map
   }))
   const positions=geo.getAttribute('position')
-  const sway:number[]=[], bounce:number[]=[]
+  const sway:number[]=[], bounce:number[]=[], turn:number[]=[]
   for(let i=0;i<positions.count;i++) {
     const weight=pow(smoothstep(-positions.getY(i),-.008,.27),2)
-    sway.push(.023*weight,.004*weight,.007*weight)
-    bounce.push(.003*weight,.006*weight,.009*weight)
+    const x=positions.getX(i), z=positions.getZ(i)
+    sway.push(.021*weight,.003*weight,(.009-.075*x)*weight)
+    bounce.push(.002*weight,.006*weight,.009*weight)
+    // Locks over the shoulder lag behind the head. Keep their tips on the
+    // shoulder instead of sweeping with the full turn of the neck.
+    const hold=smoothstep(-positions.getY(i),.035,.18)
+    turn.push(-z*hold,0,x*hold)
   }
   geo.morphTargetsRelative=true
-  geo.morphAttributes.position=[new THREE.Float32BufferAttribute(sway,3),new THREE.Float32BufferAttribute(bounce,3)]
+  geo.morphAttributes.position=[sway,bounce,turn].map(data=>new THREE.Float32BufferAttribute(data,3))
   hair.updateMorphTargets()
   return hair
 }
@@ -211,5 +216,6 @@ export function createHead(parent:THREE.Object3D, skin:THREE.Material) {
     const morph=hair.morphTargetInfluences!
     morph[0] = walk*.84*sin(phase-1.2)+.08*sin(time*1.7)
     morph[1] = walk*.8*sin(2*phase-.85)+.12*sin(time*1.57)
+    morph[2] = .82*parent.rotation.y
   }
 }

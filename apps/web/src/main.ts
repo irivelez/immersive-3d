@@ -1,4 +1,8 @@
 import './style.css'
+import { readerTiming } from './gait'
+import { prepareSurfaces } from './baked-surfaces'
+import { prepareDaylight } from './daylight'
+import { createRoll } from './lost'
 import { createControls } from './controls'
 import { createSound } from './sound'
 import { createStage, type View } from './stage'
@@ -6,6 +10,7 @@ import { hall, type Phase } from './world'
 import { TARGET, survey } from './evidence'
 import { catalogue, el } from './catalogue'
 
+performance.mark('alex:module')
 const canvas=el<HTMLCanvasElement>('view')
 const guide=el<HTMLDialogElement>('guide')
 const dial=el<HTMLInputElement>('dial')
@@ -15,15 +20,47 @@ const visit=el('visit')
 const startCatalogue=catalogue()
 const sound=createSound()
 const preference=matchMedia('(prefers-reduced-motion: reduce)')
-const v:View={phase:'arrival',distance:0,mm:0,yaw:0,pitch:0,reduced:preference.matches,time:0,readerTime:0}
+const v:View={phase:'arrival',bounce:true,trial:5000,shelf:false,distance:0,mm:0,yaw:0,pitch:0,reduced:preference.matches,time:0,readerTime:0}
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v))
 let direction=0, leftDoor=false, dirty=true, cut=true
 let stage:ReturnType<typeof createStage>|undefined
-let animation=0, resetAtDoor=false
+let animation=0
 const near=()=>v.phase==='compare'||v.phase==='measure'
-const canWalk=()=>!near()&&!guide.open
+const canWalk=()=>!v.shelf&&!near()&&!guide.open&&!el<HTMLDialogElement>('study').open
 const still=()=>!stage||v.reduced
 const focusView=()=>canvas.focus({preventScroll:true})
+const discovery=el('discover')
+const indirect=el<HTMLInputElement>('indirect')
+const trial=el<HTMLInputElement>('arc')
+trial.addEventListener('input',()=>{v.trial=trial.valueAsNumber;redraw()})
+indirect.onchange=()=>{v.bounce=indirect.checked;redraw()}
+window.addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()==='g'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+      !v.shelf&&!guide.open&&!near()&&!el('study').matches('[open]')&&!(e.target instanceof HTMLInputElement)){
+    indirect.click()
+  }
+})
+function locate(){
+  discovery.hidden=near()||v.phase==='arrival'||(v.phase!=='table'&&(v.distance<10.75||v.distance>17.7))
+}
+let origin:HTMLElement
+const roll=createRoll(visit,()=>{
+  v.shelf=false
+  redraw(v.reduced)
+  hud()
+  if(origin&&!origin.hidden)origin.focus({preventScroll:true})
+  else focusView()
+},sound.rub)
+function shelf(from:HTMLElement){
+  origin=from
+  stop()
+  v.shelf=true
+  redraw(v.reduced)
+  roll.open()
+}
+discovery.onclick=()=>shelf(discovery)
+el('toRoll').onclick=()=>{ guide.close();shelf(el('help')) }
+
 
 function redraw(snap=false) {
   dirty=true
@@ -36,6 +73,7 @@ function orient(){
   hud()
 }
 function hud(){
+  locate()
   const atTable=v.phase==='table'
   const walking=direction!==0
   const atDoor=v.phase==='arrival'
@@ -79,14 +117,19 @@ function walk(dir:number){
   direction=dir
   phase(dir>0?'approach':'return')
 }
-function home(){
+function home(restart=true){
   direction=0
-  v.distance=v.readerTime=0
-  leftDoor=false
-  resetAtDoor=false
+  v.distance=0
+  if(restart){
+    v.readerTime=0
+    leftDoor=false
+    probe=0
+    v.trial=5000
+    startCatalogue(true)
+    roll.reset()
+    measure(0,false)
+  }
   orient()
-  probe=0
-  measure(0,false)
   phase('arrival')
   redraw(true)
   focusView()
@@ -96,7 +139,7 @@ function table(){
   v.distance=hall.length
   leftDoor=true
   // The stationary route cuts directly to the far end without a fly-through.
-  v.readerTime=Math.max(14,v.readerTime)
+  v.readerTime=Math.max(readerTiming.settled,v.readerTime)
   orient()
   phase('table')
   redraw(true)
@@ -140,7 +183,7 @@ function compare(){
   animation=v.time+1.8
 }
 function action(){
-  if(guide.open) return
+  if(guide.open||v.shelf) return
   if(v.phase==='table') return showMeasurement()
   if(v.phase==='measure') return compare()
   if(near())return
@@ -149,6 +192,7 @@ function action(){
   else walk(1)
 }
 function escape(){
+  if(v.shelf){roll.close();return}
   if(guide.open) {guide.close();return}
   if(v.phase==='compare')showMeasurement()
   else if(v.phase==='measure')table()
@@ -165,14 +209,17 @@ function look(x:number,y:number){
 const inputs=createControls(canvas,{
   canWalk:()=>canWalk()&&!!stage,
   move:walk,look,action,escape,stop,
-  toggleWalk:action,
-  canScrub:()=>v.phase==='measure'&&!guide.open,
+  toggleWalk:(x,y)=>{
+    if(!discovery.hidden&&stage?.pickShelf(x,y))shelf(discovery)
+    else action()
+  },
+  canScrub:()=>!v.shelf&&v.phase==='measure'&&!guide.open,
   scrub:(dx)=>setFromInput(probe+(stage?.dragLength(dx)??0))
 })
 el('go').onclick=()=>{focusView();action()}
 el('direct').onclick=table
 el('centre').onclick=()=>{orient();focusView()}
-el('back').onclick=()=>{if(still())home();else {focusView();orient();resetAtDoor=true;walk(-1)}}
+el('back').onclick=()=>{if(still())home(false);else {focusView();orient();walk(-1)}}
 el('leave').onclick=table
 el('exit').onclick=table
 el('again').onclick=()=>{setFromInput(0);showMeasurement()}
@@ -191,7 +238,7 @@ dial.onkeydown=e=>{
 el('help').onclick=()=>{stop();guide.showModal()}
 el('resume').onclick=()=>guide.close()
 el('restart').onclick=()=>{guide.close();home()}
-guide.onclose=()=>{ if(!near())focusView() }
+guide.onclose=()=>{ if(!near()&&!v.shelf)focusView() }
 reduce.checked=v.reduced
 function reduced(value:boolean){reduce.checked=v.reduced=value; if(!stage)reduce.checked=v.reduced=true;stop();redraw(true)}
 reduce.onchange=()=>reduced(reduce.checked)
@@ -217,7 +264,7 @@ function fallback(){
   if(!near()&&v.phase!=='arrival')v.phase='table'
   visit.classList.add('flat')
   el('flat').hidden=false
-  reduce.disabled=true
+  reduce.disabled=indirect.disabled=true
   reduced(true)
   hud()
 }
@@ -226,6 +273,16 @@ window.addEventListener('resize',()=>{stage?.resize();redraw(true)})
 
 let previous=0
 let lastDraw=-1
+let moved=false
+function ready(){
+  if(el('loading').hidden)return
+  canvas.tabIndex=0
+  el('loading').hidden=true
+  visit.dispatchEvent(new Event('alex:ready'))
+  // Submission and a later callback bound different work. Neither is display timing.
+  performance.mark(stage?'alex:interactive':'alex:illustrated')
+  requestAnimationFrame(()=>performance.mark('alex:next'))
+}
 function tick(now:number){
   const dt=previous ? clamp((now-previous)/1000,0,.4):0
   previous=now
@@ -235,13 +292,13 @@ function tick(now:number){
     if(leftDoor)v.readerTime+=dt
     if(direction){
       v.distance=clamp(v.distance+direction*hall.speed*dt,0,hall.length)
+      locate()
       el('progress').style.width=v.distance/hall.length*100+'%'
       if(direction===1&&v.distance===hall.length) {
         stop()
         phase('table')
       } else if(direction===-1&&v.distance===0) {
-        if(resetAtDoor)home()
-        else stop()
+        home(false)
       }
       redraw()
     }
@@ -251,6 +308,14 @@ function tick(now:number){
     const animated=v.time<animation||(!near()&&v.time-lastDraw>=1/30)
     if(stage && (dirty||(!v.reduced&&animated))) {
       stage.render(v,dt,cut||v.reduced)
+      if(lastDraw===-1){
+        performance.mark('alex:draw')
+        ready()
+      }
+      if(!moved&&v.phase==='approach'&&v.distance>0){
+        moved=true
+        performance.mark('alex:motion')
+      }
       lastDraw=v.time
       dirty=cut=false
     }
@@ -258,17 +323,25 @@ function tick(now:number){
   requestAnimationFrame(tick)
 }
 document.addEventListener('visibilitychange',()=>{previous=0})
-function start(){
+async function start(){
   try{
-    if(canvas.getContext('webgl2',{antialias:devicePixelRatio<1.5,powerPreference:'high-performance'}))stage=createStage(canvas)
+    if(canvas.getContext('webgl2',{antialias:devicePixelRatio<1.5,powerPreference:'high-performance'})){
+      await Promise.all([prepareDaylight(),prepareSurfaces()])
+      stage=createStage(canvas)
+    }
     else fallback()
+    performance.mark('alex:constructed')
     measure(0,false)
     hud()
+    // Consume the latest choice once, before drawing. A direct visit skips the arrival shot.
+    if(visit.dataset.intent==='direct')table()
+    else if(visit.dataset.intent==='go'){focusView();action()}
     tick(performance.now())
   }catch(error){
     console.error(error)
     fallback()
+    if(visit.dataset.intent&&v.phase==='arrival')table()
   }
-  el('loading').hidden=true
+  if(!stage)ready()
 }
 requestAnimationFrame(()=>requestAnimationFrame(start))

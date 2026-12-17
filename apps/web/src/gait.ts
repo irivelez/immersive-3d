@@ -2,9 +2,12 @@ import { hall } from './world'
 
 const {sin,cos,PI,min,max}=Math
 const clamp = (n:number,lo:number,hi:number) => min(hi,max(lo,n))
-const step=.54, first=.27, last=11.07
+const step=.54, first=step/2
 const turn=2.5, straight=-hall.shelfZ-hall.readerLead-turn, curve=turn*PI/2
 const endX=hall.shelfX-.55, length=straight+curve+endX-turn-hall.readerX
+// Snap the end of a roughly 1.32 second deceleration to a real footfall.
+// For the 15.037 m route this is the 24th contact, at 12.69 s.
+const last=first+step*Math.round((length/hall.speed+.66-first)/step)
 const braking=2*(last-length/hall.speed)
 
 // A line and a circular fillet meet the shelf at a right angle. Each planted
@@ -18,4 +21,5 @@ export function readerPath(t:number) {
   return {x,z,yaw}
 }
 
-export const readerTiming = { first, last, step }
+const touchA=last+.79, touchB=touchA+1.32, release=touchB+.67
+export const readerTiming = {first,last,step,touchA,touchB,release,settled:release+1.04}

@@ -47,7 +47,7 @@ function cord(radius:number, ...knots:Point[]) {
   return new TubeGeometry(new CatmullRomCurve3(knots.map(point)), knots.length*3, radius, 5)
 }
 
-export function createHand(parent:Object3D, side:-1|1, skin:Material):void {
+export function createHand(parent:Object3D, side:-1|1, skin:Material) {
   const grip = side < 0
   const palm = shape([
     [0,13,0,18,25], [0,1,0,21,28], [0,-13,0,20,30], [0,-31,0,19,34],
@@ -56,6 +56,7 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material):void {
   const flesh = [palm, pearl(-5*side,-41,-22,16,28,16)]
   // The index finger points a little farther than the remaining fingers.
   const lengths = [81,82,75,61]
+  const digitStates:{offset:number,open:Float32Array,closed:Float32Array}[]=[]
   for (let i=0; i<4; ++i) {
     const z = -25+i*17, f = 1-i*.065, span = lengths[i]!, bend = 9+i*8
     if (grip) {
@@ -69,12 +70,28 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material):void {
       ]))
     } else {
       const dy = 86 + span - i*3
-      flesh.push(shape([
+      const offset=flesh.reduce((n,g)=>n+g.getAttribute('position').count,0)
+      const finger=shape([
         [0,-69,z,10*f,10*f], [1,-85,z,10*f,9*f], [2,-100,z,8*f,8*f],
         [0,-115,z*1.08,8*f,8*f], [-.3*bend,-130,z*1.14,7*f,7*f],
         [-.7*bend,-dy+7,z*1.19,6.5*f,7*f], [-bend,-dy+2,z*1.2,5*f,6*f],
         [-bend-3,-dy,z*1.2,0,0],
-      ]))
+      ])
+      const open=new Float32Array(finger.getAttribute('position').array)
+      const closed=open.slice()
+      // Bend the distal joints toward the palm. The index relaxes during the
+      // walk, then straightens while the neighbouring fingers curl inward.
+      const angle=i===0?.63:.98+i*.095
+      for(let j=0;j<closed.length;j+=3) {
+        const y=closed[j+1]!+99
+        if(y>=0) continue
+        const x=closed[j]!-2
+        const a=Math.min(-y/43,1)*angle
+        closed[j]=2+x*Math.cos(a)+y*Math.sin(a)
+        closed[j+1]=-99+y*Math.cos(a)-x*Math.sin(a)
+      }
+      digitStates.push({offset,open,closed})
+      flesh.push(finger)
     }
   }
   flesh.push(grip ? shape([
@@ -96,9 +113,23 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material):void {
     mesh.scale.setScalar(.001)
     mesh.receiveShadow = true
     parent.add(mesh)
+    return mesh
   }
-  batch(flesh,skin,grip ? 'Papyrus grip' : 'Reading hand')
-  if (!grip) return
+  const hand=batch(flesh,skin,grip ? 'Papyrus grip' : 'Reading hand')
+  if (!grip) {
+    const vertices=hand.geometry.getAttribute('position')
+    let previous=NaN
+    return (extend:number) => {
+      if(extend===previous)return
+      previous=extend
+      for(const [i,{offset,open,closed}] of digitStates.entries()) {
+        const weight=i===0 ? 1-extend : .38+.62*extend
+        for(let j=0;j<open.length;j++) vertices.array[3*offset+j]=open[j]!+weight*(closed[j]!-open[j]!)
+      }
+      vertices.needsUpdate=true
+      hand.geometry.computeVertexNormals()
+    }
+  }
 
   const silver:BufferGeometry[] = []
   for (let i=0; i<22; ++i) {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hall } from './world'
 import { ARC, RECORDED, survey, TARGET } from './evidence'
 
@@ -25,7 +26,7 @@ function enamel(radius: number, pixels: number, paint: (c: Pen) => void) {
   c.resetTransform()
   c.globalCompositeOperation = 'source-atop'
   c.fillStyle = '#240e0526'
-  for (let i = 0; i < 5_000; i++) c.fillRect(random()*pixels, random()*pixels, .9, 1.4)
+  for (let i = 0; i < (pixels >= 512 ? 5_000 : 0); i++) c.fillRect(random()*pixels, random()*pixels, .9, 1.4)
   const map = new T.CanvasTexture(sheet)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -40,17 +41,49 @@ function arc(c: Pen, radius: number, color: string, width = 1, a = 0, b = turn) 
   c.stroke()
 }
 
-function metal(c: Pen, radius: number, colors: string[]) {
-  const g = c.createConicGradient(-.72, 0, 0)
-  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color))
-  c.fillStyle = g
+function metal(c: Pen, radius: number, color: string) {
+  c.fillStyle = color
   c.beginPath()
   c.arc(0, 0, radius, 0, turn)
   c.fill()
-  // Deterministic fine scoring made by the lathe.
+  // Only tooling and pigment belong in the artwork. Moving reflections are
+  // evaluated on the horizontal plate, even while the engraved ring turns.
+  if (c.canvas.width < 512) return
   for (let i = .5; i < radius; i += radius / 560) {
     arc(c, i, Math.sin(i * 275) > 0 ? '#3c150c16' : '#ffd79217', radius / 910)
   }
+}
+
+// An analytic brushed-metal lobe, not a second camera or a texture of a
+// highlight. The grain follows the lathe circles in world space. A broad
+// slot at the left represents the colonnade, the overhead lobe the aperture.
+function burnish(material:T.MeshBasicMaterial) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 dialPoint; varying vec2 dialRadius;\n'+shader.vertexShader
+      .replace('#include <project_vertex>', `
+        #include <project_vertex>
+        dialPoint = (modelMatrix * vec4(transformed,1.)).xyz;
+        dialRadius = mat3(modelMatrix)[0].xz * transformed.x + mat3(modelMatrix)[2].xz * transformed.z;`)
+    shader.fragmentShader = 'varying vec3 dialPoint; varying vec2 dialRadius;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>', `
+        vec3 eye = normalize(cameraPosition - dialPoint);
+        vec2 radial = dialRadius * inversesqrt(max(1e-7, dot(dialRadius,dialRadius)));
+        vec2 grain = vec2(-radial.y,radial.x);
+        vec3 halfRay = normalize(eye + normalize(vec3(-1.,.75,-.6)));
+        float across = dot(grain,halfRay.xz);
+        float along = dot(radial,halfRay.xz);
+        float slot = exp2(-125.*across*across - 3.*along*along);
+        float over = dot(grain,eye.xz);
+        float iris = exp2(-58.*over*over - 3.5*dot(eye.xz,eye.xz));
+        float grazing = pow(1.-clamp(eye.y,0.,1.),5.);
+        float brass = smoothstep(.04,.34,outgoingLight.r-outgoingLight.b);
+        float gloss = slot*.77 + iris*.55;
+        vec3 gold = outgoingLight*(.76 + gloss*.87) + vec3(.22,.23,.19)*gloss;
+        vec3 glaze = outgoingLight*(.84 + .5*slot) + vec3(.006,.015,.018)*iris;
+        outgoingLight = mix(glaze,gold,brass) + grazing*vec3(.07,.066,.06);
+        #include <opaque_fragment>`)
+  }
+  return material
 }
 
 function wheel(c: Pen, n: number, draw: (i: number) => void) {
@@ -63,8 +96,7 @@ function wheel(c: Pen, n: number, draw: (i: number) => void) {
 }
 
 function brass(c: Pen, r: number) {
-  metal(c, r, ['#9b5423', '#ebae54', '#92542a', '#fff2b3', '#cf904e', '#9f5123',
-    '#8b491e', '#eab264', '#f7db8e', '#984819', '#ffcb76', '#9b5423'])
+  metal(c, r, '#cf9147')
 }
 
 function outer(c: Pen) {
@@ -88,7 +120,7 @@ function outer(c: Pen) {
     c.fillStyle = ink
     c.fillRect(-2, -636, 4, i % 4 ? 14 : 27)
   })
-  metal(c, 500, ['#071d26', '#22616b', '#0a2a32', '#155564', '#071d26'])
+  metal(c, 500, '#13414a')
   arc(c, 545, '#172930', 72)
   arc(c, 545, '#c79452', 1.8)
   for (const r of [530, 560]) arc(c, r, '#050f19', 18)
@@ -199,16 +231,20 @@ function bed(c: Pen) {
   c.fillText('mm', 68, -8.5)
 }
 
-function disk(parent: T.Object3D, radius: number, y: number, material: T.Material) {
-  const mesh = new T.Mesh(new T.CircleGeometry(radius, 144).rotateX(-Math.PI / 2), material)
+function disk(parent: T.Object3D, radius: number, y: number, material: T.Material, hole=0) {
+  const geo=hole ? new T.RingGeometry(hole,radius,144) : new T.CircleGeometry(radius,144)
+  const mesh = new T.Mesh(geo.rotateX(-Math.PI / 2), material)
   mesh.position.y = y
   parent.add(mesh)
   return mesh
 }
 
+function profile(points:number[][], segments=96) {
+  return new T.LatheGeometry(points.map(p=>new T.Vector2(p[0]!,p[1]!)),segments)
+}
+
 function lathe(parent: T.Object3D, material: T.Material, points: number[][], segments = 112) {
-  const profile = points.map(p => new T.Vector2(p[0]!, p[1]!))
-  const mesh = new T.Mesh(new T.LatheGeometry(profile, segments), material)
+  const mesh = new T.Mesh(profile(points,segments), material)
   parent.add(mesh)
   return mesh
 }
@@ -230,7 +266,7 @@ export function createInstrument(scene: T.Scene) {
   table.name = 'Meridian • local noon'
   table.position.set(0, hall.tableY, hall.tableZ)
   scene.add(table)
-  const shade = disk(table, 1.36, -hall.tableY+.002, enamel(100,256,c=>{
+  const shade = disk(table, 1.36, -hall.tableY+.002, enamel(100,64,c=>{
     const g=c.createRadialGradient(0,0,42,0,0,100)
     g.addColorStop(0,'#301206c0')
     g.addColorStop(.21,'#30120672')
@@ -244,7 +280,7 @@ export function createInstrument(scene: T.Scene) {
   const metal = new T.MeshStandardMaterial({
     color: 0xce8a40, roughness: .32, metalness: .38, emissive: 0x3c2109,
   })
-  const stone = enamel(100, 512, c=>{
+  const stone = enamel(100, 256, c=>{
     c.fillStyle = '#ece0ce'
     c.fillRect(-100,-100,200,200)
     for(let i=0;i<55;i++){
@@ -262,7 +298,6 @@ export function createInstrument(scene: T.Scene) {
   stone.map!.wrapS=T.RepeatWrapping
   const marble = new T.MeshStandardMaterial({map: stone.map, roughness: .53})
   const patina = new T.MeshStandardMaterial({ color: 0x154748, roughness: .5 })
-  const gold = new T.MeshBasicMaterial({ color: 0xffdd89, toneMapped: false })
   const base = lathe(table, marble, [[.67,-hall.tableY],[.67,-.85],[.64,-.803],[.57,-.79],[.52,-.69],
     [.49,-.32],[.52,-.25],[.66,-.19],[.80,-.158],[hall.radius,-.134],[hall.radius,-.066],[.812,-.05]], 168)
   // Carve the flutes into the drum itself. The undercut and recessed ribs
@@ -281,21 +316,82 @@ export function createInstrument(scene: T.Scene) {
   base.geometry.setAttribute('color',tint)
   base.geometry.computeVertexNormals()
   marble.vertexColors = true
-  lathe(table, metal, [[.673,-.86],[.673,-.83],[.645,-.801],[.616,-.786],[.593,-.747]])
-  lathe(table, metal, [[.545,-.709],[.545,-.681],[.527,-.667],[.523,-.659]])
-  lathe(table, metal, [[.512,-.318],[.512,-.292],[.548,-.267],[.548,-.242],[.581,-.225]])
+  // Preserve the same edge, pedestal and gnomon silhouette at every distance.
+  // Combine all eight metal profiles and the needle into one draw.
+  const casting=mergeGeometries([
+    profile([[.673,-.86],[.673,-.83],[.645,-.801],[.616,-.786],[.593,-.747]]),
+    profile([[.545,-.709],[.545,-.681],[.527,-.667],[.523,-.659]]),
+    profile([[.512,-.318],[.512,-.292],[.548,-.267],[.548,-.242],[.581,-.225]]),
+    profile([[.814,-.07],[.834,-.056],[.834,-.032],[.819,-.021],[.815,-.005],[.808,-.001],[.795,-.001]]),
+    profile([[.836,-.045],[.839,-.037],[.833,-.032],[.827,-.028]]),
+    profile([[.814,-.003],[.812,.001],[.808,.004],[.804,.003],[.802,-.0017]]),
+    profile([[.170,-.002],[.170,.001],[.169,.002],[.167,.001],[.166,-.001]]),
+    profile([[.101,-.002],[.100,.001],[.099,.0016],[.098,0]]),
+    profile([[.0024,0],[.002,.002],[.00155,.005],[.0011,.216],[.0014,.22],[.0014,.222],[0,hall.needle]],28)
+  ])
+  table.add(new T.Mesh(casting,metal))
   lathe(table, patina, [[.825,-.116],[.833,-.108],[.833,-.087],[.825,-.079]])
-  lathe(table, metal, [[.814,-.07],[.834,-.056],[.834,-.032],[.819,-.021],[.815,-.005],[.808,-.001],[.795,-.001]])
-  // Round the outside edge and the two knurled chapter rims.
-  lathe(table, metal, [[.836,-.045],[.839,-.037],[.833,-.032],[.827,-.028]])
-  lathe(table, metal, [[.814,-.003],[.812,.001],[.808,.004],[.804,.003],[.802,-.0017]])
-  lathe(table, metal, [[.170,-.002],[.170,.001],[.169,.002],[.167,.001],[.166,-.001]])
-  lathe(table, metal, [[.101,-.002],[.100,.001],[.099,.0016],[.098,0]])
-  disk(table, .808, -.0011, enamel(808, 2048, outer))
+  // The inexpensive face includes the colours of all three plates. Preserve
+  // its narrow central part until the actual moving ring and bed arrive.
+  const distant=enamel(808,256,c=>{
+    c.fillStyle='#bb853e'
+    c.fillRect(-808,-808,1616,1616)
+    arc(c,695,'#1d464a',146)
+    arc(c,545,'#172930',72)
+    arc(c,334,'#13414a',328)
+    arc(c,50,'#e8c488',100)
+    wheel(c,96,()=>{
+      c.fillStyle=gild
+      c.fillRect(-7,-735,14,74)
+    })
+  })
+  const proxy=disk(table,.808,-.0011,distant)
+  proxy.name='Meridian • distant face'
   const moving = new T.Group()
   table.add(moving)
-  disk(moving, .169, -.0006, enamel(169, 1024, turningRing))
-  disk(table, .100, 0, enamel(100, 1024, bed))
+  let level=0, details:ReturnType<typeof mechanism>|undefined
+  function approach(metres:number) {
+    // Stagger the first uploads over multiple metres of the walk. A skip
+    // creates all three maps in order before the first view of the table.
+    // Never allocate the same maps again on subsequent visits.
+    if(level===0 && metres<13) {
+      const face = burnish(enamel(808,1536,outer))
+      disk(table,.808,-.0011,face,.169)
+      proxy.geometry.dispose()
+      proxy.geometry=new T.CircleGeometry(.169,72).rotateX(-Math.PI/2)
+      distant.map!.repeat.setScalar(.169/.808)
+      distant.map!.offset.setScalar((1-.169/.808)/2)
+      level=1
+    }
+    if(level===1 && metres<9) {
+      disk(moving,.169,-.0006,burnish(enamel(169,768,turningRing)),.100)
+      proxy.geometry.dispose()
+      proxy.geometry=new T.CircleGeometry(.100,72).rotateX(-Math.PI/2)
+      distant.map!.repeat.setScalar(.100/.808)
+      distant.map!.offset.setScalar((1-.100/.808)/2)
+      level=2
+    }
+    if(level===2 && metres<6) {
+      disk(table,.100,0,enamel(100,1024,bed))
+      table.remove(proxy)
+      proxy.geometry.dispose()
+      distant.map!.dispose()
+      distant.dispose()
+      details=mechanism(table,moving)
+      level=3
+    }
+  }
+  return {
+    update(mm:number,comparing:boolean,t:number,reduced:boolean,trial=ARC,cameraZ=hall.tableZ as number) {
+      approach(comparing ? 0 : Math.abs(cameraZ-hall.tableZ))
+      moving.rotation.y=turn*mm/pitch
+      details?.(mm,comparing,t,reduced,trial)
+    }
+  }
+}
+
+function mechanism(table:T.Group, moving:T.Group) {
+  const gold = new T.MeshBasicMaterial({ color: 0xffdd89, toneMapped: false })
   // One turn of the groove produces exactly pitch mm of travel. Angle is
   // measured clockwise on the table surface when viewed from above.
   const path = new T.BufferGeometry().setFromPoints(Array.from({length:241}, (_,i)=>{
@@ -314,7 +410,6 @@ export function createInstrument(scene: T.Scene) {
   const projection = new T.Mesh(new T.ShapeGeometry(shadow).rotateX(-Math.PI/2), new T.MeshBasicMaterial({color:0x160d0a,side:T.DoubleSide}))
   projection.position.y = .0001
   table.add(projection)
-  lathe(table, metal, [[.0024,0],[.002,.002],[.00155,.005],[.0011,.216],[.0014,.22],[.0014,.222],[0,hall.needle]], 28)
   lathe(table, gold, [[.00135,.218],[.00165,.220],[.00135,.222]],16)
   const cursor = new T.Group()
   table.add(cursor)
@@ -330,23 +425,45 @@ export function createInstrument(scene: T.Scene) {
   disk(cursor, .0012, .00131, gold).position.z=.009
   const recorded = track(table, .56, 0x6ce7e0)
   const calculated = track(table, .53, 0xffde87)
-  const end = new T.RingGeometry(.545,.575,20,1,Math.PI/2-excess,excess).rotateX(-Math.PI/2)
-  end.translate(0,.0015,0)
-  table.add(new T.Mesh(end, new T.MeshBasicMaterial({color:0xfef7de,toneMapped:false})))
-  let start: number | undefined
+  // A prefix of the triangle index must run from the common twelve-o’clock
+  // seam outwards. The clockwise flip reverses winding just like track().
+  const end = new T.RingGeometry(.545,.575,20,1,Math.PI/2,excess)
+    .rotateX(-Math.PI/2).rotateZ(Math.PI).translate(0,.0015,0)
+  const overrun = new T.Mesh(end,new T.MeshBasicMaterial({color:0xfef7de,side:T.DoubleSide,toneMapped:false}))
+  overrun.name='Meridian • 2.88 degree extension'
+  table.add(overrun)
+
+  // A vermilion movable index reads against the two fixed tracks. It can
+  // resolve single stadia (0.072 degrees) between the 0.72 degree segments.
+  const index = new T.Group()
+  index.name='Meridian • signed trial index'
+  table.add(index)
+  function inlay(width:number, tip:number, y:number, color:number) {
+    const shape=new T.Shape()
+    shape.moveTo(0,tip)
+    shape.lineTo(width,.612)
+    shape.lineTo(0,.638)
+    shape.lineTo(-width,.612)
+    shape.closePath()
+    const g=new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,y,0)
+    index.add(new T.Mesh(g,new T.MeshBasicMaterial({color,toneMapped:false})))
+  }
+  inlay(.025,.557,.0025,0x132d34)
+  inlay(.018,.56,.003,0xff6443)
+  disk(index,.006,.0035,gold).position.z=-.612
   cursor.name = 'Lapis • radial cursor'
-  return {
-    update(mm: number, comparing: boolean, t: number, reduced: boolean) {
-      moving.rotation.y = Math.PI * 2 * mm / pitch
-      cursor.position.set(mm/1000,.0005,0)
-      if (!comparing) start = undefined
-      else start ??= t
-      const elapsed = start === undefined ? 0 : reduced ? 2 : Math.max(t-start,0)
-      const sweep = Math.min(1, elapsed / 1.35)
-      calculated(sweep)
-      recorded(sweep)
-      const extra = T.MathUtils.smoothstep(elapsed, 1.35, 1.68)
-      end.setDrawRange(0, Math.round(extra * 20) * 6)
-    }
+  let start: number | undefined
+  return (mm:number, comparing:boolean, t:number, reduced:boolean, trial:number)=>{
+    cursor.position.set(mm/1000,.0005,0)
+    if (!comparing) start = undefined
+    else start ??= t
+    const elapsed = start === undefined ? 0 : reduced ? 2 : Math.max(t-start,0)
+    const sweep = Math.min(1, elapsed / 1.35)
+    calculated(sweep)
+    recorded(sweep)
+    const extra = T.MathUtils.smoothstep(elapsed, 1.35, 1.68)
+    end.setDrawRange(0, Math.round(extra * 20) * 6)
+    index.visible=comparing
+    index.rotation.y=-turn*(trial-ARC)/ARC
   }
 }

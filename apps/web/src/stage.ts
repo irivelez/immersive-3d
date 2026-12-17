@@ -1,3 +1,4 @@
+import { daylight } from './daylight'
 import * as T from 'three'
 import { anchors, hall, type Phase } from './world'
 import { createRoom } from './room'
@@ -8,6 +9,9 @@ import { createInstrument } from './instrument'
 
 export interface View {
   distance: number
+  bounce: boolean
+  trial: number
+  shelf: boolean
   yaw: number
   pitch: number
   phase: Phase
@@ -26,6 +30,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   const sea=createHarbour(scene)
   const people=createScholars(scene)
   const reader=createReader(scene)
+  const light=daylight(scene,reader.root)
   const dial=createInstrument(scene)
   let w=0, h=0, ratio=1, shiftX=0, shiftY=0
   let changed=true
@@ -48,12 +53,12 @@ export function createStage(canvas: HTMLCanvasElement) {
   const aim=new T.PerspectiveCamera()
   aim.rotation.order='YXZ'
   const {clamp,lerp,smoothstep}=T.MathUtils
-  const firstTilt=Math.atan( (hall.eye-anchors.arrival.look[1]) / -anchors.arrival.look[2] )
-  const lastTilt=Math.atan( (hall.eye-anchors.table.look[1]) / (-hall.length-hall.tableZ) )
+  const firstTilt=Math.atan( (hall.eye-anchors.arrival.look[1]) / (hall.approachZ-anchors.arrival.look[2]) )
+  const lastTilt=Math.atan( (hall.eye-anchors.table.look[1]) / (hall.approachZ-hall.length-hall.tableZ) )
 
   function render(v:View,dt:number,cut=false){
     if (!w || !h) return
-    const close=v.phase==='measure' || v.phase==='compare'
+    const close=!v.shelf && (v.phase==='measure' || v.phase==='compare')
     if(v.distance!==lastDistance) {
       lastDistance=v.distance
       lastMotion=v.time
@@ -77,11 +82,14 @@ export function createStage(canvas: HTMLCanvasElement) {
       const anchor=compare?anchors.compare:anchors.measure
       aim.position.set(...anchor.eye)
       aim.lookAt(...anchor.look)
+    } else if(v.shelf){
+      aim.position.set(1.55,hall.eye,-10)
+      aim.lookAt(4.55,1.47,-14)
     } else {
       const d=v.distance
-      aim.position.set(0,hall.eye,-d)
+      aim.position.set(0,hall.eye,hall.approachZ-d)
       const intro=1-smoothstep(d,4,11)
-      const tilt=lerp(.068+(firstTilt-.068)*intro,lastTilt,smoothstep(d,14,hall.length))
+      const tilt=lerp(.068+(firstTilt-.068)*intro,lastTilt,smoothstep(d,17,hall.length))
       aim.rotation.set(clamp(v.pitch-tilt,-1.4,1.36),-v.yaw-.15*intro*tall,0)
     }
     camera.position.lerp(aim.position, a)
@@ -89,12 +97,14 @@ export function createStage(canvas: HTMLCanvasElement) {
     camera.fov=lerp(camera.fov,fov,a)
     shiftX=lerp(shiftX,close&&!narrow ? .186 : 0,a)
     shiftY=lerp(shiftY,close&&narrow ? .19 : 0,a)
+    camera.near=close?.015:.065
     camera.setViewOffset(w,h,w*shiftX,h*shiftY,w,h)
-    room(v.time,v.distance,v.reduced)
+    room(v.time,v.distance-hall.approachZ,v.reduced)
     sea(v.time,v.reduced)
     people(v.time,v.reduced)
     reader.update(v.readerTime,dt,v.reduced)
-    dial.update(v.mm,compare,v.time,v.reduced)
+    light(v.bounce)
+    dial.update(v.mm,compare,v.time,v.reduced,v.trial,camera.position.z)
     renderer.render(scene,camera)
   }
   // Project two points on the real engraved ruler. The screen travel of one
@@ -106,5 +116,23 @@ export function createStage(canvas: HTMLCanvasElement) {
     const length=(b.x-a.x)*w*.5
     return length>1?pixels*60/length:0
   }
-  return {render,resize,dragLength}
+  // Pick the two bright tags from the central aisle. Check the first
+  // opaque hit so a ladder, another reader or a desk can block a tap.
+  const ray=new T.Raycaster()
+  const goal=new T.Vector3(4.54,1.477,-14.05)
+  function pickShelf(x:number,y:number){
+    const pos=goal.clone().project(camera)
+    const bounds=canvas.getBoundingClientRect()
+    if (pos.z>1||pos.z< -1 || Math.abs(pos.x)>1||Math.abs(pos.y)>1) return false
+    if(Math.hypot(x-bounds.left-w*(.5+.5*pos.x), y-bounds.top-h*(.5-.5*pos.y))>39)return false
+    for(const z of [-13.96675,-14.13475]){
+      const label=new T.Vector3(4.54,1.4765,z).project(camera)
+      ray.setFromCamera(new T.Vector2(label.x,label.y),camera)
+      const first=ray.intersectObjects(scene.children,true).find(r=>
+        r.object instanceof T.Mesh&&r.object.visible&&!r.object.material.transparent&&r.distance>0)
+      if(first?.object.name==='Cataloguing slips')return true
+    }
+    return false
+  }
+  return {render,resize,dragLength,pickShelf}
 }

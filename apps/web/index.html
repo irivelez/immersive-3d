@@ -6,10 +6,29 @@
 <meta name="theme-color" content="#161612">
 <title>Alejandría · The Meridian Hall</title>
 <link rel="icon" href="data:,">
+<style>
+  #visit #loading {z-index:auto;display:block;background:#503729}
+  #loading img {display:block;width:100%;height:100%;object-fit:cover}
+  [data-boot] header nav {visibility:hidden}
+  [data-boot] #progress {width:0}
+  #notice {position:absolute;z-index:4;right:var(--edge);top:max(18px,env(safe-area-inset-top));max-width:calc(100% - 2 * var(--edge));background:#1b1a16f2;border:1px solid #ffe4b940;border-radius:4px;padding:6px 14px;font-size:14px}
+  #notice button {color:#f2ce8d;text-decoration:underline;text-underline-offset:.25em}
+  #notice button+button {margin-left:22px}
+  #study details {padding:15px 0}
+  #study summary {color:#f2ce8d;cursor:pointer;padding:9px 0}
+  [data-boot=failed] #approach .actions {visibility:hidden}
+  @media(max-width:740px) {#notice {top:max(75px,calc(64px + env(safe-area-inset-top)))}}
+  @media(max-height:490px) {#notice {top:10px} [data-boot] .mark {visibility:hidden}}
+</style>
+<noscript><style>#visit,#study form{display:none}#study{display:block;position:static;margin:4vh auto}</style></noscript>
 </head>
 <body>
-<main id="visit" data-phase="arrival">
-  <canvas id="view" aria-label="Meridian Hall. Tap to walk or stop. Drag to look around." tabindex="0"></canvas>
+<main id="visit" data-phase="arrival" data-boot="pending">
+  <canvas id="view" aria-label="Meridian Hall. Tap to walk or stop. Drag to look around." tabindex="-1"></canvas>
+  <picture id="loading">
+    <source media="(max-aspect-ratio: 4/5)" srcset="/arrival-tall.webp">
+    <img elementtiming="entrance" fetchpriority="high" src="/arrival-wide.webp" alt="A reader in blue at the threshold of the sunlit hall">
+  </picture>
   <div id="flat" hidden>
     <div id="flatSky"><span>Illustrated visit</span></div>
     <svg id="flatDial" viewBox="-120 -120 240 240" aria-label="Measuring the needle’s shadow">
@@ -45,6 +64,7 @@
       <div class="kicker">The shadow of Eratosthenes</div>
       <h2>How large is the Earth?</h2>
     </div>
+    <button id="discover" hidden>Explore the lost catalogue</button>
     <div class="actions">
       <button class="primary" id="go">Enter the library</button>
       <button class="link" id="direct">Go to the table</button>
@@ -55,7 +75,7 @@
   <section class="panel" id="measure" hidden aria-label="Measure the shadow">
     <div class="kicker">Alexandria &nbsp; / &nbsp; Solstice noon</div>
     <h2>The sun’s angle</h2>
-    <p>Slide the blue marker to the tip of the shadow cast by the 250 mm needle.</p>
+    <p>A model ray recreates noon. Slide the blue marker to the tip of the 250 mm needle’s shadow.</p>
     <div class="readout"><span><output id="length"></output> mm</span><span id="degrees"></span></div>
     <div class="slider">
       <button id="minus" aria-label="Decrease shadow length">−</button>
@@ -80,7 +100,7 @@
     <article id="diagram" hidden></article>
     <article id="distance" hidden>
       <div id="gap"></div>
-      <p>Strabo’s figure adds 2,000 stadia. Try changing the distance between the cities at the same angle.</p>
+      <p>Strabo’s figure adds 2,000 stadia. Move the red index to the end of the white arc by changing the distance.</p>
       <label for="arc">Model distance <output id="model"></output></label>
       <input type="range" id="arc" min="4960" max="5080" step="1" value="5000">
       <output id="result"></output><p class="note">A thought experiment. The reason for the difference remains unknown.</p>
@@ -105,11 +125,96 @@
       <dt>Return</dt><dd>Esc</dd>
     </dl>
     <p>For a stationary visit, go straight to the table. Use the slider or arrow keys to measure the shadow.</p>
+    <button id="toRoll" class="link">Catalogue of lost knowledge</button>
+    <label><input type="checkbox" id="indirect" checked> Reflected daylight · G</label>
     <label><input type="checkbox" id="reduce"> Reduce motion</label>
     <p class="note">A reimagining of the ancient library. The architecture and instrument are artistic interpretations. The catalogue uses local, authored answers.</p>
     <div class="actions"><button class="primary" id="resume">Resume</button><button class="link" id="restart">Start over</button></div>
   </dialog>
-  <div id="loading" role="status">Entering Alejandría</div>
+  <aside id="notice" hidden>
+    <span id="pending" role="status"></span>
+    <div id="rescue" hidden><button id="read">Read the experiment</button><button id="retry">Retry</button></div>
+  </aside>
 </main>
+<dialog id="study" aria-labelledby="studyTitle">
+  <div class="kicker">Alejandría · Eratosthenes</div>
+  <h2 id="studyTitle">How large is the Earth?</h2>
+  <p>Imagine the sun directly overhead at Syene. At the same instant a 250 mm upright in Alexandria casts a 31.58 mm shadow. The sun is 7.2° from vertical here.</p>
+  <details>
+    <summary>Follow the shadow around Earth</summary>
+    <p>With parallel rays and both cities on one meridian, the angle at the centre of a spherical Earth is also 7.2°. That is one fiftieth of a turn. If the cities are 5,000 stadia apart, the full circle is 250,000 stadia.</p>
+  </details>
+  <details>
+    <summary>Why does Strabo give 252,000?</summary>
+    <p>5,040 stadia multiplied by 50 would give that result. This is a thought experiment. The reason for the different figures remains unknown.</p>
+  </details>
+  <p class="note">This idealized experiment uses a modern flat dial. Strabo reports the larger figure in Geography 2.5.7.</p>
+  <form method="dialog"><button class="primary">Return to the hall</button></form>
+</dialog>
+<script>
+// The HTML works independently while the main module is delayed or unavailable.
+(() => {
+  const get=id=>document.getElementById(id)
+  const visit=get('visit'), study=get('study'), notice=get('notice')
+  const listeners=new AbortController()
+  const capture={capture:true, signal:listeners.signal}
+  const stationary=matchMedia('(prefers-reduced-motion: reduce)').matches
+  if(stationary) {
+    get('go').textContent='Visit the table'
+    get('direct').hidden=true
+  }
+  const say=text=>{
+    notice.hidden=false
+    get('pending').textContent=text
+  }
+  const help=failed=>{
+    if(failed) visit.dataset.boot='failed'
+    get('rescue').hidden=false
+    say(visit.dataset.boot==='failed'?'The visit could not start.':'The hall is still loading.')
+  }
+  const timer=setTimeout(()=>help(false),2500)
+  window.addEventListener('error',e=>{
+    if(e.target instanceof HTMLScriptElement || e instanceof ErrorEvent)help(true)
+  },capture)
+  const queue=id=>{
+    if(visit.dataset.boot==='failed')return
+    const action=stationary?'direct':id
+    visit.dataset.intent=action
+    performance.mark('alex:queued',{detail:action})
+    say(action==='go'?'Preparing your walk…':'Opening the table…')
+  }
+  for(const id of ['go','direct'])get(id).addEventListener('click',e=>{
+    e.stopImmediatePropagation()
+    queue(id)
+  },capture)
+  window.addEventListener('keydown',e=>{
+    if(study.open)return
+    if(e.key==='Escape'){
+      delete visit.dataset.intent
+      if(get('rescue').hidden)notice.hidden=true
+      e.stopImmediatePropagation()
+    }else if(!e.repeat&&(e.key==='Enter'||e.key===' ')&&e.target===document.body){
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      queue('go')
+    }
+  },capture)
+  get('read').onclick=()=>{
+    delete visit.dataset.intent
+    study.showModal()
+  }
+  study.onkeydown=e=>e.stopPropagation()
+  study.onclose=()=>get(notice.hidden?'go':'read').focus()
+  get('retry').onclick=()=>location.reload()
+  visit.addEventListener('alex:ready',()=>{
+    clearTimeout(timer)
+    listeners.abort()
+    delete visit.dataset.boot
+    delete visit.dataset.intent
+    notice.hidden=true
+  },{once:true})
+  performance.mark('alex:shell')
+})()
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

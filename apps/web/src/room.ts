@@ -30,7 +30,7 @@ function flutedShaft() {
 }
 
 function lighting(scene:T.Scene) {
-  scene.fog = new T.FogExp2(0xffdfaf,.0125)
+  scene.fog = new T.FogExp2(0xffe0b7,.0155)
   const sky=new T.HemisphereLight(0xffefd3,0xbb8178,1.3)
   const sun=new T.DirectionalLight(0xffe1b5,6)
   sun.target.position.set(0,2,-13)
@@ -44,8 +44,8 @@ export function createRoom(scene:T.Scene) {
   createFloor(scene)
   const rock=limestone()
   const bronzeEnv=bronzeSky()
-  const bronze=new T.MeshBasicMaterial({color:new T.Color(1.63,.98,.44),envMap:bronzeEnv})
-  const gilded=new T.MeshBasicMaterial({color:new T.Color(2.31,1.41,.65),envMap:bronzeEnv})
+  const bronze=new T.MeshBasicMaterial({color:new T.Color(1.09,.64,.28),envMap:bronzeEnv})
+  const gilded=new T.MeshBasicMaterial({color:new T.Color(1.69,.91,.32),envMap:bronzeEnv})
   const blue=new T.MeshLambertMaterial({color:0x204458})
   const brown=new T.MeshLambertMaterial({color:0x754529})
   const box=new T.BoxGeometry()
@@ -181,7 +181,7 @@ export function createRoom(scene:T.Scene) {
     gold(-1.59,y,-1.275,r,3.47,r,pi*.5)
   }
 
-  const ochre = new T.MeshBasicMaterial({color:new T.Color(2.1,1.22,.51),envMap:bronzeEnv,side:T.DoubleSide})
+  const ochre = new T.MeshBasicMaterial({color:new T.Color(1.28,.74,.33),envMap:bronzeEnv,side:T.DoubleSide})
   const ring=new T.Mesh(new T.RingGeometry(1.03,3.4,128),ochre)
   ring.position.set(x0,y0,z0)
   ring.rotation.x=pi/2

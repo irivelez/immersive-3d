@@ -33,7 +33,7 @@ function daylight(scene: THREE.Scene, random: () => number) {
         uniform sampler2D grain;
         void main() {
           vec3 ray = normalize(positionWS - cameraPosition);
-          float sun = max(0., dot(ray, normalize(vec3(-1.,.55,-.43))));
+          float sun = max(0., dot(ray, normalize(vec3(-1.,.75,-.6))));
           float up = max(ray.y,0.);
           vec3 air = mix(vec3(.81,.91,1.), vec3(.22,.59,.95),smoothstep(0.,.29,up));
           air = mix(air,vec3(.07,.27,.61),smoothstep(.22,1.,up));
@@ -60,7 +60,7 @@ function daylight(scene: THREE.Scene, random: () => number) {
           vec3 ray = positionWS-cameraPosition;
           float range = length(ray);
           vec2 p = positionWS.xz;
-          float glint = max(0., dot(normalize(ray.xz),normalize(vec2(-1.,-.50))));
+          float glint = max(0., dot(normalize(ray.xz),normalize(vec2(-1.,-.60))));
           vec2 flow = vec2(.003,-.0015)*t;
           vec2 swells = texture2D(grain, p * vec2(.0035,.0018)+flow*.33).rg;
           vec2 ripples = texture2D(grain, p * vec2(.038,.011) + flow + .017*swells).rg;
@@ -93,7 +93,7 @@ function daylight(scene: THREE.Scene, random: () => number) {
 // and sails into one indexed mesh without a shadow pass or per-object updates.
 function scenery(scene: THREE.Scene) {
   const coords: number[] = [], colours: number[] = [], indices: number[] = []
-  const sun = new V(-1,.83,-.46).normalize()
+  const sun = new V(-1,.75,-.60).normalize()
   const skyHaze = colour(0x89b0e0)
   function add(g: THREE.BufferGeometry, color: number, x: number, y: number, z: number, yaw = 0) {
     g.rotateY(yaw).translate(x,y,z)
@@ -373,14 +373,14 @@ function createGarden(scene: THREE.Scene): void {
         const a = angle + (j - 2) * 0.78
         const tip = limb.clone().add(new point(0.49 * Math.sin(a), 0.45 * rand() - 0.14, 0.49 * Math.cos(a)).multiplyScalar(size))
         branch(limb, tip, 0.021 * size)
-        const light = (0.28 + i * 0.105 + rand() * 0.55) * (x < -5 ? 0.63 : 1.02)
+        const light = (0.28 + i * 0.105 + rand() * 0.55) * (x < -5 ? 0.57 : 0.83)
         for (let k = 0; k < 4; k++) {
           foliage(tip, size * (0.75 + rand() * 0.46), a + k * 1.49, rand() * 1.96 - 0.76, light)
         }
       }
     }
   }
-  for (const z of [-1.7, -8.8, -21.5]) tree(-5.9, -2.5, z, 2.32 + rand() * 0.4, 1.15)
+  for (const z of [-1.7, -8.8, -21.5]) tree(-5.9, -2.5, z, 3.42 + rand() * 0.4, 1.39)
   tree(grove[1][0], 0, grove[1][1], 1.38, 1.88)
   tree(grove[0][0], 0, grove[0][1], 1.15, 1.23)
   tree(grove[2][0], 0, grove[2][1], 1.12, 1.04)

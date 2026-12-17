@@ -30,6 +30,7 @@ export function createSound() {
     update(dt: number, distance: number, readerTime: number, yaw: number, phase: Phase) {
       if (enabled && !document.hidden) room?.update(dt, distance, readerTime, yaw, phase)
     },
+    rub() { if(enabled) room?.rub() },
     dial() { if (enabled) room?.dial() },
     chime() { if (enabled) room?.chime() },
     dispose() {
@@ -128,6 +129,7 @@ function voices(context: AudioContext) {
   const masterLevel = 3.2
   return {
     context,
+    rub() {play(context.currentTime,.045,.18,.098,3080+270*random(),960,true)},
     volume(on: boolean) {
       master.gain.setTargetAtTime(on ? masterLevel : 0, context.currentTime, .025)
       previous = NaN
@@ -157,7 +159,7 @@ function voices(context: AudioContext) {
       const stride = Math.floor((Math.min(readerTime, last) - first) / interval + 1e-8) + 1
       if (stride === lastStride + 1 && lastStride >= 0 && !close) {
         const { x, z } = readerPath(readerTime)
-        const forward = -z - distance
+        const forward = hall.approachZ - distance - z
         const level = .85 / (1 + .16 * Math.hypot(x, forward))
         step(level, .88 * Math.sin(Math.atan2(x, forward) - yaw), true)
       }
@@ -169,7 +171,7 @@ function voices(context: AudioContext) {
         play(t, shore * .011, seaPan, .42, cry, cry * .66)
         play(t + .32, shore * .006, seaPan, .47, cry * .87, cry * .53)
       }
-      if (distance > 13 && t > nextPen && !close) {
+      if (distance > 16 && t > nextPen && !close) {
         const side = -.5 * Math.cos(yaw)
         const pitch = 3620 + random() * 980
         play(t, .038, side, .17, pitch, pitch * .6, true)

@@ -15,7 +15,13 @@ const face=await readFile(new URL('./dist/assets/'+font[1],import.meta.url))
 const licences=await Promise.all(['src/fonts/OFL.txt','../../node_modules/three/LICENSE'].map(
   file=>readFile(new URL(file,import.meta.url),'utf8')
 ))
-const output=html.replace(style[0],()=>'<style>'+css.replace(font[1],'data:font/woff;base64,'+face.toString('base64'))+'</style>')
+let output=html.replace(style[0],()=>'<style>'+css.replace(font[1],'data:font/woff;base64,'+face.toString('base64'))+'</style>')
   .replace(script[0],()=>'<script type="module">'+js.replace(/<\/script/gi,'<\\/script')+'</script>')
   .replace('</body>',()=>'<script type="text/plain" id="licences">'+licences.join('\n')+'</script></body>')
+for (const name of ['arrival-wide.webp','arrival-tall.webp']) {
+  const bytes=await readFile(new URL('./dist/'+name,import.meta.url))
+  const path=output.includes('./'+name)?'./'+name:name
+  if (!output.includes('"'+path+'"')) throw Error('Missing arrival source '+path)
+  output=output.replaceAll(path,()=> 'data:image/webp;base64,'+bytes.toString('base64'))
+}
 await writeFile(new URL('./dist/Alejandria.html',import.meta.url),output)

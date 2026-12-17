@@ -63,9 +63,18 @@ function back(a:number,y:number) {
 }
 
 export function dress(torso:T.Object3D, lower:T.Object3D, skin:T.Material) {
-  const cloth=new T.MeshStandardMaterial({color:0x243896,roughness:.49,metalness:.08,
-    emissive:0x070d2a,vertexColors:true,side:T.DoubleSide})
-  const gold=new T.MeshStandardMaterial({color:0xe6ac4d,metalness:.5,roughness:.32,emissive:0x452208})
+  // Dye is a dielectric. The lamp and the sun supply the highlights.
+  const cloth=new T.MeshStandardMaterial({color:0x2b42a8,roughness:.53,
+    vertexColors:true,side:T.DoubleSide})
+  // Soft filament sheen at grazing angles. Fold normals drive the highlight.
+  cloth.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+      outgoingLight+=vec3(.058,.079,.15)*rim*rim*(.42+.58*sunlit);
+      #include <opaque_fragment>
+    `)
+  }
+  const gold=new T.MeshStandardMaterial({color:0xe6ac4d,metalness:.5,roughness:.32})
   sheet(torso,skin,34,26)((i,a,v,p)=>{
     const y=1.046+v*.485
     p.setXYZ(i,sin(a)*section(y,trunk,1),y,cos(a)*section(y,trunk,2)+section(y,trunk,3)+back(a,y))
@@ -80,8 +89,9 @@ export function dress(torso:T.Object3D, lower:T.Object3D, skin:T.Material) {
     const radius=.012+.006*fold+.004*pinch*(1-v)
     p.setXYZ(i,x*(section(y,trunk,1)+radius),y,
       z*(section(y,trunk,2)+radius+.011*v)+section(y,trunk,3)+back(a,y))
-    const occlusion=.76+.20*fold+.04*pinch
-    c.setXYZ(i,occlusion,occlusion,occlusion)
+    const occlusion=.78+.16*fold+.035*pinch
+    const edge=smoothstep(v,.953,1)
+    c.setXYZ(i,occlusion+.105*edge,occlusion+.078*edge,occlusion+.045*edge)
   })
   // Narrow, gathered section where the cloth crosses the shoulder.
   sheet(torso,cloth,22,14)((i,a,v,p,c)=>{
@@ -111,10 +121,14 @@ export function dress(torso:T.Object3D, lower:T.Object3D, skin:T.Material) {
   })
   const fall=sheet(lower,cloth,86,26,true)
   let first=true, previous=NaN
-  return (phase:number, strength:number, lz:number, rz:number, bounce:number)=>{
-    if (phase===previous) return
+  return (phase:number, strength:number, lz:number, rz:number, bounce:number, coast:number)=>{
+    if (phase===previous && coast>1.2) return
     previous=phase
-    const drift=strength*sin(phase-1.12), sway=strength*cos(phase-.53)
+    // Damped free response continues after the last foot contact, with a
+    // different phase near the edge. It vanishes at the pinned waist.
+    const coastFade=exp(-3.1*coast)*(1-smoothstep(coast,.74,1.2))
+    const drift=strength*sin(phase-1.12)+.28*coastFade*sin(coast*9.2)
+    const sway=strength*cos(phase-.53)+.35*coastFade*sin(coast*8.2)
     const left=Math.max(-.27,Math.min(.34,lz))
     const right=Math.max(-.27,Math.min(.34,rz))
     const spread=Math.abs(left-right)
@@ -132,7 +146,9 @@ export function dress(torso:T.Object3D, lower:T.Object3D, skin:T.Material) {
       const x=sin(b),z=cos(b)
       const gather=17*a+.82*sin(5*a+v*3)+.23*cos(20*a-5*v)
       const pleat=.62*sin(gather)+.25*sin(30*a-.3)+.24*cos(8*a+4*v)
-      const fold=(.007+.018*f+.005*v**7)*pleat
+      // Let neighbouring gathers travel through the hem at different times.
+      const ripple=.004*strength*f*sin(phase-3*f+a*3)
+      const fold=(.007+.018*f+.005*v**7)*pleat+ripple
       const w=r+fold
       const mid=lerp(left,right,smoothstep(x,-.94,.94))
       // Carry the fold past the ankle, with a small phase lag in the train.
@@ -141,8 +157,9 @@ export function dress(torso:T.Object3D, lower:T.Object3D, skin:T.Material) {
         y+bounce*v+hem*(.024+.086*Math.max(0,z)*(.72+.28*strength))+.017*hem*(sin(5*a+drift)+.6*cos(3*a)-z*drift),
         z*depth+z0+low*mid*.80+.014*strength*f-.037*strength*cos(2*phase-.6)*f)
       if(first) {
-        const occlusion=(.74+pleat*.33)*(.98-.24*v**14)
-        c.setXYZ(i,occlusion,occlusion,occlusion)
+        const occlusion=(.8+pleat*.23)*(.98-.24*v**14)
+        const edge=1-smoothstep(v,0,.043)
+        c.setXYZ(i,occlusion+.12*edge,occlusion+.09*edge,occlusion+.054*edge)
       }
     })
     first=false

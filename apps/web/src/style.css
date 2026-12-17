@@ -184,3 +184,20 @@ dialog .actions{margin-top:25px}
  #inspect{top:10px;left:22%;bottom:auto}
  #visit[data-phase=compare] .mark{display:none}
 }
+#discover{pointer-events:auto;font:clamp(17px,2.1vw,31px)/1.2 var(--display);margin-bottom:18px;border-bottom:1px solid #ffda9c9a;background:linear-gradient(0deg,#21100845,transparent);text-shadow:0 1px 6px #251508}
+#discover::before{content:'✧';color:var(--gold);font-size:1.15em}
+#toRoll{color:var(--gold)}
+@media(max-height:450px){#discover{font:16px/1.1 var(--display);margin-bottom:4px}}
+
+#visit[data-phase=table] .shade{
+ background:linear-gradient(180deg,#1f120a8a,transparent 28%,#130e0b30 43%,#0a0805ac 100%),radial-gradient(ellipse at 13% 80%,#140d06d0,transparent 66%)
+}
+#visit[data-phase=table] #landing h2{font-size:clamp(32px,4vw,62px);margin:7px 0 6px}
+#visit[data-phase=table] #discover{margin-bottom:14px;font:15px/1.2 Arial,sans-serif;letter-spacing:.018em}
+@media(max-height:520px){
+ #visit[data-phase=table] #discover{margin-bottom:8px}
+ #visit[data-phase=table] #landing h2{font-size:29px}
+}
+@media(min-width:760px) and (max-height:720px),(max-height:500px){
+ #comparison .lower{position:sticky;bottom:-17px;background:#1c1b16;padding:3px 0 0;margin:8px -5px -12px}
+}

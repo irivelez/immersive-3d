@@ -1,0 +1,53 @@
+#lostRoll {
+  position:absolute; inset:0; z-index:8; overflow-y:auto; overflow-x:hidden;
+  background:radial-gradient(ellipse at 43% 43%,#29160750,#120b06be 70%),linear-gradient(#0b0808ad,transparent 44%,#0e0909d9 89%);
+  color:var(--ivory); text-align:center; display:flex; flex-direction:column;
+  overscroll-behavior:contain; text-shadow:0 1px 10px #1b0c05;
+}
+#visit:has(#lostRoll:not([hidden])) :is(header,#approach,.panel,#inspect) {visibility:hidden}
+.rollEdges {
+  padding:max(10px,env(safe-area-inset-top)) var(--edge) 0;
+  display:flex; justify-content:space-between;align-items:center; gap:12px
+}
+.rollEdges a {font-size:13px;color:var(--gold);text-underline-offset:4px;display:inline-flex;min-height:44px;align-items:center}
+.rollInner{margin:auto 0;padding:12px 12px max(18px,env(safe-area-inset-bottom))}
+.rollInner .kicker{justify-content:center;font-size:clamp(9px,1vw,12px)}
+#rollTitle{font-size:clamp(30px,4vw,62px);margin:9px auto 5px;text-wrap:balance}
+#rollWords{font:clamp(18px,2vw,29px)/1.45 var(--display);text-wrap:balance}
+#rollWords.raised{color:#ffe4a9}
+#rollPaper {
+  display:block; width:min(100%,1020px,122vh); aspect-ratio:1000/420; height:auto;
+  margin:clamp(8px,2vh,24px) auto; touch-action:pan-y;
+  cursor:grab; filter:drop-shadow(0 20px 15px #080502b0)
+}
+#rollPaper:active{cursor:grabbing}
+.rollHands {
+  display:grid;grid-template-columns:auto minmax(44px,1fr) auto;
+  width:min(93vw,564px); align-items:center;margin:0 auto 6px;gap:clamp(12px,2vw,24px);
+}
+.rollHands button{border-block:1px solid #fadd9577;min-width:6.5em;color:#ffdfa0;font-size:clamp(13px,1.4vw,15px)}
+.rollHands button:hover{color:white;border-color:white}
+.rollHands input[type=range]{height:44px}
+#rollCount{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
+#rollLesson{max-width:40em;margin:8px auto 0;text-wrap:balance}
+.rollSource{font-size:12px;color:#e3d7c3;margin:7px auto 0;text-wrap:balance}
+@media(max-width:550px) and (min-height:500px){
+  #rollPaper{margin:30px auto}
+  #rollWords{min-height:2.9em}
+  #rollTitle{max-width:11em;font-size:2.3rem}
+  #rollLesson{min-height:4.6em}
+}
+@media(max-height:500px) and (min-width:520px){
+  .rollInner{padding:0 10px 6px}
+  .rollEdges{position:absolute;inset:0 0 auto;padding:1px 14px}
+  .rollInner .kicker{display:none}
+  #rollTitle{max-width:47%;font-size:22px;margin:12px auto}
+  #rollPaper{width:min(85vh,90vw);margin:0 auto}
+  #rollCount,#rollLesson,.rollSource{font-size:12px;line-height:1.3;margin:3px auto}
+  .rollHands{margin-bottom:2px;width:min(78%,430px)}
+}
+.rollEdges a:after{content:"";width:6px;height:6px;display:block;border-top:1px solid;border-right:1px solid;margin-left:6px}
+@media(max-height:640px) and (max-width:500px){
+  #rollPaper{margin:12px auto}
+  #rollLesson{min-height:0}
+}

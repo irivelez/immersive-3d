@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { readerPath as path, readerTiming } from './gait'
+import { hall } from './world'
 import { dress, profile } from './reader-drape'
 import { createHead } from './reader-head'
 import { createHand } from './reader-hands'
 
 const {sin,cos,PI,min,max}=Math
 const {lerp,clamp,smoothstep}=T.MathUtils
-const {first,last,step}=readerTiming
+const {first,last,step,touchA,touchB,release,settled}=readerTiming
 
 function bone(parent:T.Object3D,x=0,y=0,z=0) {
   const group=new T.Group()
@@ -45,23 +46,40 @@ function arm(parent:T.Object3D,side:-1|1,skin:T.Material) {
     [-.017,.032,.033],[.008,.031,.031],[.023,.026,.025],[.03,.006,.009]
   ])
   const wrist=bone(elbow,0,-.255)
-  createHand(wrist,side,skin)
-  return (phase:number, walk:number, time:number) => {
-    const reach=side===1 ? smoothstep(time,10.43,11.88) : 0
-    const count=smoothstep(time,12.34,13.16)
+  const point=createHand(wrist,side,skin)
+  return (phase:number, walk:number, time:number, count:number) => {
     const swing=side*cos(phase-.14)*walk
-    // Curl the forearm first, then extend to read the second tab. The
-    // fingertips describe a shallow arc just in front of the cabinet face.
-    const pointing=.958+.111*count+.006*sin(time*2)
-    const bend=1.68-.35*count+.88*sin(PI*reach)+.048*sin(PI*count)
-    shoulder.rotation.order='YXZ'
-    shoulder.rotation.y=reach*(.13+.28*count)
-    shoulder.rotation.z=lerp(side*.166,0,reach)
-    shoulder.rotation.x=lerp(-.103+.283*swing,pointing,reach)
-    elbow.rotation.x=lerp(.23+.11*swing,bend,reach)
-    elbow.rotation.z=side*.036*(1-reach)
-    wrist.rotation.x=lerp(-.07-.12*swing,PI/2-pointing-bend,reach)
-    wrist.rotation.z=-side*.052*(1-reach)
+    const rest=(1-walk)*sin(time*1.67+side)
+    const reach=side===1 ? smoothstep(time,last-.48,touchA)*(1-smoothstep(time,release,settled)) : 0
+    point?.(smoothstep(reach,.09,.82))
+    let pitch=-.103+.283*swing+.011*rest
+    let bend=.23+.11*swing-.012*rest
+    let twist=0, wristPitch=-.07-.12*swing
+    if(reach>0) {
+      // Two-link reach from the moving shoulder. The slips sit 10 mm
+      // in front of the shelf on 168 mm centres. Pull back between tags.
+      shoulder.updateWorldMatrix(true,false)
+      const m=shoulder.matrixWorld.elements
+      const arc=sin(PI*count)
+      const dx=hall.shelfX-.01265-.0017*count-.035*arc-.058*sin(PI*reach)-m[12]
+      const dz=hall.shelfZ+.03325-.168*count-m[14]
+      const dy=1.4765+.009*arc-m[13]
+      // The index tip is (-12,-167,-30) mm from the wrist. With the hand
+      // horizontal, subtract its length and solve for the two bone angles.
+      const span=Math.hypot(dx,dz)
+      const heading=Math.atan2(-dz,dx)-Math.asin(.012/span)
+      const f=Math.sqrt(span*span-.012*.012)-.167
+      const h=dy-.03
+      const flex=Math.acos(clamp((f*f+h*h-.292*.292-.255*.255)/(2*.292*.255),-1,1))
+      const raise=Math.atan2(f,-h)-Math.atan2(.255*sin(flex),.292+.255*cos(flex))
+      twist=reach*(heading-parent.rotation.y)
+      pitch=lerp(pitch,raise,reach)
+      bend=lerp(bend,flex,reach)+.76*sin(PI*reach)
+      wristPitch=lerp(wristPitch,PI/2-raise-flex,reach)
+    }
+    shoulder.rotation.set(pitch,twist,side*.166*(1-reach),'YXZ')
+    elbow.rotation.set(bend,0,side*.036*(1-reach))
+    wrist.rotation.set(wristPitch,0,-side*.052*(1-reach))
   }
 }
 
@@ -100,7 +118,7 @@ function foot(root:T.Object3D,side:-1|1,skin:T.Material) {
     // Start the moving foot at push-off while keeping the other planted.
     const u=beat-(side===1 ? .081*(1-smoothstep(time,0,first)) : 0)
     const f=clamp((u-.56)/.44,0,1), blend=smoothstep(f,0,1)
-    const a=path(stamp+.27), b=path(stamp+step*2+.27)
+    const a=path(stamp+first), b=path(stamp+step*2+first)
     const yaw=lerp(a.yaw,b.yaw,blend)
     const x=lerp(a.x,b.x,blend)+cos(yaw)*side*.065-current.x
     const z=lerp(a.z,b.z,blend)-sin(yaw)*side*.065-current.z
@@ -111,7 +129,8 @@ function foot(root:T.Object3D,side:-1|1,skin:T.Material) {
     const roll=pivot*(1-cos(heel))+.068*sin(heel)
     sandal.rotation.x=heel
     ankle.rotation.y=yaw-current.yaw
-    ankle.position.set(cos(current.yaw)*x-sin(current.yaw)*z,.068+lift,sin(current.yaw)*x+cos(current.yaw)*z+roll)
+    ankle.position.set(cos(current.yaw)*x-sin(current.yaw)*z+sin(yaw-current.yaw)*roll,.068+lift,
+      sin(current.yaw)*x+cos(current.yaw)*z+cos(yaw-current.yaw)*roll)
     // Direct each shin under the drape toward a bent knee. Only the
     // lower section is exposed by the overlapping dress panels.
     tibia.rotation.x=clamp(-ankle.position.z*1.95-.23*sin(PI*f),-.92,.71)
@@ -125,19 +144,14 @@ function foot(root:T.Object3D,side:-1|1,skin:T.Material) {
 export function createReader(scene:T.Scene) {
   const root=bone(scene), upper=bone(root), lower=bone(root)
   root.name='Reader in blue'
-  const skin=new T.MeshStandardMaterial({color:0xd58d62,roughness:.57,emissive:0x30130b})
+  const skin=new T.MeshStandardMaterial({color:0xd58d62,roughness:.62})
   const gown=dress(upper,lower,skin)
   const neck=bone(upper,0,1.505,0)
   const hair=createHead(neck,skin)
   const left=arm(upper,-1,skin), right=arm(upper,1,skin)
   const l=foot(root,-1,skin), r=foot(root,1,skin)
-  root.traverse(part=>{
-    if(part instanceof T.Mesh && part.material instanceof T.MeshStandardMaterial) {
-      part.material.onBeforeCompile=harbourBounce
-    }
-  })
-  const shadow=shade(root,1.51,1.21,.49)
-  shadow.position.x= .21
+  const shadow=shade(root,.94,.87,.37)
+  shadow.position.x=.01
   shadow.position.z=.07
   function update(elapsed:number,_dt:number,reduced:boolean) {
     const t=min(last,elapsed), {x,z,yaw}=path(t)
@@ -147,40 +161,26 @@ export function createReader(scene:T.Scene) {
     root.position.set(x,0,z)
     root.rotation.y=yaw
     const lz=l(t,{x,z,yaw}),rz=r(t,{x,z,yaw})
-    const time=reduced ? min(elapsed,13.2):elapsed
-    upper.position.set(sway,drop+.002*sin(time*2),0)
-    upper.rotation.y=.084*cos(phase)*walk+.08*smoothstep(time,10,11.4)
-    lower.position.x=sway
-    lower.rotation.y=-.067*cos(phase)*walk
-    neck.rotation.y=-.13*sin(phase*.4)*walk-.42*(smoothstep(t,6.2,7.82)-smoothstep(t,7.82,10.1))+.13*smoothstep(t,10,11)
-    neck.rotation.x=-.032-.087*smoothstep(time,11.86,12.96)
+    const time=reduced ? min(elapsed,settled):elapsed
+    const count=smoothstep(time,touchA+.45,touchB)
+    const settle=smoothstep(time,last-.95,last+.22)
+    const lean=smoothstep(time,last-.31,touchA)*(1-smoothstep(time,release,settled))
+    const weight=sway+.011*lean
+    upper.position.set(weight,drop+.002*sin(time*2),-.01*lean)
+    upper.rotation.y=.084*cos(phase)*walk+.068*settle+.044*count*lean
+    lower.position.x=weight
+    lower.rotation.y=-.067*cos(phase)*walk+.03*settle
+    // Lead the turn with the eyes, then let the hand follow the next glance.
+    const look=smoothstep(time,touchA+.16,touchB-.28)
+    const scan=smoothstep(time,release,settled)
+    neck.rotation.y=-.105*sin(phase*.4)*walk-.37*(smoothstep(t,last-5,last-3.9)-smoothstep(t,last-3.9,last-1.5))
+      -.117*settle+.243*look+.05*scan*sin(time*.94)
+    neck.rotation.x=-.032-.098*lean+.042*scan*sin(time*.83)
     hair(phase,walk,time)
-    gown(phase,walk,lz,rz,drop)
-    left(phase,walk,time)
-    right(phase,walk,time)
+    gown(phase,walk,lz,rz,drop,Math.max(0,time-last))
+    left(phase,walk,time,count)
+    right(phase,walk,time,count)
   }
   update(0,0,false)
   return {root,update}
-}
-
-// The openings cast a moving pattern across the figure. Keep the gobo in
-// world space so highlights travel over folds and disappear in the stacks.
-function harbourBounce(shader:T.WebGLProgramParametersWithUniforms) {
-  shader.vertexShader='varying vec3 vSun;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-    #include <project_vertex>
-    vSun=(modelMatrix*vec4(transformed,1.0)).xyz;
-  `)
-  shader.fragmentShader='varying vec3 vSun;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-    vec2 leaf=vec2(vSun.z*.85+vSun.y*.8,vSun.x+.66*vSun.y);
-    leaf+=.019*sin(leaf.yx*39.0)+.009*cos(97.0*leaf);
-    float spot=sin(31.*leaf.x+3.*sin(29.*leaf.y))+cos(41.*leaf.y)+sin(dot(leaf,vec2(65.,17.)));
-    float bay=abs(mod(vSun.z-.6*(vSun.x+4.42)+6.60,4.)-2.);
-    float arcade=(1.-smoothstep(2.8,4.2,vSun.x))*(1.-.68*smoothstep(1.17,1.57,bay));
-    float edge=1.-max(0.,dot(normal,normalize(vViewPosition)));
-    float glint=arcade*smoothstep(-.8,2.56,spot);
-    outgoingLight*=1.02+.42*glint;
-    outgoingLight+=vec3(1.,.81,.56)*(.115*arcade*edge*edge+.023*glint)
-      *smoothstep(.06,.32,vSun.y);
-    #include <opaque_fragment>
-  `)
 }

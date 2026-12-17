@@ -62,8 +62,8 @@ export function catalogue() {
     reply.scrollIntoView({block:'nearest'})
   }
   arc.oninput=distance
-  return ()=>{
-    arc.value=String(ARC)
+  return (restart=false)=>{
+    if(restart) arc.value=String(ARC)
     distance()
     question.value=''
     select('diagram',false)
