@@ -7,5 +7,6 @@
     "@types/three": "0.187.0"
   },
   "private": true,
+  "scripts": { "dev": "vite", "build": "vite build --base=./" },
   "type": "module"
 }

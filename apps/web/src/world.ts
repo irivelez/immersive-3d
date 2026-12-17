@@ -8,8 +8,8 @@ export const hall = {
 export type Phase = 'arrival' | 'approach' | 'table' | 'measure' | 'compare' | 'return'
 export type Anchor = { eye: [number,number,number], look: [number,number,number] }
 export const anchors: Record<'arrival'|'table'|'measure'|'compare', Anchor> = {
-  arrival: {eye: [0, hall.eye, 0], look: [0, 0.76, -13]},
+  arrival: {eye: [0, hall.eye, 0], look: [0, -0.70, -13]},
   table: {eye: [0, hall.eye, -hall.length], look: [0, 1.02, hall.tableZ]},
-  measure: {eye: [0, 1.55, hall.tableZ + .33], look: [0, hall.tableY, hall.tableZ]},
+  measure: {eye: [.016, 1.25, hall.tableZ + .13], look: [.016, hall.tableY, hall.tableZ+.025]},
   compare: {eye: [0, 2.6, hall.tableZ + .45], look: [0, hall.tableY, hall.tableZ]},
 }
