@@ -38,6 +38,18 @@ type Reply = { text: string; action: 'distance' | 'sources' | 'diagram' | 'none'
 // A local, authored catalogue. No credentials, arbitrary links or generated quotations.
 export function answer(question: string): Reply {
   const q = question.toLowerCase().replace(/(\d)[, ](?=\d{3}\b)/g, '$1')
+  if (/\b(who (was|is)|about|biography of) eratosthenes\b/.test(q)) return {
+    text: 'Eratosthenes was a third-century BCE Greek scholar who led the Library of Alexandria. His work spanned geography, mathematics and poetry.',
+    action: 'sources',
+  }
+  if (/\b31[.,]58|millimet|\bmm\b/.test(q)) return {
+    text: 'With the Sun 7.2° from vertical, a 250 mm needle casts a shadow of 250 × tan(7.2°), about 31.58 mm. The needle is part of our modern model.',
+    action:'diagram',
+  }
+  if (/\b(large|big|size|round|circumference|measure)\b.*\b(earth|globe|world)\b|earth.{0,4}(size|circumference)/.test(q)) return {
+    text: 'The model gives 250,000 stadia around Earth. Strabo reports 252,000. We cannot choose between them from the shadow alone.',
+    action:'diagram',
+  }
   if (/\b5040\b/.test(q)) return {
     text: '5,040 stadia is a thought experiment. At 7.2° it gives 252,000. We have no evidence here that Eratosthenes used this distance.',
     action: 'distance',

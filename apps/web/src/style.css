@@ -153,3 +153,34 @@ dialog .actions{margin-top:25px}
  .primary{gap:9px;padding:0 12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#inspect:after,#sources a:after{display:inline-block;content:"";width:14px;height:14px;background:currentColor;clip-path:polygon(0 45%,78% 45%,50% 17%,65% 17%,100% 50%,65% 83%,50% 83%,78% 55%,0 55%);transform:rotate(-45deg)}
+#sources a:after{margin-left:6px;vertical-align:middle}
+#sources a{display:inline}
+@media(max-width:759px) and (min-height:501px){
+ #comparison{max-height:58%}
+ #inspect{top:calc(42% - 46px)}
+ #comparison .lower{position:sticky;bottom:-15px;background:#1c1b16;padding-bottom:4px;margin:0 calc(-1 * var(--edge)) -14px;padding-inline:var(--edge)}
+}
+#go.walking:after{clip-path:polygon(12% 0,32% 0,32% 100%,12% 100%,12% 0,68% 0,88% 0,88% 100%,68% 100%,68% 0);width:16px;height:13px}
+#approach .actions{max-width:100%}
+@media(max-height:500px) and (min-width:520px){
+ .panel{top:60px;transform:none;max-height:calc(100% - 69px)}
+ #measure{padding:12px 16px}
+ #measure h2{margin:2px 0 5px;font-size:22px}
+ #measure .kicker{display:none}
+ #measure p{font-size:12px;line-height:1.35}
+ #measure .readout{margin:8px 0 0;font-size:20px}
+ #measure .slider{margin:3px 0}
+ #measure .slider button{min-width:40px;min-height:40px}
+ #hint{min-height:18px;font-size:12px}
+ #compareBtn{margin-top:4px;min-height:42px}
+ #measure .lower{margin-top:6px;padding:0}
+ .panel .kicker{font-size:9px}
+ #topics{gap:12px}
+ .panel .figures strong{font-size:23px}
+}
+@media(max-width:519px) and (max-height:500px){
+ .panel{top:65px;bottom:0;right:0;transform:none;width:100%;max-height:none}
+ #inspect{top:10px;left:22%;bottom:auto}
+ #visit[data-phase=compare] .mark{display:none}
+}

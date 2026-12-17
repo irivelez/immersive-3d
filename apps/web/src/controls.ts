@@ -6,7 +6,7 @@ interface Actions {
   action(): void
   escape(): void
   stop(): void
-  scrub(fraction: number): void
+  scrub(pixels: number): void
   canScrub(): boolean
 }
 
@@ -91,7 +91,7 @@ export function createControls(canvas: HTMLElement, actions: Actions) {
     drag.x = event.clientX
     drag.y = event.clientY
     if (drag.dial) {
-      if (dx) actions.scrub(dx / side)
+      if (dx) actions.scrub(dx)
     } else {
       actions.look(2.4 * dx / side, -1.8 * dy / side)
     }

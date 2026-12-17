@@ -27,7 +27,7 @@ export function catalogue() {
   el('gap').innerHTML=magnifiedGap()
   el('diagram').innerHTML=geometryDiagram
   el('sources').innerHTML=sources.map(s=>
-    `<a href="${s.url}" target="_blank" rel="noreferrer">${s.name} ↗</a><p>${s.detail}</p>`).join('')+
+    `<a href="${s.url}" target="_blank" rel="noreferrer">${s.name}</a><p>${s.detail}</p>`).join('')+
     '<p class="note">These are modern summaries. The table and adjustable arc are imagined for this visit.</p>'
   function distance(){
     const d=arc.valueAsNumber

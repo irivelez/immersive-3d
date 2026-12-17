@@ -29,13 +29,20 @@ export function createStage(canvas: HTMLCanvasElement) {
   const dial=createInstrument(scene)
   let w=0, h=0, ratio=1, shiftX=0, shiftY=0
   let changed=true
+  let lastDistance=0, slowFrames=0, scale=1, lastMotion=-2
+  // Camera coordinates and pointer maths are always in CSS pixels. During
+  // movement on slower devices only the backing buffer drops in resolution.
+  function setScale(value:number) {
+    scale=value
+    renderer.setSize(w*ratio*scale,h*ratio*scale,false)
+  }
   function resize() {
     changed=true
     w=canvas.clientWidth || 1
     h=canvas.clientHeight || 1
     ratio=Math.min(devicePixelRatio || 1,2,Math.sqrt(2_100_000/(w*h)))
     camera.aspect=w/h
-    renderer.setSize(w*ratio,h*ratio,false)
+    setScale(1)
   }
   resize()
   const aim=new T.PerspectiveCamera()
@@ -47,6 +54,18 @@ export function createStage(canvas: HTMLCanvasElement) {
   function render(v:View,dt:number,cut=false){
     if (!w || !h) return
     const close=v.phase==='measure' || v.phase==='compare'
+    if(v.distance!==lastDistance) {
+      lastDistance=v.distance
+      lastMotion=v.time
+      slowFrames=dt>1/26 ? Math.min(9,slowFrames+1) : Math.max(0,slowFrames-1)
+      if(!close&&!cut&&slowFrames>=5&&scale===1) {
+        setScale(dt>.09 ? .58 : .8)
+      }
+    }
+    if(scale!==1&&(close||cut||v.time-lastMotion>.38)) {
+      slowFrames=0
+      setScale(1)
+    }
     const narrow=w < 760 && h > 500
     const tall=clamp((1.2-w/h)/.7,0,1)
     const a=changed || v.reduced || cut ? 1 : 1-Math.exp(-dt*8.5)
@@ -78,5 +97,14 @@ export function createStage(canvas: HTMLCanvasElement) {
     dial.update(v.mm,compare,v.time,v.reduced)
     renderer.render(scene,camera)
   }
-  return {render,resize}
+  // Project two points on the real engraved ruler. The screen travel of one
+  // millimetre changes with the lens, the aspect ratio and the move to the dial.
+  // Both endpoints share the same depth when the measurement camera settles.
+  function dragLength(pixels:number) {
+    const a=new T.Vector3(0,hall.tableY,hall.tableZ).project(camera)
+    const b=new T.Vector3(.06,hall.tableY,hall.tableZ).project(camera)
+    const length=(b.x-a.x)*w*.5
+    return length>1?pixels*60/length:0
+  }
+  return {render,resize,dragLength}
 }

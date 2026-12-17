@@ -43,6 +43,7 @@ function hud(){
   visit.dataset.phase=v.phase
   el('approach').hidden=near()
   el('intro').hidden=!atDoor
+  el('go').classList.toggle('walking',walking)
   el('landing').hidden=!atTable
   el('go').textContent=atTable?'Measure the shadow':walking?'Stop walking':atDoor ?
     still()?'Visit the table':'Enter the library':'Continue walking'
@@ -84,6 +85,7 @@ function home(){
   leftDoor=false
   resetAtDoor=false
   orient()
+  probe=0
   measure(0,false)
   phase('arrival')
   redraw(true)
@@ -165,7 +167,7 @@ const inputs=createControls(canvas,{
   move:walk,look,action,escape,stop,
   toggleWalk:action,
   canScrub:()=>v.phase==='measure'&&!guide.open,
-  scrub:(dx)=>setFromInput(probe+dx*90)
+  scrub:(dx)=>setFromInput(probe+(stage?.dragLength(dx)??0))
 })
 el('go').onclick=()=>{focusView();action()}
 el('direct').onclick=table
@@ -212,6 +214,7 @@ document.getElementById('projection')!.setAttribute('d','M0 -2L'+TARGET+' 0L0 2Z
 function fallback(){
   stage=undefined
   direction=0
+  if(!near()&&v.phase!=='arrival')v.phase='table'
   visit.classList.add('flat')
   el('flat').hidden=false
   reduce.disabled=true
@@ -222,6 +225,7 @@ canvas.addEventListener('webglcontextlost',event=>{event.preventDefault(); fallb
 window.addEventListener('resize',()=>{stage?.resize();redraw(true)})
 
 let previous=0
+let lastDraw=-1
 function tick(now:number){
   const dt=previous ? clamp((now-previous)/1000,0,.4):0
   previous=now
@@ -242,8 +246,12 @@ function tick(now:number){
       redraw()
     }
     sound.update(dt,v.distance,v.readerTime,v.yaw,v.phase)
-    if(stage && (dirty||(!v.reduced&&(v.time<animation||!near())))) {
+    // Allow the scene to settle while reading. In the gallery keep the
+    // independent actors alive but avoid rendering idle frames at 120 Hz.
+    const animated=v.time<animation||(!near()&&v.time-lastDraw>=1/30)
+    if(stage && (dirty||(!v.reduced&&animated))) {
       stage.render(v,dt,cut||v.reduced)
+      lastDraw=v.time
       dirty=cut=false
     }
   }
@@ -252,7 +260,7 @@ function tick(now:number){
 document.addEventListener('visibilitychange',()=>{previous=0})
 function start(){
   try{
-    if(canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'}))stage=createStage(canvas)
+    if(canvas.getContext('webgl2',{antialias:devicePixelRatio<1.5,powerPreference:'high-performance'}))stage=createStage(canvas)
     else fallback()
     measure(0,false)
     hud()
