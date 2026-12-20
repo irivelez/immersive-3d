@@ -6,7 +6,7 @@ RUNPOD_API_KEY_FILE. It is never written anywhere and never sent to a pod.
 
     runpod.py balance
     runpod.py gpus                         prices of the GPU types
-    runpod.py up [--gpu NAME] [--cloud COMMUNITY|SECURE] [--ref REF] [--minutes N] [--idle N]
+    runpod.py up [--gpu NAME] [--count N] [--cloud COMMUNITY|SECURE] [--ref REF] [--minutes N] [--idle N]
     runpod.py ls
     runpod.py get POD
     runpod.py exec POD -- COMMAND...       run a short command (25 s at most)
@@ -101,7 +101,7 @@ def cmd_up(args):
         "name": args.name,
         "image": IMAGE,
         "cloud": args.cloud,
-        "gpu": {"id": args.gpu, "count": 1},
+        "gpu": {"id": args.gpu, "count": args.count},
         "disk": args.disk,
         "ports": ["8000/http"],
         "env": {"NVIDIA_DRIVER_CAPABILITIES": "all",
@@ -241,6 +241,7 @@ def main():
     up.add_argument("--name", default="ax-farm")
     up.add_argument("--gpu", default="NVIDIA GeForce RTX 4090")
     up.add_argument("--cloud", default="COMMUNITY", choices=["COMMUNITY", "SECURE"])
+    up.add_argument("--count", type=int, default=1, help="GPUs on the pod; each job slot gets one")
     up.add_argument("--ref", default="main", help="a branch name or a full commit hash")
     up.add_argument("--minutes", type=int, default=240)
     up.add_argument("--idle", type=int, default=45)
