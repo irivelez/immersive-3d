@@ -45,6 +45,9 @@ def build(ctx):
     step("pharos", harbour_pharos.build, ctx, coll, pharos_position())
     step("city", harbour_city.build, ctx, coll, at, "hall" in groups, "approach" in groups)
     step("ships", harbour_ships.build, ctx, coll, at)
-    if ctx.shot.get("deck", {}).get("show", True):
+    # the visitor's own ship only when the camera is out on the water (shot key deck.show
+    # overrides), so shots from the shore that include the harbour get no rail in frame
+    at_sea = float(ctx.shot.camera.pos[1]) < at.quay - 10.0
+    if ctx.shot.get("deck", {}).get("show", at_sea):
         step("deck", harbour_ships.foreground, ctx, coll)
     print("[harbour] " + ", ".join(timings))
