@@ -17,7 +17,7 @@ pod="${FARM_POD:?set FARM_POD to a pod id}"
 if ! git diff --quiet || ! git diff --cached --quiet; then
   echo "warning: uncommitted changes are not rendered" >&2
 fi
-git push -q origin HEAD
+git push -q origin HEAD 2>/dev/null || { sleep 3; git push -q origin HEAD; }
 ref="$(git rev-parse HEAD)"
 name="${FARM_JOB_PREFIX:-job}-$(date +%H%M%S)-$$"
 ext=jpg; [[ "$preset" == final ]] && ext=png

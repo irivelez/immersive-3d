@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run a shell line on the farm in a checkout of the current commit and bring its files back.
+#   studio/farm/run 'SHELL LINE'
+#   studio/farm/run '$BLENDER --background --factory-startup --python studio/scripts/board.py -- --out $OUT/board.jpg'
+# The line runs with bash at the root of the checkout, with OUT (the job's results folder)
+# and BLENDER set; quote it with single quotes so they expand on the pod. Every file it
+# leaves in $OUT that is smaller than FARM_MAX_MB (default 40) comes back to
+# studio/out/farm/JOB/ (or $FARM_OUT/JOB/). Needs FARM_POD and the RunPod key (see
+# runpod.py). It pushes the current branch first; uncommitted changes do not run.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+line="${1:?usage: run 'SHELL LINE'}"
+pod="${FARM_POD:?set FARM_POD to a pod id}"
+
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "warning: uncommitted changes do not run" >&2
+fi
+git push -q origin HEAD 2>/dev/null || { sleep 3; git push -q origin HEAD; }
+ref="$(git rev-parse HEAD)"
+name="${FARM_JOB_PREFIX:-job}-$(date +%H%M%S)-$$"
+python3 "$here/runpod.py" task "$pod" "$name" "$ref" "$line" >&2
+code=0
+python3 "$here/runpod.py" wait "$pod" "$name" --timeout "${FARM_TIMEOUT:-1800}" --lines "${FARM_LOG_LINES:-30}" || code=$?
+python3 "$here/runpod.py" fetchdir "$pod" "$name" "${FARM_OUT:-$here/../out/farm}/$name" --max-mb "${FARM_MAX_MB:-40}"
+exit "$code"

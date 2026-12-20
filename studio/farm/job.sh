@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# One render job on a pod: check out a commit into its own tree, build a shot, render it.
+# One job on a pod: check out a commit into its own tree, then render a shot or run a line.
 #   job.sh NAME REF SHOT PRESET [build.py arguments]     REF: a branch or a full commit hash
-# Results land in /workspace/out/NAME/: SHOT.jpg (SHOT.png for the final preset), log.txt
-# and, at the end, a file `exit` holding the exit code. FARM_SLOTS jobs (default 3) run at
-# once; the rest queue. Downloads are shared between jobs in /workspace/cache.
+#   job.sh NAME REF --run 'SHELL LINE'                    bash, at the root of the tree, with
+#                                                         OUT (results folder) and BLENDER set
+# Results land in /workspace/out/NAME/: SHOT.jpg (SHOT.png for the final preset) or whatever
+# the line leaves in $OUT, plus log.txt and, at the end, a file `exit` holding the exit code.
+# FARM_SLOTS jobs (default 3) run at once; the rest queue. Downloads are shared between
+# jobs in /workspace/cache.
 set -uo pipefail
-name="$1"; ref="$2"; shot="$3"; preset="$4"; shift 4
+name="$1"; ref="$2"
+line=""; shot=""; preset=""
+if [[ "$3" == "--run" ]]; then line="$4"; else shot="$3"; preset="$4"; fi
+shift 4
 out="/workspace/out/$name"
 tree="/workspace/trees/$name"
 slots="${FARM_SLOTS:-3}"
@@ -14,7 +20,7 @@ mkdir -p "$out" /workspace/trees /workspace/cache /workspace/jobs
 rm -f "$out/exit"
 echo "queued $(date -u +%FT%TZ)" >"$out/log.txt"
 
-while true; do                                   # take one of the render slots
+while true; do                                   # take one of the slots
   for i in $(seq 1 "$slots"); do
     exec 9>"/workspace/jobs/slot$i"
     flock -n 9 && break 2
@@ -23,7 +29,7 @@ while true; do                                   # take one of the render slots
 done
 touch /workspace/jobs/.activity
 {
-  echo "job $name: $shot at $preset from $ref, $(date -u +%FT%TZ)"
+  echo "job $name: ${line:-$shot at $preset} from $ref, $(date -u +%FT%TZ)"
   code=0
   (                                              # one git operation at a time on the shared clone
     flock 8
@@ -34,14 +40,17 @@ touch /workspace/jobs/.activity
   if (( code == 0 )); then
     cd "$tree" && git log -1 --oneline
     rm -rf studio/.cache && ln -s /workspace/cache studio/.cache
-    if [[ -f studio/scripts/fetch_assets.py ]]; then
-      ( flock 7; python3 studio/scripts/fetch_assets.py --preset "$preset" ) 7>/workspace/jobs/fetch.lock || code=$?
+    if [[ -n "$line" ]]; then
+      ( export OUT="$out" BLENDER=/opt/blender/blender PATH="/opt/blender:$PATH"; bash -c "$line" ) || code=$?
+    else
+      if [[ -f studio/scripts/fetch_assets.py ]]; then
+        ( flock 7; python3 studio/scripts/fetch_assets.py --preset "$preset" ) 7>/workspace/jobs/fetch.lock || code=$?
+      fi
+      if (( code == 0 )); then
+        /opt/blender/blender --background --factory-startup --python-exit-code 1 \
+          --python studio/scripts/build.py -- --shot "$shot" --preset "$preset" --out "$out/$shot.$ext" "$@" || code=$?
+      fi
     fi
-  fi
-  if (( code == 0 )); then
-    /opt/blender/blender --background --factory-startup --python-exit-code 1 \
-      --python studio/scripts/build.py -- --shot "$shot" --preset "$preset" --out "$out/$shot.$ext" "$@"
-    code=$?
   fi
   echo "exit $code $(date -u +%FT%TZ)"
 } >>"$out/log.txt" 2>&1
