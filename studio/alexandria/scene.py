@@ -45,7 +45,10 @@ def run(args):
     if isinstance(shot.sun, str):
         shot.sun = ns(dict(light.sun_of(shot)))
     override(shot, args.set)
-    preset = PRESETS[args.preset]
+    preset = ns(dict(PRESETS[args.preset]))
+    for key in ("detail", "samples", "scale"):
+        if getattr(args, key, None) is not None:
+            preset[key] = getattr(args, key)
     groups = args.only.split(",") if args.only else list(shot.modules)
     ctx = NS(name=args.shot, shot=shot, preset=preset, detail=preset.detail, groups=groups,
              clay=bool(args.clay), seed=shot.get("seed", 7))
