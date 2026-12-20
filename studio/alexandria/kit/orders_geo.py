@@ -396,6 +396,28 @@ def egg_and_dart(uc, v):
     return ground
 
 
+def leaf_and_dart(uc, v):
+    """Relief of a Lesbian cyma (leaf-and-dart) in [-1, 0]: heart-shaped leaves pointing
+    down with a raised rib and hollowed lobes, darts between. uc across a cell, v upward."""
+    if v < 0.04 or v > 0.95:
+        return 0.0
+    # the leaf outline: pointed at the bottom, broad lobes near the top
+    w = 0.44 * math.sin(math.pi * min(1.0, (v - 0.04) / 0.86) ** 0.75) ** 0.9
+    au = abs(uc)
+    if au < w:
+        t = au / max(w, 1e-6)
+        rib = 0.25 * max(0.0, 1.0 - t / 0.18)
+        hollow = 0.30 * math.sin(math.pi * min(1.0, t / 0.9))
+        edge = -1.0 + 1.0 * smoothstep(1.0, 0.86, t)
+        return min(0.0, max(edge, -0.08 - hollow + rib))
+    # the dart between the leaves
+    du = 0.5 - au
+    dw = 0.05 if v > 0.30 else 0.05 + 0.06 * (0.30 - v) / 0.26 if v > 0.04 else 0.0
+    if du < dw and v > 0.10:
+        return -1.0 + 0.7 * (1.0 - (du / dw) ** 2)
+    return -1.0
+
+
 def ionic_capital(g, H, u, z_neck, detail, mat=0):
     """Ionic capital from the astragal up; volutes along X, faces to +Y and -Y.
 
@@ -755,11 +777,18 @@ def ionic_entablature(length, a, f, c, width, detail):
     g = Geo()
     hw = width / 2.0
     n = {0: 2, 1: 5, 2: 8}[detail]
-    P = [(0.0, 0.0), (hw, 0.0)]
+    # soffit with a sunk panel down the middle (analogy: Hellenistic architrave soffits)
+    pw = min(0.45, hw * 0.48)
+    P = [(0.0, 0.028), (pw, 0.028), (pw + 0.028, 0.0), (hw, 0.0)]
     # architrave: three fasciae, each a little proud of the one below, a cyma reversa crown
     P += [(hw, 0.27 * a), (hw + 0.024, 0.275 * a), (hw + 0.024, 0.56 * a),
           (hw + 0.048, 0.565 * a), (hw + 0.048, 0.86 * a)]
-    cyma(P, hw + 0.048, 0.86 * a, hw + 0.115, 0.955 * a, n, recta=False)
+    crown0, crown1 = (hw + 0.048, 0.86 * a), (hw + 0.115, 0.955 * a)
+    carved = detail >= 2
+    if carved:
+        P += [(hw + 0.02, 0.865 * a), (hw + 0.02, 0.95 * a), crown1]
+    else:
+        cyma(P, crown0[0], crown0[1], crown1[0], crown1[1], n, recta=False)
     P += [(hw + 0.125, 0.955 * a), (hw + 0.125, a)]
     # frieze: plain, with a small crowning moulding
     P += [(hw + 0.02, a), (hw + 0.02, a + 0.90 * f)]
@@ -771,7 +800,6 @@ def ionic_entablature(length, a, f, c, width, detail):
     P += [(xd, zc + 0.31 * c)]
     def ovolo(t):
         return (xd + 0.20 * math.sin(t * math.pi / 2), zc + 0.31 * c + 0.10 * c * (1.0 - math.cos(t * math.pi / 2)))
-    carved = detail >= 2
     if carved:
         # the ovolo is carved separately below; the section steps in behind it
         P += [(xd - 0.03, zc + 0.315 * c), (xd - 0.03, zc + 0.395 * c), ovolo(1.0)]
@@ -814,6 +842,29 @@ def ionic_entablature(length, a, f, c, width, detail):
                     d = egg_and_dart(uc, 0.02 + 0.96 * t) * carve
                     row.append((sgn * (x + nx * d), y, z + nz * d))
                 rows.append(row)
+            g.grid(rows, mat=0, flip=(sgn > 0))
+        # Lesbian cyma (leaf-and-dart) crowning the architrave
+        pitch = 0.22
+        count = int(round(length / pitch))
+        per, nv, carve = 6, 6, 0.018
+        prof = []
+        for i in range(nv + 1):
+            t = i / nv
+            sc = 0.5 - 0.5 * math.cos(math.pi * t)
+            x = crown0[0] + (crown1[0] - crown0[0]) * t
+            z = crown0[1] + (crown1[1] - crown0[1]) * sc
+            dx = crown1[0] - crown0[0]
+            dz = (crown1[1] - crown0[1]) * 0.5 * math.pi * math.sin(math.pi * t)
+            ln = math.hypot(dx, dz) or 1.0
+            prof.append((x, z, dz / ln, -dx / ln, t))
+        for sgn in (1.0, -1.0):
+            rows = []
+            for j in range(count * per + 1):
+                y = length * j / (count * per)
+                cell = y / (length / count)
+                uc = cell - math.floor(cell) - 0.5
+                rows.append([(sgn * (x + nx * leaf_and_dart(uc, t) * carve), y, z + nz * leaf_and_dart(uc, t) * carve)
+                             for x, z, nx, nz, t in prof])
             g.grid(rows, mat=0, flip=(sgn > 0))
     # dentils on both faces (a continuous band at detail 0)
     zd0, zd1 = zc + 0.035 * c, zc + 0.30 * c
