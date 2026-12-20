@@ -367,6 +367,9 @@ def build(ctx, coll, at, hall_built, approach_built):
             return False
         if abs(x) < 48.0 + r and -90.0 < y < 200.0:
             return False
+        # when the approach is built, its own neighbourhood ("beyond") fills this block
+        if approach_built and -205.0 - r < x < 145.0 + r and y < 175.0 + r:
+            return False
         return True
 
     x = -740.0
@@ -483,11 +486,12 @@ def build(ctx, coll, at, hall_built, approach_built):
         porch.poly(((reach + 0.4, -13.4, eaves), (-reach - 0.4, -13.4, eaves), (0.0, -13.4, eaves + rise)))
         porch.poly(((-reach - 0.4, hall.length, eaves), (reach + 0.4, hall.length, eaves), (0.0, hall.length, eaves + rise)))
         roof = Mesher()
-        y0, y1 = -14.0, hall.length + 0.6
+        y0, y1 = (0.0 if approach_built else -14.0), hall.length + 0.6
         roof.quad((-reach - 1.0, y1, eaves - 0.1), (-reach - 1.0, y0, eaves - 0.1), (0.0, y0, eaves + rise + 0.1), (0.0, y1, eaves + rise + 0.1))
         roof.quad((reach + 1.0, y0, eaves - 0.1), (reach + 1.0, y1, eaves - 0.1), (0.0, y1, eaves + rise + 0.1), (0.0, y0, eaves + rise + 0.1))
         lib.add("hb_hall_standin", mass.mesh("hb_hall_standin", materials.get("limestone_ashlar")), coll)
-        lib.add("hb_hall_standin_porch", porch.mesh("hb_hall_standin_porch", materials.get("marble_white")), coll)
+        if not approach_built:                       # the approach builds the real porch
+            lib.add("hb_hall_standin_porch", porch.mesh("hb_hall_standin_porch", materials.get("marble_white")), coll)
         lib.add("hb_hall_standin_roof", roof.mesh("hb_hall_standin_roof", materials.get("terracotta")), coll)
     print(f"[harbour] city: {count} houses, {len(kit.cache)} shared building meshes")
 
