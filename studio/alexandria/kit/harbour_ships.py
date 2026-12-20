@@ -10,7 +10,8 @@ sternpost (the Athlit ram; Olympias as a modern trireme reconstruction). Inventi
 every size and line here, the moorings and the ship under sail.
 
 Moored ships are instances of a few hull meshes. The visitor's ship is built around the
-shot's camera: a piece of the bow bulwark with its rail, the forestay and a coil of rope.
+shot's camera: a length of the port bulwark forward of the mast with its rail, two shrouds
+on their deadeyes and a coil of rope, kept in the frame's bottom-right corner.
 """
 import math
 import random
@@ -267,8 +268,8 @@ def foreground(ctx, coll):
     lead sets: the visitor stands just inboard of the port rail, forward of the mast, and
     looks out over the port bow, the bow itself out of frame to the right. Optional shot
     keys: deck.turn (degrees the view is turned to port of the heading, default 48),
-    deck.across (m from the eye to the rail, default 0.75), deck.drop (m from the eye down
-    to the rail, default 0.55), deck.show.
+    deck.across (m from the eye to the rail, default 0.85), deck.drop (m from the eye down
+    to the rail, default 0.6), deck.show.
     """
     cam = ctx.shot.camera
     cx, cy, cz = (float(v) for v in cam.pos)
@@ -276,9 +277,9 @@ def foreground(ctx, coll):
     yaw = math.atan2(lx - cx, ly - cy)                  # view direction, from +Y towards +X
     opts = ctx.shot.get("deck", {})
     turn = math.radians(float(opts.get("turn", 48.0)))
-    across = float(opts.get("across", 0.75))
+    across = float(opts.get("across", 0.85))
     eye = D.visitor.eye_height
-    rail_top = eye - float(opts.get("drop", 0.55))      # above the deck
+    rail_top = eye - float(opts.get("drop", 0.6))       # above the deck
     detail = int(ctx.detail)
     heading = yaw + turn
     x0, x1 = -5.0, 10.0
@@ -327,26 +328,28 @@ def foreground(ctx, coll):
         for dy in (-0.04, 0.04):                         # lanyards between the deadeyes
             _tube(rope, [(lower[0] + dy, lower[1], lower[2] + 0.05), (upper[0] + dy, upper[1], upper[2] - 0.05)], 0.009, 4)
         _tube(rope, [(upper[0], upper[1], upper[2] + 0.05), mast], 0.022, 8)
-    # a coil of rope hung on the forward shroud above the deadeyes, where the sun finds it
+    # a coil of rope hung on the forward shroud just above its deadeye: long narrow loops
+    # of uneven length that splay a little, and the tail hanging below them
     top = Vector(mast)
     foot = Vector((3.66, yo + 0.10, rail_top + 0.83))
-    hang = foot + (top - foot) * (0.55 / (top - foot).length)
+    hang = foot + (top - foot) * (0.22 / (top - foot).length)
     rng = random.Random(ctx.seed * 7 + 1)
-    loops = 6
-    for k in range(loops):                           # loops of uneven length, each hanging a little askew
-        height = 0.5 * rng.uniform(0.85, 1.1) - 0.02 * k
-        width = 0.13 * rng.uniform(0.9, 1.1) + 0.008 * k
-        tilt = rng.uniform(-0.18, 0.18)
-        shift = 0.02 * (k - loops / 2) + rng.uniform(-0.015, 0.015)
+    loops = 5
+    n = 24 if detail else 12
+    for k in range(loops):
+        length = rng.uniform(0.55, 0.72)
+        width = rng.uniform(0.075, 0.1)
+        splay = (k - (loops - 1) / 2) * 0.035 + rng.uniform(-0.01, 0.01)
         pts = []
-        n = 30 if detail else 14
         for i in range(n + 1):
             a = 2 * math.pi * i / n
-            dz = (1 - math.cos(a)) * height / 2
-            pts.append((hang.x + math.sin(a) * width + shift + tilt * dz,
-                        hang.y + 0.03 + 0.014 * k + (1 - math.cos(a)) * 0.02,
+            dz = (1 - math.cos(a)) / 2 * length
+            pts.append((hang.x + math.sin(a) * width + splay * dz / length,
+                        hang.y + 0.025 + 0.022 * k + (1 - math.cos(a)) * 0.015,
                         hang.z - dz))
-        _tube(rope, pts, 0.016, 6 if detail else 4)
+        _tube(rope, pts, 0.018, 6 if detail else 4)
+    _tube(rope, [(hang.x + 0.06, hang.y + 0.05, hang.z - 0.05), (hang.x + 0.1, hang.y + 0.08, hang.z - 0.5),
+                 (hang.x + 0.08, hang.y + 0.1, hang.z - 0.95)], 0.018, 6 if detail else 4)
 
     ch, sh = math.cos(heading), math.sin(heading)
     fwd = Vector((sh, ch, 0.0))

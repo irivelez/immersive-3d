@@ -468,10 +468,27 @@ def build(ctx, coll, at, hall_built, approach_built):
         hall = D.hall
         reach = hall.nave_width / 2 + hall.aisle_width + hall.wall_thickness
         mass = Mesher()
-        mass.box(-reach, reach, 0.0, hall.length, ground, 31.5)
-        _gable(mass, -reach, reach, 0.0, hall.length, 31.5, reach * math.tan(math.radians(13)), 0.8)
-        lib.add("hb_hall_standin", mass.mesh("hb_hall_standin", materials.get("limestone_ashlar")), coll,
-                rot=(0.0, 0.0, 0.0))
+        eaves = 26.0
+        mass.box(-reach, reach, 0.0, hall.length, ground, eaves)
+        # a porch of eight columns under a pediment on the face towards the sea
+        porch = Mesher()
+        n = 8
+        spacing = 2 * (reach - 1.5) / (n - 1)
+        col_h = eaves - 4.2 - ground
+        for i in range(n):
+            x = -reach + 1.5 + i * spacing
+            porch.prism(10 if detail else 6, 1.0, 0.82, ground, ground + col_h, cx=x, cy=-12.0, flat=False)
+        porch.box(-reach - 0.4, reach + 0.4, -13.4, 0.0, ground + col_h, eaves)
+        rise = (reach + 0.4) * math.tan(math.radians(14))
+        porch.poly(((reach + 0.4, -13.4, eaves), (-reach - 0.4, -13.4, eaves), (0.0, -13.4, eaves + rise)))
+        porch.poly(((-reach - 0.4, hall.length, eaves), (reach + 0.4, hall.length, eaves), (0.0, hall.length, eaves + rise)))
+        roof = Mesher()
+        y0, y1 = -14.0, hall.length + 0.6
+        roof.quad((-reach - 1.0, y1, eaves - 0.1), (-reach - 1.0, y0, eaves - 0.1), (0.0, y0, eaves + rise + 0.1), (0.0, y1, eaves + rise + 0.1))
+        roof.quad((reach + 1.0, y0, eaves - 0.1), (reach + 1.0, y1, eaves - 0.1), (0.0, y1, eaves + rise + 0.1), (0.0, y0, eaves + rise + 0.1))
+        lib.add("hb_hall_standin", mass.mesh("hb_hall_standin", materials.get("limestone_ashlar")), coll)
+        lib.add("hb_hall_standin_porch", porch.mesh("hb_hall_standin_porch", materials.get("marble_white")), coll)
+        lib.add("hb_hall_standin_roof", roof.mesh("hb_hall_standin_roof", materials.get("terracotta")), coll)
     print(f"[harbour] city: {count} houses, {len(kit.cache)} shared building meshes")
 
 
