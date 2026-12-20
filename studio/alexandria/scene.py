@@ -7,7 +7,7 @@ import bpy
 
 from . import lib, materials
 from .config import NS, OUT, PRESETS, SHOTS, ns
-from .look import camera, light, render
+from .look import camera, finish, light, render
 
 # A shot lists groups; a group is one or more modules, each with build(ctx).
 # A module that does not exist yet is skipped, so the scene always builds.
@@ -82,3 +82,8 @@ def run(args):
         t0 = time.time()
         bpy.ops.render.render(write_still=True)
         print(f"[render] {out} in {time.time() - t0:.1f} s on {ctx.device}")
+        if ctx.get("linear_out"):
+            t0 = time.time()
+            render.output(ctx.final_out)
+            finish.process(ctx, ctx.linear_out, ctx.final_out)
+            print(f"[finish] {time.time() - t0:.1f} s")
