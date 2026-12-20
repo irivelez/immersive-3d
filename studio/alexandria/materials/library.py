@@ -48,7 +48,7 @@ RECIPES = {
                              chroma=0.15, relief=0.0, joints="ashlar", breakup=True, grime=0.4,
                              floor_grime=0.2, dust=0.4, macro=0.04, objvar=0.03, blockvar=0.07,
                              blockhue=0.025, joint_dark=0.82, jitter=0.002, bedding=0.015, normal=0.0,
-                             tooling=0.0025),
+                             tooling=0.0015),
     "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
                             relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
     # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
@@ -194,6 +194,8 @@ def joints(g, spec):
     mask = g.sub(1.0, g.smooth(half, half + 0.0015, d))
     depth = 0.006 if kind == "ashlar" else 0.003
     height = g.mul(g.smooth(half, half + arris, d), depth)  # worn arris rolling into the joint
+    if kind == "ashlar":                                   # faces dressed slightly proud of their edges
+        height = g.add(height, g.mul(g.smooth(half, 0.25, d), 0.002))
     # Faces tagged with `ax_random` belong to blocks a module modelled itself: they have real
     # joints, so draw none, and take each block's variation from its own random value.
     fr = g.face_random()
@@ -291,8 +293,8 @@ def layered(g, spec):
             odd = g.smooth(1.0 - spec["odd"], 1.0 - spec["odd"] + 0.005, g.fract(g.mul(bz, 7.0)))
             colour = g.vlerp(colour, g.vmul(colour, (0.8, 0.84, 0.9)), odd)
     if spec["veins"]:                                      # faint grey veins at the scale a column shows
-        band = g.wave(vec, 0.35, distortion=10.0, detail=6.0, direction='DIAGONAL')
-        vein = g.sub(1.0, g.smooth(0.0, 0.03, g.math('ABSOLUTE', g.sub(band, 0.5))))
+        wave = g.wave(vec, 0.35, distortion=10.0, detail=6.0, direction='DIAGONAL')
+        vein = g.sub(1.0, g.smooth(0.0, 0.03, g.math('ABSOLUTE', g.sub(wave, 0.5))))
         vein = g.mul(vein, g.smooth(0.42, 0.7, g.noise(vec, 0.6, detail=2.0)))
         colour = g.vlerp(colour, g.vmul(colour, (0.8, 0.82, 0.86)), g.mul(vein, spec["veins"] / 0.18))
     if spec["broad"]:                                      # broad tone over 0.8-2 m, within a drum too
@@ -361,8 +363,7 @@ def layered(g, spec):
         relief = spec["relief"] * (0.35 if nmap is not None else 1.0)   # or the broad part of it
         normal = g.bump(height, relief, normal)
     if spec["tooling"]:                                    # a dressed face: fine chisel texture
-        marks = g.add(g.noise(g.vmul(vec, (30.0, 30.0, 60.0)), 1.0, detail=3.0),
-                      g.mul(g.noise(vec, 4.0, detail=2.0), 2.0))          # and a faint pillowing
+        marks = g.noise(g.vmul(vec, (30.0, 30.0, 60.0)), 1.0, detail=3.0)
         normal = g.bump(marks, spec["tooling"], normal)
 
     bsdf = g.node("ShaderNodeBsdfPrincipled")
