@@ -210,7 +210,7 @@ def lid_mesh(detail, radius=0.157):
     return lib.finish(bm, "roll_box_lid", materials.get("leather_red"), smooth_angle=40.0)
 
 
-def basket_mesh(detail, radius=0.21, height=0.3):
+def basket_mesh(detail, radius=0.21, height=0.19):
     """Wicker basket, slightly flared, with ribs suggested by a scalloped rim."""
     bm = bmesh.new()
     segs = 24 if detail > 0 else 10
@@ -339,7 +339,7 @@ class Kit:
         self.lamp = oil_lamp_mesh(d)
         self.lamp_lit = oil_lamp_mesh(d, lit=True)
         self.boxes = [roll_box_mesh(d, material="leather_red"), roll_box_mesh(d, 0.13, 0.3, "wood_oak")]
-        self.lid = lid_mesh(d)
+        self.lids = {0.15: lid_mesh(d, 0.157), 0.13: lid_mesh(d, 0.137)}
         self.basket = basket_mesh(d)
         self.ink = ink_pot_mesh(d)
         self.pen = pen_mesh()
@@ -416,10 +416,18 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None):
     for k in range(rng.choice((1, 2, 2, 3))):
         x = rng.uniform(-L / 2 + 0.25, L / 2 - 0.25)
         clear = all(not (a - 0.16 < x < b + 0.16) for a, b in taken)
-        if clear and rng.random() < 0.3:
-            _boxed_rolls(coll, kit, rng, f"tbox_{tag}_{k}", _local(top, yaw, x, rng.uniform(-0.03, 0.03)), small=True)
+        pick = rng.random()
+        if clear and pick < 0.22:
+            at = _local(top, yaw, x, rng.uniform(-0.03, 0.03))
+            if rng.random() < 0.5:
+                count += _closed_box(coll, kit, rng, f"tbox_{tag}_{k}", at)
+            else:
+                count += 1 + _boxed_rolls(coll, kit, rng, f"tbox_{tag}_{k}", at, small=True)
             taken.append((x - 0.15, x + 0.15))
-            count += 1
+            continue
+        if clear and pick < 0.36:
+            count += 1 + _basket(coll, kit, rng, f"tbasket_{tag}_{k}", _local(top, yaw, x, 0.0), size=0.7)
+            taken.append((x - 0.16, x + 0.16))
             continue
         base = _local(top, yaw, x, rng.uniform(-0.03, 0.03))
         z = H
@@ -467,24 +475,34 @@ def _boxed_rolls(coll, kit, rng, tag, at, small=False):
                rot=rot, scale=(length / 0.27, r / 0.0275, r / 0.0275))
         n += 1
     if not small and rng.random() < 0.7:
-        _place(coll, f"{tag}_lid", kit.lid, (at[0] + radius + 0.2, at[1] + rng.uniform(-0.1, 0.1), 0.0),
+        _place(coll, f"{tag}_lid", kit.lids[radius], (at[0] + radius + 0.2, at[1] + rng.uniform(-0.1, 0.1), 0.0),
                rng.uniform(0, 6.28))
     return n
 
 
-def _basket(coll, kit, rng, tag, at):
-    _place(coll, tag, kit.basket, at, rng.uniform(0, 6.28))
+def _closed_box(coll, kit, rng, tag, at):
+    """A small roll box with its lid on."""
+    _place(coll, tag, kit.boxes[1], at, rng.uniform(0, 6.28))
+    _place(coll, f"{tag}_lid", kit.lids[0.13], (at[0], at[1], at[2] + 0.3 - 0.035), rng.uniform(0, 6.28))
+    return 2
+
+
+def _basket(coll, kit, rng, tag, at, size=1.0):
+    """A wicker basket with rolls standing in it, leaning against each other and the rim."""
+    _place(coll, tag, kit.basket, at, rng.uniform(0, 6.28), scale=(size, size, size))
     n = 0
-    for i in range(rng.randint(5, 9)):
+    for i in range(rng.randint(5, 9) if size > 0.8 else rng.randint(3, 5)):
         a = rng.uniform(0, 6.28)
-        d = rng.uniform(0.0, 0.11)
+        d = rng.uniform(0.02, 0.12) * size
         length = rng.uniform(0.25, 0.31)
         r = rng.uniform(0.022, 0.03)
-        lean = rng.uniform(0.05, 0.35)
-        rot = (Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(lean, 4, "X")
+        lean = rng.uniform(0.12, 0.42)
+        heading = a + rng.uniform(-0.5, 0.5)       # lean outwards, roughly away from the centre
+        rot = (Matrix.Rotation(heading, 4, "Z") @ Matrix.Rotation(lean, 4, "Y")
                @ Matrix.Rotation(math.pi / 2, 4, "Y")).to_euler("XYZ")
-        _place(coll, f"{tag}_r{i}", rng.choice(kit.rolls),
-               (at[0] + d * math.cos(a), at[1] + d * math.sin(a), at[2] + 0.02 + length * math.cos(lean)),
+        foot = (at[0] + d * math.cos(a), at[1] + d * math.sin(a), at[2] + 0.02 * size)
+        top = Matrix.Rotation(heading, 4, "Z") @ Matrix.Rotation(lean, 4, "Y") @ Vector((0.0, 0.0, length))
+        _place(coll, f"{tag}_r{i}", rng.choice(kit.rolls), (foot[0] + top.x, foot[1] + top.y, foot[2] + top.z),
                rot=rot, scale=(length / 0.27, r / 0.0275, r / 0.0275))
         n += 1
     return n
