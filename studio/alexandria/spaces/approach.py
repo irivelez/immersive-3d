@@ -191,11 +191,11 @@ def porch(ctx, coll, at):
     lib.add("porch_antae", b.mesh(), coll)
 
     # pediment: tympanum, raking cornices with their sima, acroterion bases
-    cornice, height = reach(front, ent, w)
+    cornice, ent_h = reach(front, ent, w)
     half = corner + cornice                      # end of the horizontal cornice
     rise = 2 * half * p.pediment_ratio
     slope = rise / half
-    zb = top + height
+    zb = top + ent_h
     yf = y0 - cornice - 0.15                     # front of the raking sima; its corona aligns with the cornice
     face = y0 - w / 2 + 0.3                      # tympanum, set back behind the frieze
     t = 1.15                                     # raking cornice, vertical depth
@@ -391,21 +391,22 @@ def forecourt(ctx, coll, at):
     lib.add("forecourt_paving", floor.mesh(), coll)
 
     # the stoas round the court: the right one walled, the sun-side one open on both faces
-    # true 3.6 m bays from the north end, so the orders kit's triglyphs (one over every
-    # column and one between, counted from the start of the run) fall on the columns
+    # true 3.6 m bays counted from the hall end, so the orders kit's triglyphs (one over
+    # every column and one between, counted from the start of the run) fall on the
+    # columns; the run starts at the hall and the odd end bay falls behind the S2 camera
     n = int((y_s - y_n) / court.bay)
-    ys = [y_n + (k + 0.5) * court.bay for k in range(n)]
+    ys = [y_s - (k + 0.5) * court.bay for k in range(n)]
     doric = orders.column_mesh(col, "doric", detail)
     w = col.upper_diameter * 1.1
     run_ent = orders.entablature_mesh(y_s - y_n, court.entablature, width=w, style="doric", detail=detail)
     for tag, x in (("L", -axis), ("R", axis), ("O", -half)):
         for k, y in enumerate(ys):
             lib.add(f"court_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
-        lib.add(f"court_entablature_{tag}", run_ent, coll, loc=(x, y_n, z_sty + col.height))
+        lib.add(f"court_entablature_{tag}", run_ent, coll, loc=(x, y_s, z_sty + col.height), rot=(0.0, 0.0, math.pi))
 
     e = court.entablature
-    cornice, height = reach(run_ent, e, w)
-    eave = z_sty + col.height + height
+    cornice, ent_h = reach(run_ent, e, w)
+    eave = z_sty + col.height + ent_h
     st = Builder("forecourt_stoas", seed=32)
     for s in (-1, 1):
         st.use(ASHLAR)
@@ -601,8 +602,8 @@ def walk(ctx, coll, at):
     n = round(W.length / W.bay)
     ys = [y_n + (k + 0.5) * W.bay for k in range(n)]
     run_ent = orders.entablature_mesh(W.length, e, width=w, style="doric", detail=detail)
-    cornice, height = reach(run_ent, e, w)
-    eave = z_sty + col.height + height
+    cornice, ent_h = reach(run_ent, e, w)
+    eave = z_sty + col.height + ent_h
     for tag, x in (("L", -ax), ("R", ax), ("O", -outer)):
         for k, y in enumerate(ys):
             lib.add(f"walk_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
