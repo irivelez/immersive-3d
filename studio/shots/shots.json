@@ -14,12 +14,12 @@
     "modules": ["approach", "hall", "people"],
     "sun": "forecourt",
     "haze": 0.0002, "haze_where": "site",
-    "camera": { "pos": [-14.0, -66.0, -0.8], "look_at": [2.0, -12.0, 11.0], "focal": 24.0 },
+    "camera": { "pos": [-14.0, -66.0, -0.8], "look_at": [2.0, -12.0, -0.8], "focal": 24.0, "shift_y": 0.2 },
     "exposure_bias": 0.0
   },
   "S3_walk": {
     "title": "The colonnaded walk",
-    "modules": ["approach", "people"],
+    "modules": ["approach", "hall", "people"],
     "sun": "walk",
     "haze": 0.0002, "haze_where": "site",
     "camera": { "pos": [1.2, -190.0, -0.8], "look_at": [0.0, -60.0, 3.5], "focal": 35.0 },
@@ -30,7 +30,7 @@
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
-    "camera": { "pos": [0.6, -9.5, 1.6], "look_at": [0.2, 30.0, 1.6], "focal": 28.0, "shift_y": 0.15 },
+    "camera": { "pos": [1.4, -21.1, 0.55], "look_at": [0.0, -2.4, 0.55], "focal": 20.0, "shift_y": 0.2 },
     "white_balance": 8200,
     "exposure_bias": -1.0
   },
@@ -49,7 +49,7 @@
     "modules": ["hall", "dressing"],
     "sun": "hall",
     "haze": 0.0045,
-    "camera": { "pos": [1.5, 58.0, 1.6], "look_at": [-4.5, 76.0, 30.0], "focal": 18.0 },
+    "camera": { "pos": [4.5, 56.0, 1.6], "look_at": [-6.0, 72.0, 22.0], "focal": 18.0 },
     "white_balance": 8200,
     "exposure_bias": -0.65
   },
