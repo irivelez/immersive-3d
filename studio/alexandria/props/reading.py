@@ -23,10 +23,8 @@ LADDER_CLEAR = (1, 13)     # side and bay of the ladder S7 looks at
 
 
 def _material(name, fallback):
-    try:
-        return materials.get(name)
-    except KeyError:
-        return materials.get(fallback)
+    """A material by name, or `fallback` while the library does not have the name yet."""
+    return materials.get(name if name in materials.names() else fallback)
 
 
 def _lathe_into(bm, profile, segs, at=(0.0, 0.0, 0.0), caps=(True, True)):

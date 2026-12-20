@@ -33,6 +33,9 @@ def build(ctx):
     detail = ctx.detail
     limits = LOD[detail]
     camera = Vector(ctx.shot.camera.pos)
+    # Preview aid until the shell cuts the recesses: --set dressing.proud=0.75 stands every
+    # cupboard that far out of the wall face, so the rolls can be judged in the hall's light.
+    proud = float((ctx.shot.get("dressing") or {}).get("proud", 0.0))
     coll = lib.collection("dressing")
     rng = random.Random(ctx.seed * 7919 + 101)
 
@@ -69,12 +72,12 @@ def build(ctx):
         yaw = 0.0 if side > 0 else math.pi
         mesh, cells = cupboards[rng.randrange(len(cupboards))]
         lib.add(f"cupboard_{'LR'[side > 0]}{niche.bay:02d}_{niche.level}{niche.tier}", mesh, coll,
-                loc=(niche.x, yc, niche.z0), rot=(0.0, 0.0, yaw))
+                loc=(niche.x - side * proud, yc, niche.z0), rot=(0.0, 0.0, yaw))
         counts["niches"] += 1
         lod = "hi" if distance < limits["hi"] else "mid" if distance < limits["mid"] else "lo"
 
         def world(lx, ly, lz):
-            return (niche.x + side * lx, yc + side * ly, niche.z0 + lz)
+            return (niche.x + side * (lx - proud), yc + side * ly, niche.z0 + lz)
 
         previous = -1
         for row, col, y0, y1, z0, z1 in cells:
@@ -111,7 +114,7 @@ def build(ctx):
             scatter.instance(f"rolls_{key}", coll, source, pos, rot, scl, var)
 
     # --- ladders and the reading floor --------------------------------------------------
-    ladders = _ladders(ctx, coll, rng)
+    ladders = _ladders(ctx, coll, rng, proud)
     floor = reading.build(ctx, coll, rng, hi_meshes)
 
     tris = {key: [_tris(m) for m in meshes] for key, meshes in
@@ -174,11 +177,11 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain):
     return rolls_out
 
 
-def _ladders(ctx, coll, rng):
+def _ladders(ctx, coll, rng, proud=0.0):
     """Tall ladders leaning on the cupboards: one at bay 13 on the right (shot S7 looks at
     it), a few more on the ground floor and the galleries."""
     niche = D.hall.aisle.niche
-    face = D.hall.nave_width / 2 + D.hall.aisle_width - casework.PROUD
+    face = D.hall.nave_width / 2 + D.hall.aisle_width - casework.PROUD - proud
     bay = D.hall.bay
     floors = [0.0] + list(D.hall.aisle.gallery_levels)
 
