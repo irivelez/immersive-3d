@@ -37,6 +37,7 @@ AISLE_ROOF_THICK = 0.25
 EAVE_OVERHANG = 0.8         # aisle eaves beyond the outer wall face
 NAVE_ROOF_PITCH = 13.0
 NAVE_ROOF_THICK = 0.30
+BAND = 0.6                  # width of the dark floor bands
 NEAR = 25.0                 # at detail 1 ashlar blocks are modelled within this distance of the
                             # door; at detail 2 along the whole wall (the stacks shot is close)
 
@@ -110,56 +111,51 @@ def nave_roof_under(g, ax):
 # Floor
 # --------------------------------------------------------------------------------------
 def floor(ctx, coll, g):
-    """Honed slabs on the 1.8 m module, joints on a grid centred on the axis; dark basalt
-    bands on every bay line tie the floor to the columns; a grey granite stylobate strip
-    carries each colonnade."""
+    """Honed slabs on the 1.8 m module, joints on a grid centred on the axis as the materials
+    library draws them. Dark basalt bands 0.6 m wide, each centred on a joint line: across the
+    hall on every bay line, and along it in front of each colonnade (against the column plinths)
+    and half a bay either side of the axis, so the middle of the nave is a run of 5.4 m squares.
+    After Neon's paintover of the reveal: the bands give the floor its perspective."""
     slab = D.kit.paving.slab
     joint = D.kit.paving.joint
+    band = BAND
     base = Part("floor_base")
     base.box(-g.outer, g.outer, -g.t, g.L + g.t, g.ground, -0.006, "limestone_rough")
     lib.add("floor_base", base.mesh(), coll)
 
-    # x joints: +/- slab/2 + n*slab, clipped to the aisle walls
-    xs = sorted({round(s * (slab / 2 + n * slab), 4) for n in range(0, 12) for s in (-1, 1)
+    # joint lines: x = +/- slab/2 + n*slab (clipped to the aisle walls), y = n*slab from the door
+    xj = sorted({round(s * (slab / 2 + n * slab), 4) for n in range(0, 12) for s in (-1, 1)
                  if slab / 2 + n * slab < g.inner} | {-g.inner, g.inner})
-    # the stylobate strip: the two slab columns nearest the colonnade axis (6.3 .. 9.9)
-    lines = [x for x in xs if x > 0]
-    near = min(range(len(lines)), key=lambda i: abs(lines[i] - g.nave))
-    stylo_lo, stylo_hi = lines[near - 1], lines[near + 1]
-    # y rows: joints on multiples of the slab from the door, as the materials library draws
-    # them (library.joints), so every bay line is a joint and carries a band
-    ys = [round(n * slab, 6) for n in range(int(round(g.L / slab)) + 1)]
-    band = 0.6
+    yj = [round(n * slab, 6) for n in range(int(round(g.L / slab)) + 1)]
+    # band centre lines, all on joints
+    plinth = D.hall.column.plinth_side
+    stylo = max(x for x in xj if x <= g.nave - plinth / 2 - band / 2 + 1e-6)
+    x_bands = [(s * c - band / 2, s * c + band / 2) for c in (g.bay / 2, stylo) for s in (-1, 1)]
+    y_bands = [(max(0.0, k * g.bay - band / 2), min(g.L, k * g.bay + band / 2)) for k in range(g.bays + 1)]
+
+    def cuts(joints, bands, lo, hi):
+        inside = lambda v: any(b0 + 1e-6 < v < b1 - 1e-6 for b0, b1 in bands)
+        pts = {round(v, 6) for v in joints if not inside(v)} | {round(v, 6) for b in bands for v in b}
+        return sorted(v for v in pts if lo - 1e-6 <= v <= hi + 1e-6)
+
+    def in_band(a0, a1, bands):
+        c = (a0 + a1) / 2
+        return any(b0 - 1e-6 <= c <= b1 + 1e-6 for b0, b1 in bands)
+
+    xs = cuts(xj, x_bands, -g.inner, g.inner)
+    ys = cuts(yj, y_bands, 0.0, g.L)
     part = Part("floor")
     xy = frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     rough = 0.0 if ctx.detail == 0 else 1.0
     for j, (y0, y1) in enumerate(zip(ys, ys[1:])):
-        yc = (y0 + y1) / 2
-        bay_lines = [yb for yb in (y0, y1) if abs(yb / g.bay - round(yb / g.bay)) < 1e-6]
+        across = in_band(y0, y1, y_bands)
         for i, (x0, x1) in enumerate(zip(xs, xs[1:])):
-            xc = (x0 + x1) / 2
-            in_stylo = stylo_lo - 1e-4 <= abs(xc) <= stylo_hi + 1e-4
-            pieces = []
-            if in_stylo:
-                pieces.append((y0, y1, "granite_grey"))
-            elif bay_lines:
-                lo = y0 + band / 2 if y0 in bay_lines else y0
-                hi = y1 - band / 2 if y1 in bay_lines else y1
-                pieces.append((lo, hi, "paving_marble"))
-                # the band stone straddles the bay line: lay it once, from the row before
-                if y1 in bay_lines and y1 < g.L:
-                    pieces.append((hi, y1 + band / 2, "basalt_black"))
-                if y0 == 0.0:
-                    pieces.append((0.0, lo, "basalt_black"))
-                if y1 == g.L:
-                    pieces.append((hi, g.L, "basalt_black"))
-            else:
-                pieces.append((y0, y1, "paving_marble"))
-            for k, (p0, p1, material) in enumerate(pieces):
-                r1, r2, r3 = (masonry.jitter(i, j, k, s) for s in (1, 2, 3))
-                part.current_rand = r1
-                part.tile(xy, x0, x1, p0, p1, joint, material, lift=rough * (r1 - 0.5) * 0.0016,
-                          tilt=(rough * (r2 - 0.5) * 0.0012, rough * (r3 - 0.5) * 0.0012))
+            dark = across or (abs((x0 + x1) / 2) < g.nave and in_band(x0, x1, x_bands))
+            r1, r2, r3 = (masonry.jitter(i, j, s) for s in (1, 2, 3))
+            part.current_rand = r1
+            part.tile(xy, x0, x1, y0, y1, joint, "basalt_black" if dark else "paving_marble",
+                      lift=rough * (r1 - 0.5) * 0.0016,
+                      tilt=(rough * (r2 - 0.5) * 0.0012, rough * (r3 - 0.5) * 0.0012))
     lib.add("floor", part.mesh(), coll)
 
     # the threshold of the great door: one block of red granite
@@ -801,30 +797,42 @@ def far_opening(ctx, coll, g):
                -span, span, "marble_white")
     lib.add("far_frame", part.mesh(), coll)
 
-    # the grille: a strong bronze grid, about half open, set near the outer face
+    # the grille, set near the outer face at the back of the reveal: a dark bronze lattice of
+    # square cells, ten across, each with a lozenge linking the midpoints of its sides, so the
+    # far window reads as a pattern of light (about half open). Analogy: Roman bronze transennae.
     grille = Part("far_grille")
-    y0, y1 = g.L + g.t - 0.45, g.L + g.t - 0.15
-    main = 0.30
-    cols, rows = 3, 5
-    xs = [-w + i * (2 * w) / cols for i in range(cols + 1)]
-    zs = [z0 + i * (z1 - z0) / rows for i in range(rows + 1)]
-    for x in xs:
-        grille.box(x - main / 2, x + main / 2, y0, y1, z0, z1, "bronze")
-    for z in zs:
-        grille.box(-w, w, y0, y1, z - main / 2, z + main / 2, "bronze")
-    bar, pitch = 0.13, 0.50
+    metal = "bronze_patina"
+    y0, y1 = g.L + g.t - 0.45, g.L + g.t - 0.18
+    border, bar, thin = 0.26, 0.15, 0.06
+    cols = 10
+    rows = max(1, round((z1 - z0 - 2 * border) / ((2 * w - 2 * border) / cols)))
+    xs = [-w + border + i * (2 * w - 2 * border) / cols for i in range(cols + 1)]
+    zs = [z0 + border + i * (z1 - z0 - 2 * border) / rows for i in range(rows + 1)]
+    # the border frame, then the grid bars (the outermost grid lines lie on the border)
+    grille.box(-w, w, y0 - 0.04, y1, z0, z0 + border, metal)
+    grille.box(-w, w, y0 - 0.04, y1, z1 - border, z1, metal)
+    grille.box(-w, -w + border, y0 - 0.04, y1, z0 + border, z1 - border, metal)
+    grille.box(w - border, w, y0 - 0.04, y1, z0 + border, z1 - border, metal)
+    for x in xs[1:-1]:
+        grille.box(x - bar / 2, x + bar / 2, y0, y1, z0 + border, z1 - border, metal)
+    for z in zs[1:-1]:
+        grille.box(-w + border, w - border, y0, y1, z - bar / 2, z + bar / 2, metal)
+    ym = (y0 + y1) / 2
     for c in range(cols):
-        a0, a1 = xs[c] + main / 2, xs[c + 1] - main / 2
-        n = max(1, round((a1 - a0) / pitch))
-        for i in range(1, n):
-            x = a0 + (a1 - a0) * i / n
-            grille.box(x - bar / 2, x + bar / 2, y0 + 0.04, y1 - 0.04, z0, z1, "bronze")
-    for r in range(rows):
-        b0, b1 = zs[r] + main / 2, zs[r + 1] - main / 2
-        n = max(1, round((b1 - b0) / pitch))
-        for i in range(1, n):
-            z = b0 + (b1 - b0) * i / n
-            grille.box(-w, w, y0 + 0.04, y1 - 0.04, z - bar / 2, z + bar / 2, "bronze")
+        a0 = xs[c] + (bar / 2 if c else 0.0)
+        a1 = xs[c + 1] - (bar / 2 if c < cols - 1 else 0.0)
+        for r in range(rows):
+            b0 = zs[r] + (bar / 2 if r else 0.0)
+            b1 = zs[r + 1] - (bar / 2 if r < rows - 1 else 0.0)
+            ac, bc = (a0 + a1) / 2, (b0 + b1) / 2
+            mids = [(ac, b0), (a1, bc), (ac, b1), (a0, bc)]
+            for k in range(4):
+                (pa, pb), (qa, qb) = mids[k], mids[(k + 1) % 4]
+                da, db = qa - pa, qb - pb
+                n = (da * da + db * db) ** 0.5
+                ext = thin / 2 / n            # run each bar a little into the grid bars
+                grille.bar((pa - da * ext, ym, pb - db * ext), (qa + da * ext, ym, qb + db * ext), thin,
+                           (y1 - y0) * 0.6, (-db / n, 0.0, da / n), metal)
     lib.add("far_grille", grille.mesh(), coll)
 
 
