@@ -29,7 +29,7 @@ DEFAULTS = dict(
     dust_where="up", polish=0.0, sss=0.0, sss_radius=(1.0, 0.8, 0.6), sss_scale=0.01,
     sheen=0.0, specular=0.5, space="object",
     blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
-    normal=0.5, vast=0.0, batches=0.0, aisle_dark=0.0, veins=0.0, grime_tint=None,
+    normal=0.5, vast=0.0, batches=0.0, aisle_dark=0.0, veins=0.0, grime_tint=None, tooling=0.0,
 )
 
 RECIPES = {
@@ -46,7 +46,8 @@ RECIPES = {
     "limestone_ashlar": dict(target=(0.36, 0.33, 0.28), rough=0.8, asset="rock_boulder_dry", contrast=0.22,
                              chroma=0.15, relief=0.0004, joints="ashlar", breakup=True, grime=0.4,
                              floor_grime=0.2, dust=0.4, macro=0.04, objvar=0.03, blockvar=0.07,
-                             blockhue=0.025, joint_dark=0.82, jitter=0.002, bedding=0.015, normal=0.0),
+                             blockhue=0.025, joint_dark=0.82, jitter=0.002, bedding=0.015, normal=0.0,
+                             tooling=0.0007),
     "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
                             relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
     # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
@@ -339,6 +340,10 @@ def layered(g, spec):
     if spec["relief"]:                                     # height as bump: all of the relief
         relief = spec["relief"] * (0.35 if nmap is not None else 1.0)   # or the broad part of it
         normal = g.bump(height, relief, normal)
+    if spec["tooling"]:                                    # a dressed face: fine chisel texture
+        marks = g.add(g.noise(g.vmul(vec, (30.0, 30.0, 60.0)), 1.0, detail=3.0),
+                      g.mul(g.noise(vec, 4.0, detail=2.0), 2.0))          # and a faint pillowing
+        normal = g.bump(marks, spec["tooling"], normal)
 
     bsdf = g.node("ShaderNodeBsdfPrincipled")
     g.set(bsdf, "Base Color", colour)
