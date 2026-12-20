@@ -325,10 +325,11 @@ export function createWorld(d:Dimensions = D) {
   const person = (x:number, y:number, where:string, z = floorAt(x, y)) => figures.push({ x, y, z, where })
   for (let k = 0; k < 7; k++) person(k % 2 ? 3.2 : -2.6, hall.bay * (3 + 4 * k) + 1.3, 'nave')
   for (const [x, y] of [[-12.5, 30], [12, 52], [-11, 96], [12.8, 128]] as const) person(x, y, 'aisle')
+  // Gallery figures stand at the parapet, where the nave floor can see them.
   hall.aisle.gallery_levels.forEach((level, i) => {
     for (let k = 0; k < 4; k++) {
       const side = (k + i) % 2 ? 1 : -1
-      person(side * (inner - hall.aisle.gallery_depth / 2), 18 + 36 * k + 9 * i, 'gallery', level)
+      person(side * (inner - hall.aisle.gallery_depth + 0.45), 18 + 36 * k + 9 * i, 'gallery', level)
     }
   })
   for (const [x, y] of [[-8, 20], [6, 31], [18, 12], [-22, 38], [2, 44]] as const) person(x, at.forecourtFar + y, 'forecourt')
