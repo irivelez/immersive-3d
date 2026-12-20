@@ -168,6 +168,38 @@ CAST = {
         "props": ["roll_closed_l"],
         "note": "Scholar reaching up to a pigeonhole, a roll in his left hand; short chiton, red himation.",
     },
+    # Seated on a stool, reading an open roll on his knees.
+    "seated": {
+        "macro": man(66, 0.4, 0.55, 0.45, (0.8, 0.05, 0.15)),
+        "height": 1.66, "skin": SKIN["greek_pale"], "hair": "cap_beard",
+        "pose": {
+            "pelvis": (0.0, 0.06, -0.335),
+            "rot": [("spine_01", 'X', 6.0), ("spine_02", 'X', 7.0), ("spine_03", 'X', 4.0),
+                    ("neck_01", 'X', 12.0), ("head", 'X', 12.0)],
+            "ik": {"calf_l": (0.12, -0.36, 0.069), "calf_r": (-0.13, -0.32, 0.069),
+                   "lowerarm_l": (0.17, -0.36, 0.80), "lowerarm_r": (-0.18, -0.37, 0.81)},
+        },
+        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_ochre", "below_knee": -0.05})],
+        "props": ["stool", "roll_open"],
+        "note": "Old scholar seated on a stool, reading; long chiton, ochre himation over the knees.",
+    },
+    # Kneeling at a low chest, taking out a roll.
+    "kneeler": {
+        "macro": man(24, 0.55, 0.45, 0.5, (0.4, 0.45, 0.15)),
+        "height": 1.70, "skin": SKIN["egyptian"], "hair": "cap",
+        "pose": {
+            "pelvis": (0.0, 0.10, -0.36),
+            "rot": [("spine_01", 'X', 10.0), ("spine_02", 'X', 9.0), ("spine_03", 'X', 6.0),
+                    ("neck_01", 'X', 10.0), ("head", 'X', 10.0)],
+            "ik": {"calf_r": (-0.11, 0.42, 0.10), "calf_l": (0.12, -0.26, 0.069),
+                   "lowerarm_l": (0.15, -0.42, 0.55), "lowerarm_r": (-0.16, -0.44, 0.53)},
+            "foot_pitch": {"r": 55.0},
+            "free_feet": (),
+        },
+        "dress": [("chiton", {"long": False})],
+        "props": ["chest"],
+        "note": "Young library servant kneeling at a low chest; knee-length chiton.",
+    },
     # A Greek woman walking slowly.
     "woman": {
         "macro": {"gender": 0.0, "age": age(30), "muscle": 0.45, "weight": 0.5, "height": 0.45,

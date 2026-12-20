@@ -655,6 +655,25 @@ def make_props(fid, arm, spec):
                 off = side * (0.04 * (j % 3 - 1)) + Vector((0, 0, -0.045 - 0.04 * (j // 3)))
                 cylinder(bm, base + off - axis * 0.05, axis, 0.027, 0.27)
             made.append(prop_object(f"{fid}_rolls", bm, material("papyrus")))
+        elif kind == "stool":  # a plain four-legged stool (diphros) under the sitter
+            pelvis = bone_world(arm, "pelvis")
+            cx, cy, top = pelvis.x, pelvis.y + 0.03, 0.44
+            box = lambda x0, x1, y0, y1, z0, z1: bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(
+                Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), None, Vector((x1 - x0, y1 - y0, z1 - z0))))
+            box(cx - 0.22, cx + 0.22, cy - 0.19, cy + 0.19, top - 0.035, top)
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    x, y = cx + sx * 0.18, cy + sy * 0.15
+                    box(x - 0.018, x + 0.018, y - 0.018, y + 0.018, 0.0, top - 0.035)
+                box(cx + sx * 0.18 - 0.012, cx + sx * 0.18 + 0.012, cy - 0.15, cy + 0.15, 0.12, 0.145)
+            made.append(prop_object(f"{fid}_stool", bm, material("wood_oak")))
+        elif kind == "chest":  # a low chest for rolls in front of the kneeler, lid open
+            cx, cy = 0.0, -0.62
+            bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(
+                Vector((cx, cy, 0.21)), None, Vector((0.74, 0.44, 0.42))))
+            lid = Matrix.LocRotScale(Vector((cx, cy - 0.22 - 0.0, 0.42 + 0.20)), None, Vector((0.74, 0.03, 0.40)))
+            bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, -0.02, 0)) @ lid)
+            made.append(prop_object(f"{fid}_chest", bm, material("wood_oak")))
         elif kind == "staff_r":  # a walking staff held upright in the right hand
             g = bone_world(arm, "middle_01_r")
             cylinder(bm, Vector((g.x, g.y, 0.0)), Vector((0, 0, 1)), 0.016, 1.86, 10)
