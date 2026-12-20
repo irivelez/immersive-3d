@@ -1,7 +1,7 @@
 """The scholars and visitors who give the rooms their scale.
 
 The figures are generated, posed, dressed by cloth simulation and baked to static meshes by
-`people/make/bake_cast.py` on the farm (see `people/make/README.md`). The baked library is a
+`people/make/bake_cast.py` on the farm (its docstring says how to rebuild). The baked library is a
 .blend on the orphan branch `studio-assets`; `build` downloads it once into
 studio/.cache/people/, checks its SHA-256, appends the figures and places them per shot from
 the tables below. If anything fails, the people are skipped with one printed warning.

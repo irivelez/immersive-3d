@@ -1,0 +1,21 @@
+{
+  "_doc": "Third-party assets of the figures module (studio/alexandria/people). Bodies come from MakeHuman via MPFB2 on the farm; the baked library lives on the orphan branch studio-assets.",
+  "assets": [
+    {
+      "id": "mpfb2-makehuman",
+      "source": "https://extensions.blender.org/add-ons/mpfb/ (MPFB 2.0.18; downloaded on the farm by studio/alexandria/people/make/mpfb_setup.py)",
+      "licence": "MakeHuman base mesh, targets, rigs and weights: CC0 1.0. MPFB add-on code: GPL-3.0-or-later, used as a tool on the farm and not redistributed.",
+      "author": "Joel Palmius and the MakeHuman community",
+      "files": [{ "path": "mpfb-2.0.18.zip", "sha256": "pending: printed by the next bake" }],
+      "used_in": "studio/alexandria/people/make/bake_cast.py generates the bodies baked into people/cast-*.blend"
+    },
+    {
+      "id": "cast-v1",
+      "source": "https://raw.githubusercontent.com/irivelez/immersive-3d/studio-assets/people/cast-v1.blend",
+      "licence": "CC0 1.0 (bodies derived from MakeHuman CC0 assets; garments, poses, hair and props are ours)",
+      "author": "Alexandria studio, figures module",
+      "files": [{ "path": "people/cast-v1.blend", "sha256": "c6574556746efc2d144218be75d5b0acbee328bd7ba945b348d462b7d110e591" }],
+      "used_in": "studio/alexandria/people/cast.py (downloaded into studio/.cache/people/ and verified at build time)"
+    }
+  ]
+}
