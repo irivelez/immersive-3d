@@ -130,7 +130,7 @@ def smoothstep(e0, e1, x):
 
 # --------------------------------------------------------------------------- shafts
 
-def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phase=0.0):
+def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phase=0.0, bevel=0.0):
     """One ring of a fluted shaft, counter-clockwise.
 
     r       radius of the fillets (Ionic) or arrises (Doric)
@@ -153,9 +153,21 @@ def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phas
     # flute meets the plain cylinder in a crisp edge; full rings leave the ends to the
     # fillet vertices.
     stop = wide < 0.999
+    bev = bevel if fillet > 0.0 else 0.0
+    if bev:
+        # the chamfer meets the flute wall where the wall is `bev` deep
+        dd = min(bev, s * 0.5)
+        xin = math.sqrt(max(0.0, rc * rc - (dd + rc - s) ** 2))
+        b_out = bev / r                       # fillet side, angular
+        b_in = (R - xin) / r                  # flute side, angular
+        d_in = dd if (not stop and deep > 0.999) else dd * deep * (1.0 if not stop else 0.0)
     for i in range(nfl):
         c = phase + i * period
-        pts.append(polar(rr, c - half, z))
+        if bev:
+            pts.append(polar(rr, c - half - b_out, z))
+            pts.append(polar(rr - d_in, c - half + b_in, z))
+        else:
+            pts.append(polar(rr, c - half, z))
         for j in range(1, k + 1):
             if stop:
                 a = -amax + 2.0 * amax * (j - 1) / (k - 1) if k > 1 else 0.0
@@ -165,7 +177,11 @@ def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phas
             d = (rc * math.cos(a) - (rc - s)) * wide * deep
             pts.append(polar(rr - d, c + off / r, z))
         if fillet > 0.0:
-            pts.append(polar(rr, c + half, z))
+            if bev:
+                pts.append(polar(rr - d_in, c + half - b_in, z))
+                pts.append(polar(rr, c + half + b_out, z))
+            else:
+                pts.append(polar(rr, c + half, z))
     return pts
 
 
@@ -184,9 +200,9 @@ def drum_joints(z0, z1, drums, seed):
     return joints
 
 
-def shaft(g, rows_spec, nfl, fillet, k, depth, closed_top=True, mat=0):
+def shaft(g, rows_spec, nfl, fillet, k, depth, closed_top=True, mat=0, bevel=0.0):
     """Build a shaft from a list of (z, r, wide, deep, inset) rings, bottom to top."""
-    rows = [fluted_ring(r, z, nfl, fillet, k, depth, wide, deep, inset)
+    rows = [fluted_ring(r, z, nfl, fillet, k, depth, wide, deep, inset, bevel=bevel)
             for z, r, wide, deep, inset in rows_spec]
     g.grid(rows, closed=True, mat=mat)
     if closed_top:
@@ -238,8 +254,20 @@ def shaft_rows(z_fl0, z_fl1, r0, r1, entasis, joints, flute_half, detail, groove
     else:
         events.append((z_fl1, "full"))
     events.sort(key=lambda e: e[0])
+    js = sorted(joints)
+    steps = [0.0]
+    x = 9173
+    for _ in js[:-1]:
+        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
+        steps.append(0.0006 * ((x / 0x7FFFFFFF) * 2.0 - 1.0) if detail >= 1 else 0.0)
+    steps.append(0.0)
+    def drum_step(z):
+        i = 0
+        while i < len(js) and z > js[i] + 1e-9:
+            i += 1
+        return steps[min(i, len(steps) - 1)]
     for z, kind in events:
-        r = rad(z)
+        r = rad(z) + (drum_step(z) if kind != "plain" and not (isinstance(kind, tuple) and kind[0] == "groove") else 0.0)
         if kind == "plain":
             rows.append((z, r, 1.0, 0.0, 0.0))
         elif kind == "full":
@@ -532,6 +560,41 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
             g.merge(half, xf=lambda p, sx=sx, sy=sy: (p[0] * sx, p[1] * sy, p[2]), flip=(sx * sy < 0))
         g.merge(bol, xf=lambda p, sx=sx: (p[0] * sx, p[1], p[2]), flip=(sx < 0))
 
+    # --- corner half-palmettes: three leaves over the outer eggs, from under the volute
+    if detail >= 1:
+        def r_ech(z):
+            v = min(1.0, max(0.0, (z - z_ech0) / he))
+            return r_e0 + (r_e1 - r_e0) * (1.0 - (1.0 - v) ** 2)
+        pal = Geo()
+        nt, ns = {1: (6, 4), 2: (11, 6)}[detail]
+        bx, bz = xe - Rv * q ** 0.8 + 0.03 * u, zb0 - 0.035 * u
+        for ang, length, wid in ((198.0, 0.24, 0.060), (222.0, 0.21, 0.055), (247.0, 0.17, 0.048)):
+            a = math.radians(ang)
+            dx, dz = math.cos(a), math.sin(a)
+            px, pz = -dz, dx
+            rows = []
+            for i in range(nt + 1):
+                t = 0.04 + 0.92 * i / nt
+                w = wid * u * math.sin(math.pi * t ** 0.7) ** 0.8
+                row = []
+                for j in range(ns + 1):
+                    sj = -1.0 + 2.0 * j / ns
+                    x = bx + t * length * u * dx + sj * w * px
+                    z = bz + t * length * u * dz + sj * w * pz
+                    thick = (0.012 * u * (1.0 - sj * sj) ** 0.5 + 0.006 * u * max(0.0, 1.0 - abs(sj) * 3.0)) \
+                        * math.sin(math.pi * min(1.0, t * 1.1)) ** 0.5 + 0.012 * u * t ** 3
+                    y = math.sqrt(max(0.0, r_ech(z) ** 2 - x * x)) + thick - 0.004 * u
+                    row.append((x, y, z))
+                rows.append(row)
+            leaf = Geo()
+            leaf.grid(rows, mat=mat)
+            f0 = [leaf.v[i] for i in leaf.f[len(leaf.f) // 2]]
+            n = _newell(f0)
+            pal.merge(leaf, flip=n[1] < 0)
+        for sx in (1.0, -1.0):
+            for sy in (1.0, -1.0):
+                g.merge(pal, xf=lambda p, sx=sx, sy=sy: (p[0] * sx, p[1] * sy, p[2]), flip=(sx * sy < 0))
+
     # --- abacus: thin, with an ovolo under a fillet
     hx, hy = 1.18 * u, 1.04 * u
     ab = [(-0.07 * u, zb1 + 0.0005)]
@@ -562,9 +625,10 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
     lathe(g, prof, segs, cap_top=False)
     # the shaft: bottom fillet and apophyge, fluted drums, top apophyge and fillet
     nfl = flutes
-    k = {0: 2, 1: 5, 2: 9}[detail]
+    k = {0: 2, 1: 5, 2: 8}[detail]
     fillet = 0.22
     depth = 0.82
+    bevel = 0.0015 if detail >= 2 else 0.0
     flute_half = math.pi / nfl * (1.0 - fillet) * r0
     z_cap = height - cap_h
     cap_info_neck = None
@@ -595,7 +659,7 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
         rows.append((zt0 + (zt1 - zt0) * math.sin(t * math.pi / 2),
                      r1 + 0.045 * u * (1.0 - math.cos(t * math.pi / 2)), 1.0, 0.0, 0.0))
     rows.append((z_neck, r1 + 0.045 * u, 1.0, 0.0, 0.0))
-    shaft(g, rows, nfl, fillet, k, depth, closed_top=True)
+    shaft(g, rows, nfl, fillet, k, depth, closed_top=True, bevel=bevel)
     ionic_capital(g, height, u, z_neck, detail)
     return g
 
@@ -853,7 +917,7 @@ def face_dir(g, pts, direction, mat=0):
 
 
 def clerestory_wall(length, bays, bay, z0, z1, thick, sill, head, width, splay, rebate,
-                    grille=None, grille_mat=1):
+                    grille=None, frame=True, frame_mat=2):
     """The clerestory wall over one colonnade, centred on x = 0 and on y = 0 (it runs from
     -length/2 to +length/2). The OUTER face is at x = -thick/2, the nave face at +thick/2.
 
@@ -890,8 +954,32 @@ def clerestory_wall(length, bays, bay, z0, z1, thick, sill, head, width, splay, 
                 face_toward(g, [a[j], a[k], b[k], b[j]], tgt)
         if grille is not None:
             g.merge(grille, xf=lambda p, yc=yc: (p[0] + 0.5 * (xo + xr), p[1] + yc, p[2] + sill))
+        if frame:
+            window_frame(g, xi, yc, hw + splay, sill, head + splay, frame_mat)
     g.box(-t, t, y_lo, y_hi, z0, z1, skip=("x0", "x1"))
     return g
+
+
+# A Greek window frame on the nave face: two fasciae and an outer cyma reversa, as on
+# door frames of the fourth and third centuries (analogy). (offset from the opening, projection)
+FRAME = [(0.0, 0.0), (0.0, 0.055), (0.13, 0.055), (0.135, 0.075), (0.22, 0.075),
+         (0.235, 0.085), (0.255, 0.105), (0.275, 0.112), (0.29, 0.112), (0.29, 0.0)]
+
+
+def window_frame(g, xface, yc, w_half, z_sill, z_head, mat):
+    """Frame up the jambs and across the head of an opening in the wall face x = xface
+    (the nave side, normal +X), standing on a projecting sill course."""
+    # path around the opening: left jamb up, across the head, right jamb down
+    path = [((yc - w_half, z_sill), (-1.0, 0.0)), ((yc - w_half, z_head), (-1.0, 1.0)),
+            ((yc + w_half, z_head), (1.0, 1.0)), ((yc + w_half, z_sill), (1.0, 0.0))]
+    rows = []
+    for (py, pz), (oy, oz) in path:
+        rows.append([(xface + p, py + oy * d, pz + oz * d) for d, p in FRAME])
+    g.grid(rows, mat=mat, flip=True)
+    # sill course under the frame and the opening
+    dmax = FRAME[-1][0]
+    g.box(xface - 0.02, xface + 0.13, yc - w_half - dmax - 0.06, yc + w_half + dmax + 0.06,
+          z_sill - 0.17, z_sill, mat, skip=("x0",))
 
 
 def clerestory_grille(width, height, across=3, high=4, member=0.12, rim=0.20, deep=0.12, embed=0.04, mat=1):

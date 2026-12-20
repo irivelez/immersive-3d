@@ -51,7 +51,7 @@ def build(ctx):
     wall_geo = geo.clerestory_wall(hall.length, hall.bays, hall.bay, hall.entablature.top, top,
                                    thick, cl.sill, cl.head, cl.opening_width, splay,
                                    rebate=min(0.26, thick * 0.3), grille=grille)
-    wall = orders._mesh(f"AX_clerestory_d{detail}_{orders.VERSION}", wall_geo, [ashlar, bronze],
+    wall = orders._mesh(f"AX_clerestory_d{detail}_{orders.VERSION}", wall_geo, [ashlar, bronze, marble],
                         smooth_angle=None)
     print(f"[hall_nave] grille open fraction {open_fraction:.2f}")
 
