@@ -213,107 +213,99 @@ def build(ctx, coll, at):
 
 
 def foreground(ctx, coll):
-    """The visitor's ship: deck, starboard bow bulwark and rail, stem, forestay, a coil of rope.
+    """The visitor's ship: the bow, its stem post and rails, the forestay and a coil of rope.
 
-    Built in the camera's frame, so it stays at the frame edge whatever camera the lead sets.
-    The camera stands on the foredeck near the starboard rail, looking a little to starboard.
+    Built in the camera's frame so it stays at the frame edge whatever camera the lead sets.
+    The visitor stands right forward, just aft of the stem and a little to port of the
+    centreline, looking out over the port bow; the stem rises at the right edge of the frame.
+    Shot keys (all optional): deck.to_stem (m aft of the stem), deck.side (m to port of the
+    centreline), deck.turn (degrees the view is turned to port of the heading), deck.show.
     """
     cam = ctx.shot.camera
     cx, cy, cz = (float(v) for v in cam.pos)
     lx, ly, _ = (float(v) for v in cam.look_at)
     yaw = math.atan2(lx - cx, ly - cy)                  # view direction, from +Y towards +X
-    look = ctx.shot.get("deck", {})
-    across = float(look.get("across", 1.15))           # camera inboard of the starboard rail (m)
-    to_stem = float(look.get("to_stem", 7.5))           # camera aft of the stem (m)
-    turn = math.radians(float(look.get("turn", 24.0)))  # the bow points this much to port of the view
-    eye = D.visitor.eye_height
-    deck_z = cz - eye
-    heading = yaw - turn
-    # ship frame: x forward, y to port, origin on the centreline at the stem's foot, deck at z = 0
-    beam = 7.6
-    half = beam / 2.0
+    opts = ctx.shot.get("deck", {})
+    to_stem = float(opts.get("to_stem", 1.7))
+    side = float(opts.get("side", 0.3))
+    turn = math.radians(float(opts.get("turn", 25.0)))
+    deck_z = cz - D.visitor.eye_height
+    heading = yaw + turn                                # the bow points to starboard of the view
+    detail = int(ctx.detail)
 
     def breadth(t):
-        """Half-breadth of the deck at distance t aft of the stem."""
-        if t <= 0:
-            return 0.0
-        return half * min(1.0, math.sqrt(max(0.0, 1.0 - (1.0 - min(t, 11.0) / 11.0) ** 2)))
-
-    cam_t = to_stem
-    cam_y = -(breadth(cam_t) - across)                   # starboard is -y in this frame
-    wood = Mesher()
-    rail = Mesher()
-    stations = [i * 0.5 for i in range(0, 41)]          # 0 .. 20 m aft of the stem
-    bulwark_h = 0.95
+        """Half-breadth at the rail, t metres aft of the stem: a fine entrance."""
+        return 3.8 * min(1.0, max(t, 0.0) / 11.0) ** 0.75
 
     def sheer(t):
-        return 0.55 * max(0.0, 1.0 - t / 9.0) ** 2      # the bow rises
+        return 0.5 * max(0.0, 1.0 - t / 8.0) ** 2
 
-    for side in (-1, 1):
+    bulwark = 0.95
+    stations = [0.0] + [0.05 * 1.25 ** k for k in range(20) if 0.05 * 1.25 ** k < 14.0] + [14.0]
+    hull = Mesher()
+    rail = Mesher()
+    for sgn in (-1, 1):                                 # -1 starboard, +1 port (ship frame: +y to port)
         for a, b in zip(stations, stations[1:]):
-            ya, yb = side * breadth(a), side * breadth(b)
-            za, zb = sheer(a), sheer(b)
-            # outer planking down to the waterline, inner face, rail cap
-            wood.quad((-a, ya, za + bulwark_h), (-b, yb, zb + bulwark_h), (-b, yb * 0.92, -2.2), (-a, ya * 0.92, -2.2))
-            inner = 0.09
-            ia = ya - side * inner
-            ib = yb - side * inner
-            wood.quad((-b, ib, zb + bulwark_h - 0.05), (-a, ia, za + bulwark_h - 0.05), (-a, ia, za), (-b, ib, zb))
-            cap_w = 0.16
-            rail.quad((-a, ya + side * 0.03, za + bulwark_h + 0.06), (-b, yb + side * 0.03, zb + bulwark_h + 0.06),
-                      (-b, yb - side * (cap_w - 0.03), zb + bulwark_h + 0.06), (-a, ya - side * (cap_w - 0.03), za + bulwark_h + 0.06))
-            rail.quad((-a, ya + side * 0.03, za + bulwark_h - 0.02), (-a, ya + side * 0.03, za + bulwark_h + 0.06),
-                      (-b, yb + side * 0.03, zb + bulwark_h + 0.06), (-b, yb + side * 0.03, zb + bulwark_h - 0.02))
-            rail.quad((-b, yb - side * (cap_w - 0.03), zb + bulwark_h - 0.02), (-b, yb - side * (cap_w - 0.03), zb + bulwark_h + 0.06),
-                      (-a, ya - side * (cap_w - 0.03), za + bulwark_h + 0.06), (-a, ya - side * (cap_w - 0.03), za + bulwark_h - 0.02))
-        # stanchions (timberheads) along the inside of the bulwark
+            ya, yb = sgn * breadth(a), sgn * breadth(b)
+            za, zb = sheer(a) + bulwark, sheer(b) + bulwark
+            # outer planking from the rail down below the waterline, and the inner face
+            hull.quad((-a, ya, za), (-a, ya * 0.9, -2.3), (-b, yb * 0.9, -2.3), (-b, yb, zb))
+            ia, ib = ya - sgn * 0.08, yb - sgn * 0.08
+            hull.quad((-a, ia, za - 0.04), (-b, ib, zb - 0.04), (-b, ib, 0.0), (-a, ia, 0.0))
+            # the cap rail: a moulded timber a little wider than the bulwark
+            w0, w1 = 0.05, -0.13
+            rail.quad((-a, ya + sgn * w0, za + 0.07), (-b, yb + sgn * w0, zb + 0.07),
+                      (-b, yb + sgn * w1, zb + 0.07), (-a, ya + sgn * w1, za + 0.07))
+            rail.quad((-a, ya + sgn * w0, za - 0.03), (-b, yb + sgn * w0, zb - 0.03),
+                      (-b, yb + sgn * w0, zb + 0.07), (-a, ya + sgn * w0, za + 0.07))
+            rail.quad((-b, yb + sgn * w1, zb - 0.03), (-a, ya + sgn * w1, za - 0.03),
+                      (-a, ya + sgn * w1, za + 0.07), (-b, yb + sgn * w1, zb + 0.07))
         t = 0.9
-        while t < 20.0:
-            y = side * (breadth(t) - 0.14)
-            rail.oriented_box((-t, y, sheer(t) + bulwark_h * 0.5), (0.06, 0.06, bulwark_h * 0.5 + 0.04), 0.0)
-            t += 0.85
-    # deck planks: a strip of long boards with small gaps
-    board = 0.22
-    y = -half
-    while y < half:
-        pts = []
+        while t < 14.0:                                  # timberheads along the inside
+            y = sgn * (breadth(t) - 0.12)
+            rail.oriented_box((-t, y, (sheer(t) + bulwark) * 0.5), (0.05, 0.05, (sheer(t) + bulwark) * 0.5 + 0.03), 0.0)
+            t += 0.8
+    # deck planks
+    board = 0.2
+    y = -3.8
+    while y < 3.8:
         for a, b in zip(stations, stations[1:]):
-            wa, wb = breadth(a), breadth(b)
-            if abs(y) + board > min(wa, wb) - 0.05:
+            if abs(y) + board > min(breadth(a), breadth(b)) - 0.1:
                 continue
-            wood.quad((-a, y + 0.008, sheer(a) * 0.3), (-a, y + board - 0.008, sheer(a) * 0.3),
-                      (-b, y + board - 0.008, sheer(b) * 0.3), (-b, y + 0.008, sheer(b) * 0.3))
+            hull.quad((-a, y + 0.006, 0.0), (-a, y + board - 0.006, 0.0), (-b, y + board - 0.006, 0.0), (-b, y + 0.006, 0.0))
         y += board
-    # stem post rising above the bow, curling back at its head
-    stem = [(0.0, 0.0, -2.0), (0.25, 0.0, 0.6), (0.35, 0.0, 1.6), (0.2, 0.0, 2.3), (-0.15, 0.0, 2.55), (-0.4, 0.0, 2.35)]
-    _tube(rail, stem, 0.13, 8)
-    # forestay from the stem head up to the masthead, far behind the camera
+    # the stem post, rising above the rail and curling aft at its head
+    stem_top = sheer(0.0) + bulwark
+    stem = [(0.25, 0.0, -2.3), (0.3, 0.0, 0.0), (0.2, 0.0, stem_top), (0.12, 0.0, stem_top + 0.55),
+            (-0.02, 0.0, stem_top + 0.85), (-0.2, 0.0, stem_top + 0.95), (-0.32, 0.0, stem_top + 0.82),
+            (-0.28, 0.0, stem_top + 0.68)]
+    _tube(rail, stem, 0.12, 10 if detail else 6)
+    # forestay from the stem head to the masthead, far aft and high
     stay = Mesher()
-    _tube(stay, [(0.25, 0.0, 2.0), (-12.0, 0.0, 14.5)], 0.022, 8)
-    # a coil of rope on the deck, near the rail ahead of the camera
+    _tube(stay, [(0.05, 0.0, stem_top + 0.6), (-11.0, 0.0, 15.0)], 0.02, 8)
+    # a coil of rope hung on the stem post, its loops falling on the port side
     coil = Mesher()
-    ct = max(cam_t - 2.2, 2.5)
-    cyy = -(breadth(ct) - 0.55)
-    turns, per = 7, 24
-    for k in range(turns * per):
-        a0 = 2 * math.pi * k / per
-        a1 = 2 * math.pi * (k + 1) / per
-        r0 = 0.24 + 0.022 * k / per
-        r1 = 0.24 + 0.022 * (k + 1) / per
-        z0 = 0.03 + 0.012 * (k % per == 0)
-        p0 = (-ct + r0 * math.cos(a0), cyy + r0 * math.sin(a0), 0.035 + 0.004 * (k // per))
-        p1 = (-ct + r1 * math.cos(a1), cyy + r1 * math.sin(a1), 0.035 + 0.004 * ((k + 1) // per))
-        _tube(coil, [p0, p1], 0.018, 5)
-    # the free end running up to a timberhead
-    _tube(coil, [(-ct + 0.46, cyy, 0.04), (-ct + 0.2, cyy - 0.3, 0.5), (-ct - 0.1, cyy - 0.42, bulwark_h + 0.1)], 0.018, 5)
-
-    # place: the ship frame's origin at the stem foot, turned to the heading
+    peg = Vector((-0.05, 0.14, stem_top + 0.35))
+    loops = 6
+    for k in range(loops):
+        height = 0.62 - 0.03 * k
+        width = 0.2 + 0.015 * k
+        twist = 0.18 * (k - loops / 2) / loops
+        pts = []
+        n = 28 if detail else 14
+        for i in range(n + 1):
+            a = 2 * math.pi * i / n
+            x = peg.x - math.sin(a) * width * 0.35 + twist
+            y = peg.y + 0.04 + 0.02 * k + (1 - math.cos(a)) * 0.04
+            z = peg.z - (1 - math.cos(a)) * height / 2
+            pts.append((x + math.sin(a) * width, y, z))
+        _tube(coil, pts, 0.016, 6 if detail else 4)
+    # place: the ship frame's origin at the stem foot on deck level, x forward, y to port
     ch, sh = math.cos(heading), math.sin(heading)
     fwd = Vector((sh, ch, 0.0))
     port = Vector((-ch, sh, 0.0))
-    origin = Vector((cx, cy, deck_z)) + fwd * cam_t - port * cam_y
+    origin = Vector((cx, cy, deck_z)) + fwd * to_stem - port * side
     rot = math.atan2(fwd.y, fwd.x)
-    for name, mesher, mat in (("fg_hull", wood, "wood_oak"), ("fg_rail", rail, "wood_dark"),
-                              ("fg_stay", stay, "rope"), ("fg_coil", coil, "rope")):
-        lib.add(name, mesher.mesh(name, materials.get(mat), smooth=50.0 if mat == "rope" else None), coll,
-                loc=origin, rot=(0.0, 0.0, rot))
+    for name, mesher, mat, smooth in (("fg_hull", hull, "wood_oak", None), ("fg_rail", rail, "wood_dark", 40.0),
+                                      ("fg_stay", stay, "rope", 60.0), ("fg_coil", coil, "rope", 60.0)):
+        lib.add(name, mesher.mesh(name, materials.get(mat), smooth=smooth), coll, loc=origin, rot=(0.0, 0.0, rot))

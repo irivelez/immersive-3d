@@ -381,28 +381,43 @@ def build(ctx, coll, at, hall_built, approach_built):
         x += length + rng.choice((10.0, 14.0, 18.0))
 
     # the city behind: blocks of houses on the grid, tallest near the waterfront fades
-    rows = [(walk_far + 46.0, 12.0), (walk_far + 66.0, 12.0)]
-    y = walk_far + 90.0
-    while y < 1400.0:
-        rows.append((y, 14.0 if y < 300.0 else 22.0))
-        y += 26.0 if y < 300.0 else 48.0
     spacing = 1.0 if detail else 1.6
     count = 0
-    for (yr, depth) in rows:
-        x = -760.0 + rng.uniform(0.0, 10.0)
-        far = yr > 300.0
-        while x < 2300.0:
-            w = rng.choice((12.0, 14.0, 16.0, 18.0, 22.0)) * (1.8 if far else 1.0)
-            if clear(x + w / 2, yr, w / 2):
-                h = rng.choice((8.0, 9.5, 11.0, 12.5, 14.0, 16.0)) + (2.0 if far else 0.0)
-                variant = rng.randrange(6)
-                rows_n = 2 if h < 9 else 3
-                d = rng.choice((12.0, 14.0)) if not far else rng.choice((24.0, 30.0))
-                meshes = house(kit, round(w), round(d), round(h), rows_n, variant)
-                _place(f"hb_house_{count}", meshes, coll, loc=(x + w / 2, yr + d / 2, ground),
-                       rot=rng.choice((0.0, math.pi)))
-                count += 1
-            x += (w + rng.choice((3.0, 4.0, 6.0, 9.0))) * spacing
+
+    def district(x0, x1, y_first):
+        nonlocal count
+        rows = [(y_first, 12.0), (y_first + 20.0, 12.0)]
+        y = y_first + 44.0
+        while y < 1400.0:
+            rows.append((y, 14.0 if y < 300.0 else 22.0))
+            y += 26.0 if y < 300.0 else 48.0
+        for (yr, depth) in rows:
+            x = x0 + rng.uniform(0.0, 10.0)
+            far = yr > 300.0
+            while x < x1:
+                w = rng.choice((12.0, 14.0, 16.0, 18.0, 22.0)) * (1.8 if far else 1.0)
+                if clear(x + w / 2, yr, w / 2):
+                    h = rng.choice((8.0, 9.5, 11.0, 12.5, 14.0, 16.0)) + (2.0 if far else 0.0)
+                    variant = rng.randrange(6)
+                    rows_n = 2 if h < 9 else 3
+                    d = rng.choice((12.0, 14.0)) if not far else rng.choice((24.0, 30.0))
+                    meshes = house(kit, round(w), round(d), round(h), rows_n, variant)
+                    _place(f"hb_house_{count}", meshes, coll, loc=(x + w / 2, yr + d / 2, ground),
+                           rot=rng.choice((0.0, math.pi)))
+                    count += 1
+                x += (w + rng.choice((3.0, 4.0, 6.0, 9.0))) * spacing
+
+    district(-760.0, 2300.0, walk_far + 46.0)
+    # the eastern city beyond the cape, behind a sea wall with towers (invention: the walls'
+    # seaward course is not known)
+    district(-4200.0, -1300.0, -120.0)
+    wall = lib.Boxes()
+    wall.add(-4300.0, -1250.0, -149.0, -143.0, sea - 2.0, ground + 9.0)
+    x = -4280.0
+    while x < -1260.0:
+        wall.add(x - 5.5, x + 5.5, -153.0, -139.0, sea - 2.0, ground + 14.5)
+        x += 95.0
+    lib.add("harbour_east_wall", wall.mesh("harbour_east_wall", materials.get("limestone_rough")), coll)
 
     # the royal quarter on the cape: palace wings, a temple front, gardens
     for i, (px, py, w, d, h) in enumerate(((-1000.0, -330.0, 120.0, 48.0, 13.0), (-1010.0, -540.0, 90.0, 60.0, 15.0),
