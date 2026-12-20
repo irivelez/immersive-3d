@@ -41,10 +41,12 @@ RECIPES = {
                          sss=0.08, objvar=0.035, macro=0.05, blockvar=0.05, blockhue=0.02, normal=0.0,
                          veins=0.22),
     # walls: dressed limestone, tight Greek joints (anathyrosis) read by the worn arris, not by mortar
+    # Dressed faces: the boulder scan's relief reads as crumpled foil under grazing clerestory
+    # light, so it gives colour only, with a faint relief and no normal map.
     "limestone_ashlar": dict(target=(0.36, 0.33, 0.28), rough=0.8, asset="rock_boulder_dry", contrast=0.22,
-                             chroma=0.15, relief=0.0015, joints="ashlar", breakup=True, grime=0.4,
+                             chroma=0.15, relief=0.0004, joints="ashlar", breakup=True, grime=0.4,
                              floor_grime=0.2, dust=0.4, macro=0.04, objvar=0.03, blockvar=0.07,
-                             blockhue=0.025, joint_dark=0.82, jitter=0.002, bedding=0.015, normal=0.12),
+                             blockhue=0.025, joint_dark=0.82, jitter=0.002, bedding=0.015, normal=0.0),
     "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
                             relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
     # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
