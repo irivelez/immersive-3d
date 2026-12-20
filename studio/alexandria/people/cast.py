@@ -36,35 +36,6 @@ PARAPET = 14.55                    # |x| standing at the gallery parapet, where 
 NEAR_LIMIT = {"S5_reveal": 18.0, "S6_looking_up": 18.0, "S8_reading_floor": 18.0}
 LOW_DETAIL_BEYOND = 35.0           # metres from the camera; farther figures use the decimated mesh
 
-# The hall at work: distant people are the scale. Shared by every shot inside the hall.
-# The 62 degree sun through the left clerestory lays pools of light on the floor right of
-# centre, x 2.7 to 5.0, centred at y = 5.4 k - 5.2 (32.6, 38.0, 43.4, ... 65.0, 70.4): some
-# figures stand in them, the strongest scale cue the reveal has.
-HALL = [
-    ("walker", 1.0, 45.0, FLOOR, 2),             # the one walker on the axis of the reveal
-    ("looker", 3.9, 38.1, FLOOR, 304),           # in a pool of sun, looking up toward the clerestory
-    ("talker_a", -4.7, 40.4, FLOOR, 68),         # two in quiet conversation, left of the axis
-    ("talker_b", -3.85, 41.15, FLOOR, 238),
-    ("woman", 3.5, 48.4, FLOOR, 12),             # walking through the next pool
-    ("reader", 4.3, 65.1, FLOOR, 200),           # reading in the sun
-    ("looker", -3.1, 77.0, FLOOR, 12),
-    ("seated", -12.2, 58.6, FLOOR, 118),         # left aisle, on a stool
-    ("kneeler", 15.05, 86.4, FLOOR, 92),         # right aisle, at a low chest by the wall
-    ("priest", -5.0, 99.5, FLOOR, 172),
-    ("walker", 3.2, 102.5, FLOOR, 186),
-    ("seated", 5.6, 121.0, FLOOR, 250),
-    ("reader", -3.4, 141.5, FLOOR, 96),
-    ("woman", -2.2, 136.0, FLOOR, 188),
-    ("walker", -11.6, 117.0, FLOOR, 182),        # left aisle, far
-    ("reacher", 15.9, 51.8, FLOOR, 90),          # right aisle, a hand in a pigeonhole of bay 9
-    ("reader", -BAL, 64.8, G1, 90),              # lower galleries, by the balustrade
-    ("talker_a", BAL, 92.1, G1, 268),
-    ("looker", -BAL, 124.0, G1, 80),
-    ("reader", -BAL - 0.1, 108.0, G2, 95),       # upper galleries
-    ("walker", BAL + 0.3, 75.5, G2, 0),
-    ("priest", BAL, 131.0, G2, 262),
-]
-
 # The reveal, after the director's paintover and Astra's scale test: a few people, each a scale
 # cue, three of them in the light. Camera at (1.4, 4, 1.6) looking down +Y.
 REVEAL = [
@@ -81,6 +52,24 @@ REVEAL = [
     ("reader", -PARAPET, 108.0, G2, 95, {"wool_blue": "linen"}),
 ]
 
+# The hall at work, for the shots that see more of it (S7, S8): the reveal's people plus others
+# reading, talking and fetching rolls. The lapis woman is one person: she appears once.
+HALL = REVEAL + [
+    ("talker_a", -4.7, 47.4, FLOOR, 68),         # two in quiet conversation, left of the axis
+    ("talker_b", -3.85, 48.15, FLOOR, 238),
+    ("seated", -12.2, 58.6, FLOOR, 118),         # left aisle, on a stool
+    ("reacher", 16.0, 51.8, FLOOR, 90),          # right aisle, a hand in a pigeonhole of bay 9
+    ("looker", -3.1, 82.0, FLOOR, 12),
+    ("kneeler", 15.05, 86.4, FLOOR, 92),         # right aisle, at a low chest by the wall
+    ("walker", 3.2, 92.5, FLOOR, 186),
+    ("walker", -11.6, 117.0, FLOOR, 182),        # left aisle, far
+    ("seated", 5.6, 121.0, FLOOR, 250),
+    ("reader", -3.4, 141.5, FLOOR, 96, {"wool_blue": "wool_red"}),
+    ("looker", -PARAPET, 124.0, G1, 80),         # lower and upper galleries, at the parapet
+    ("walker", PARAPET, 75.5, G2, 0),
+    ("priest", PARAPET, 131.0, G2, 262),
+]
+
 # Looking up: tiny people at the left upper gallery's parapet give the vault its height.
 # (Camera at (1.5, 58, 1.6) toward (-4.5, 76, 30); the lower gallery is below the frame there.)
 LOOKING_UP = [
@@ -90,7 +79,7 @@ LOOKING_UP = [
 
 # Every figure 18 m from the reveal camera (x 1.4, y 4), for judging them as the frames will:
 #   studio/farm/try S5_reveal draft -- --scale 0.5 --set people_table=lineup
-LINEUP = [(fid, -5.0 + 1.2 * i, 22.0, FLOOR, heading) for i, (fid, heading) in enumerate((
+LINEUP = [(fid, -5.0 + 1.4 * i, 22.0, FLOOR, heading) for i, (fid, heading) in enumerate((
     ("reader", 180), ("walker", 20), ("talker_a", 135), ("talker_b", 225), ("looker", 180),
     ("priest", 180), ("reacher", 90), ("woman", 0), ("seated", 160), ("kneeler", 200)))]
 TABLES = {"lineup": LINEUP}
@@ -118,7 +107,7 @@ SHOTS = {
     "S5_reveal": REVEAL,
     "S6_looking_up": LOOKING_UP,
     "S7_stacks": [
-        ("reacher", 15.9, 74.0, FLOOR, 88),      # bay 13 cupboards (y 71.1-74.7, face x 16.5): 9.4 m
+        ("reacher", 16.0, 74.0, FLOOR, 88),      # bay 13 cupboards (y 71.1-74.7, face x 16.5): 9.4 m
                                                  # from the camera, seen three-quarter back
         ("walker", 12.7, 92.0, FLOOR, 4),        # one more further down the aisle
     ] + [h for h in HALL if h[0] not in ("reacher",)],
