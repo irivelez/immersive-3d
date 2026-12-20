@@ -419,7 +419,7 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
     dome = 0.03 * u               # the eye stands proud of the outer rim
     turns = 3.0
     f_w = 0.22                    # rim (fillet) width as a fraction of one coil
-    ch = 0.20                     # channel depth as a fraction of one coil
+    ch = 0.30                     # channel depth as a fraction of one coil
 
     # --- astragal (bead and reel) on top of the shaft
     z_ech0 = ze - 0.10 * u
