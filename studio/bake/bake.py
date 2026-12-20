@@ -12,6 +12,8 @@ import numpy as np
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
+import air
+from colour import write_look
 from denoise import denoise
 from alexandria import lib, scene
 from alexandria.config import D, NS, SHOTS
@@ -189,12 +191,14 @@ def export(args, obj):
                 tree.nodes.remove(node)
         output = next(node for node in tree.nodes if node.type == 'OUTPUT_MATERIAL')
         tree.links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
     obj.data.uv_layers.active_index = 0
     obj.data.uv_layers[0].active_render = True
     path = args.out / "hall.glb"
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True,
                               export_yup=True, export_texcoords=True, export_normals=True,
-                              export_meshopt_compression_enable=True,
+                              export_meshopt_compression_enable=True, export_meshopt_extension="EXT_meshopt_compression",
                               export_materials='EXPORT', export_cameras=False, export_lights=False)
     with path.open("rb") as file:
         header = file.read(20)
@@ -221,17 +225,22 @@ def main():
     sc, shot = build(args)
     sun = light.sun_of(shot)
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
+    lut = write_look(sc, args.out)
     obj, stats = prepare(args)
     bake(args, sc, obj)
+    volume = air.sunlight(obj, args.out, vector)
+    air.ambient(sc, volume, args.out)
     geometry_stats = export(args, obj)
     manifest = {
+        "lut": lut, "volume": volume,
         "schema": 1, "shot": "S5_reveal", "camera": shot.camera, "sun": list(vector),
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,
         "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .55),
                  "colour": shot.get("haze_colour", [.92, .90, .86])},
         "detail": args.detail, "samples": args.samples, "denoised": not args.raw, "atlas": stats, "geometry": geometry_stats,
         "assets": {key: asset(args.out / file) for key, file in
-                   (("mesh", "hall.glb"), ("light", "light.exr"))},
+                   (("mesh", "hall.glb"), ("light", "light.exr"), ("lut", "agx.bin"),
+                    ("ambient", "ambient.bin"), ("visibility", "visibility.bin"))},
     }
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"[bay] {geometry_stats}, {time.monotonic() - started:.1f}s")
