@@ -47,12 +47,30 @@ def trunk(b, rng, detail, height):
         for k in range(segs):
             m = (k + 1) % segs
             b.face((low[k], low[m], high[m], high[k]))
+    if detail >= 2:
+        # the cut leaf bases ("boots") standing out of the trunk like rough shingles
+        for i in range(int(count * 0.08), count):
+            t = i / count
+            off = lean * t * t
+            c = Vector((off * math.cos(heading), off * math.sin(heading), t * height))
+            r = 0.33 - 0.07 * t + 0.045
+            turn = (math.pi / segs) * (i % 2)
+            for k in range(segs):
+                ang = turn + 2 * math.pi * (k + 0.5) / segs + rng.uniform(-0.1, 0.1)
+                o = Vector((math.cos(ang), math.sin(ang), 0.0))
+                tg = Vector((-math.sin(ang), math.cos(ang), 0.0))
+                root = c + o * (r - 0.02)
+                lift = Vector((0.0, 0.0, rng.uniform(0.16, 0.24)))
+                stick = o * rng.uniform(0.08, 0.14)
+                v = b.verts([tuple(x) for x in (root - tg * 0.1, root + tg * 0.1,
+                                                 root + tg * 0.05 + stick + lift, root - tg * 0.05 + stick + lift)])
+                b.face((v[0], v[1], v[2], v[3]))
     off = lean
     return Vector((off * math.cos(heading), off * math.sin(heading), height))
 
 
 def crown(b, rng, detail, top):
-    fronds = 32 if detail else 14
+    fronds = (14, 36, 44)[detail]
     # the bud: a tight boss of leaf bases where the fronds spring
     b.use("wood_dark").block().lathe([(0.30, -0.6), (0.48, -0.2), (0.42, 0.25), (0.15, 0.6), (0.02, 0.75)],
                                      10 if detail else 6, centre=tuple(top))
@@ -70,51 +88,87 @@ def crown(b, rng, detail, top):
 
 
 def frond(b, rng, detail, base, azimuth, rise, length, bend, material):
-    """A rachis that arches under its own weight, with leaflets in a V along its outer
-    three quarters, longest at the middle of the frond."""
+    """A rachis that arches under its own weight: stiff spines near its base, then leaflets
+    about 0.3 to 0.6 m long (the date palm's, not the long soft leaflets of a coconut) in
+    two ranks a side, one raised and one lowered, so the frond has the date palm's V and
+    its spiky, many-planed look. At full detail each leaflet is folded along its midrib."""
     b.use(material).block()
-    step = 0.085 if detail else 0.3
+    step = (0.3, 0.1, 0.07)[detail]
     n = max(6, int(length / step))
     ds = length / n
     heading = Vector((math.cos(azimuth), math.sin(azimuth), 0.0))
     side = Vector((-math.sin(azimuth), math.cos(azimuth), 0.0))
-    pts, dirs = [], []
+    pts, dirs, ups = [], [], []
     p = Vector(base)
     angle = rise
     for i in range(n + 1):
         d = heading * math.cos(angle) + Vector((0, 0, math.sin(angle)))
-        pts.append(p.copy())
-        dirs.append(d)
-        p = p + d * ds
-        angle -= bend * ds
-        angle = max(angle, -math.pi / 2 + 0.1)
-    # rachis: a flat ribbon, wider at the base
-    left, right = [], []
-    for i, (q, d) in enumerate(zip(pts, dirs)):
-        w = 0.05 * (1.0 - 0.8 * i / n) + 0.008
-        left.append(q - side * w)
-        right.append(q + side * w)
-    lv, rv = b.verts([tuple(v) for v in left]), b.verts([tuple(v) for v in right])
-    for i in range(n):
-        b.face((lv[i], rv[i], rv[i + 1], lv[i + 1]))
-    # leaflets: thin blades rising from both sides in a V and drooping at the tip
-    start = int(n * 0.22)
-    for i in range(start, n):
-        q, d = pts[i], dirs[i]
-        t = (i - start) / max(1, n - start)
         up = d.cross(side).normalized()
         if up.z < 0:
             up = -up
+        pts.append(p.copy())
+        dirs.append(d)
+        ups.append(up)
+        p = p + d * ds
+        angle -= bend * ds
+        angle = max(angle, -math.pi / 2 + 0.1)
+    # rachis: a flat ribbon, or a keeled triangle at full detail, wider at the base
+    rails = []
+    for i, (q, up) in enumerate(zip(pts, ups)):
+        w = 0.05 * (1.0 - 0.8 * i / n) + 0.008
+        ring = [q - side * w, q + side * w]
+        if detail >= 2:
+            ring.append(q + up * w * 0.9)
+        rails.append(b.verts([tuple(v) for v in ring]))
+    for r0, r1 in zip(rails, rails[1:]):
+        if len(r0) == 2:
+            b.face((r0[0], r0[1], r1[1], r1[0]))
+        else:
+            for a_, c_ in ((0, 1), (1, 2), (2, 0)):
+                b.face((r0[a_], r0[c_], r1[c_], r1[a_]))
+    width = (0.07, 0.03, 0.02)[detail]
+    ranks = (0.15,) if detail == 0 else (-0.3, 0.5)
+    spines, start = int(n * 0.06), int(n * 0.2)
+    for i in range(spines, n):
+        q, d, up = pts[i], dirs[i], ups[i]
+        if i < start:
+            if detail:                                      # spines on the petiole
+                for s in (-1.0, 1.0):
+                    out = (side * s * 0.8 + up * 0.45 + d * 0.6).normalized()
+                    leaflet(b, q, out, up, rng.uniform(0.08, 0.2), 0.01, 0.0, False)
+            continue
+        t = (i - start) / max(1, n - start)
+        reach_ = 0.3 + 0.32 * math.sin(math.pi * min(1.0, 0.08 + 0.95 * t)) ** 0.8
         for s in (-1.0, 1.0):
-            if rng.random() < 0.05:                         # a few torn leaflets
-                continue
-            blade = (0.85 * math.sin(math.pi * (0.15 + 0.85 * t)) ** 0.7 + 0.12) * rng.uniform(0.8, 1.15)
-            lift = 0.55 + rng.choice((-0.3, 0.0, 0.25)) + rng.uniform(-0.08, 0.08)    # leaflets in several ranks
-            out = (side * s * math.cos(lift) + up * math.sin(lift)).normalized()
-            tip = q + out * blade + d * (0.3 * blade) - Vector((0, 0, rng.uniform(0.15, 0.35) * blade))
-            width = 0.04 if detail else 0.08
-            a = q - d * width
-            c = q + d * width
-            e = tip + d * width * 0.3
-            f = tip - d * width * 0.3
-            b.face(b.verts([tuple(a), tuple(c), tuple(e), tuple(f)]))
+            for j, elev in enumerate(ranks):
+                if rng.random() < 0.06:                     # a few torn leaflets
+                    continue
+                e = elev + rng.uniform(-0.15, 0.15)
+                out = (side * s * math.cos(e) + up * math.sin(e)).normalized()
+                axis = (out + d * rng.uniform(0.45, 0.75)).normalized()   # leaflets point to the tip
+                q0 = q + d * (ds * 0.5 * j)                 # the two ranks alternate along the rachis
+                leaflet(b, q0, axis, up, reach_ * rng.uniform(0.85, 1.1), width, rng.uniform(0.08, 0.22),
+                        detail >= 2)
+
+
+def leaflet(b, base, axis, up, length, width, sag, folded):
+    """A lanceolate blade from `base` along `axis`, its tip sagging a little; folded in a V
+    along the midrib when `folded`."""
+    tip = base + axis * length - Vector((0.0, 0.0, sag * length))
+    a = (tip - base).normalized()
+    lat = a.cross(up)
+    if lat.length < 1e-6:
+        lat = a.orthogonal()
+    lat.normalize()
+    nrm = lat.cross(a).normalized()
+    m1 = base + (tip - base) * 0.2
+    m2 = base + (tip - base) * 0.7
+    if folded:
+        e1 = lat * (width * 0.75) + nrm * (width * 0.5)
+        e2 = -lat * (width * 0.75) + nrm * (width * 0.5)
+        v = b.verts([tuple(x) for x in (base, m1 + e1, m2 + e1 * 0.6, tip, m2 + e2 * 0.6, m1 + e2)])
+        b.face((v[0], v[1], v[2], v[3]))
+        b.face((v[0], v[3], v[4], v[5]))
+    else:
+        v = b.verts([tuple(x) for x in (base, m1 + lat * width, tip, m1 - lat * width)])
+        b.face((v[0], v[1], v[2], v[3]))

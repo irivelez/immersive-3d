@@ -82,6 +82,28 @@ def reach(mesh, spec, width):
     return max(xs), max(zs)
 
 
+def mitred(mesh, name, cuts):
+    """A copy of an orders-kit mesh cut by vertical planes [(point, normal)] in the mesh's own
+    frame, dropping what lies on the normal's side and closing the cut, for mitred corners.
+    The kit's mesh is shared and cached, so it is never cut itself."""
+    import bmesh
+    from mathutils import Vector
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    for co, no in cuts:
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        res = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=Vector(co),
+                                     plane_no=Vector(no).normalized(), clear_outer=True)
+        edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]
+        if edges:
+            bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+    out = mesh.copy()
+    out.name = name
+    bm.to_mesh(out)
+    bm.free()
+    return out
+
+
 def porch_edge(at):
     """y of the front edge of the porch floor (the top riser)."""
     ap = D.approach
@@ -174,12 +196,20 @@ def porch(ctx, coll, at):
         for i, y in enumerate(returns):
             lib.add(f"porch_return_{tag}{i}", column, coll, loc=(s * corner, y, 0.0))
 
+    # front and side entablatures meet in mitred corners: each run is drawn past the corner
+    # to the outer edge of the cornice and cut on the diagonal through the corner axis, so
+    # every moulding of the orders kit turns the corner
     w = col.upper_diameter * 1.05
-    front = orders.entablature_mesh(2 * corner + w, ent, width=w, detail=detail)
-    lib.add("porch_entablature_front", front, coll, loc=(-corner - w / 2, y0, top), rot=(0.0, 0.0, -math.pi / 2))
-    side = orders.entablature_mesh(wall - (y0 + w / 2), ent, width=w, detail=detail)
+    probe = orders.entablature_mesh(4.0, ent, width=w, detail=detail)
+    r, _ = reach(probe, ent, w)                  # half depth of the entablature at the cornice
+    front = orders.entablature_mesh(2 * (corner + r), ent, width=w, detail=detail)
+    front = mitred(front, "porch_entablature_front", [((0.0, 2 * corner + r, 0.0), (-1.0, 1.0, 0.0)),
+                                                      ((0.0, r, 0.0), (-1.0, -1.0, 0.0))])
+    lib.add("porch_entablature_front", front, coll, loc=(-corner - r, y0, top), rot=(0.0, 0.0, -math.pi / 2))
+    side = orders.entablature_mesh(wall - (y0 - r), ent, width=w, detail=detail)
     for s, tag in ((-1, "L"), (1, "R")):
-        lib.add(f"porch_entablature_{tag}", side, coll, loc=(s * corner, y0 + w / 2, top))
+        cut = mitred(side, f"porch_entablature_{tag}", [((0.0, r, 0.0), (s * 1.0, -1.0, 0.0))])
+        lib.add(f"porch_entablature_{tag}", cut, coll, loc=(s * corner, y0 - r, top))
 
     # antae: pilasters on the wall face that receive the side entablatures
     b = Builder("porch_antae", seed=11).use(MARBLE)
@@ -201,10 +231,6 @@ def porch(ctx, coll, at):
     t = 1.15                                     # raking cornice, vertical depth
     ped = Builder("porch_pediment", seed=12).use(MARBLE)
     ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, zb + rise - 0.2 * slope)], "y", face, wall)
-    # the straight runs leave the front corners of the cornice open: close them
-    for s in (-1, 1):
-        ped.block().box(s * (corner + w / 2), s * half, y0 - cornice, y0 + w / 2,
-                        top + ent.architrave + ent.frieze + 0.4 * ent.cornice, zb)
 
     def under(x):  # underside of the raking cornice
         return zb + (half - abs(x)) * slope
@@ -401,11 +427,18 @@ def forecourt(ctx, coll, at):
     ys = [y_s - (k + 0.5) * court.bay for k in range(n)]
     doric = orders.column_mesh(col, "doric", detail)
     w = col.upper_diameter * 1.1
-    run_ent = orders.entablature_mesh(y_s - y_n, court.entablature, width=w, style="doric", detail=detail)
+    # the kit spaces its triglyphs evenly over a run, so the run over the columns is a whole
+    # number of bays long and a short filler closes the odd end at the north wall
+    run_ent = orders.entablature_mesh(n * court.bay, court.entablature, width=w, style="doric", detail=detail)
+    rest = (y_s - y_n) - n * court.bay
+    filler = (orders.entablature_mesh(rest, court.entablature, width=w, style="doric", detail=detail)
+              if rest > 0.05 else None)
     for tag, x in (("L", -axis), ("R", axis), ("O", -half)):
         for k, y in enumerate(ys):
             lib.add(f"court_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
         lib.add(f"court_entablature_{tag}", run_ent, coll, loc=(x, y_s, z_sty + col.height), rot=(0.0, 0.0, math.pi))
+        if filler is not None:
+            lib.add(f"court_entablature_{tag}_end", filler, coll, loc=(x, y_n, z_sty + col.height))
 
     e = court.entablature
     cornice, ent_h = reach(run_ent, e, w)
