@@ -20,7 +20,7 @@ DEFAULTS = {
     "glow_threshold": 3.0,  # in display-referred linear units after exposure (1.0 = diffuse white)
     "halation": 0.35,     # share of the glow that is warm and wide (film base reflection)
     "fringe": 0.00035,    # lateral colour: relative scale of red against blue
-    "vignette": 0.35,     # stops lost in the extreme corners
+    "vignette": 0.5,      # stops lost in the extreme corners
     "grain": 0.045,       # standard deviation of the grain, in stops, at full size
     "grain_size": 1.1,    # grain size in pixels at 3840 wide
 }
