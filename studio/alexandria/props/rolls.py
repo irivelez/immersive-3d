@@ -96,6 +96,7 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
     seam = spec.get("seam", 0.014)
     phase0 = spec.get("phase", 0.0)
     body_mat = spec.get("body", BODY_NEW)
+    end_mat = spec.get("end", end_mat)
 
     def P(x, r, theta):
         return (ox + x, oy + fy * r * math.cos(theta), oz + fz * r * math.sin(theta))
@@ -105,12 +106,19 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
 
     # The end that faces the room: rings from the hollow core out to the rim.
     if lod == "hi":
-        turns = spec.get("turns", 8)
+        # The spiral of the wound sheet: turns bunch and spread (a warped radial phase),
+        # some gaps open wider than others, and single turns stand proud or sink back.
+        turns = spec.get("turns", 12)
         per_turn = 4
         count = turns * per_turn
-        pitch = (radius - core) / turns
-        groove = spec.get("groove", 0.0011)
-        jitter = [rng.uniform(-0.0007, 0.0007) for _ in range(turns + 3)]
+        groove = spec.get("groove", 0.0006)
+        warp_a, warp_f, warp_p = rng.uniform(0.25, 0.45), rng.uniform(1.3, 2.6), rng.uniform(0, 6.3)
+        depth = [rng.uniform(0.25, 1.0) * (2.2 if rng.random() < 0.12 else 1.0) for _ in range(turns + 4)]
+        jitter = [rng.uniform(-0.0006, 0.0006) for _ in range(turns + 4)]
+
+        def turn_phase(u):
+            return turns * (u + warp_a * math.sin(2 * math.pi * warp_f * u + warp_p) / (2 * math.pi * warp_f)
+                            - warp_a * math.sin(warp_p) / (2 * math.pi * warp_f))
         rings = []
         for k in range(count + 1):
             u = k / count
@@ -119,31 +127,32 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
                 r = core + (rim_r[j] - core) * u
                 x = -tele * (1.0 - u) ** 1.4
                 if 0 < k < count:
-                    phase = (r - core) / pitch - (theta - phase0) / (2 * math.pi)
-                    x += groove * (0.5 + 0.5 * math.cos(2 * math.pi * phase)) ** 3
-                    x += jitter[max(0, int(math.floor(phase)) + 1)]
+                    phase = turn_phase(u) - (theta - phase0) / (2 * math.pi)
+                    n = max(0, int(math.floor(phase)) + 1)
+                    x += groove * depth[n] * (0.5 + 0.5 * math.cos(2 * math.pi * phase)) ** 4
+                    x += jitter[n]
                 ring.append(P(x, r, theta))
             rings.append(b.ring(ring))
         for low, high in zip(rings, rings[1:]):
-            b.bridge(low, high, END)
+            b.bridge(low, high, end_mat)
     elif lod == "mid":
         rings = []
         for u in (0.0, 0.45, 1.0):
             rings.append(b.ring([P(-tele * (1.0 - u) ** 1.4, core + (rim_r[j] - core) * u, t)
                                  for j, t in enumerate(angles)]))
         for low, high in zip(rings, rings[1:]):
-            b.bridge(low, high, END)
+            b.bridge(low, high, end_mat)
     else:
         rings = [b.ring([P(0.002, core * 1.6, t) for t in angles]),
                  b.ring([P(0.0, rim_r[j], t) for j, t in enumerate(angles)])]
-        b.bridge(rings[0], rings[1], END)
+        b.bridge(rings[0], rings[1], end_mat)
 
     # The hollow core: a short dark tube into the roll.
     depth = spec.get("core_depth", 0.03)
     inner = rings[0]
     bottom = b.ring([P(depth, core * 0.7 if lod != "lo" else core, t) for t in angles])
-    b.bridge(inner, bottom, END)
-    b.fan(bottom, b.v(P(depth + 0.002, 0.0, 0.0)), END)
+    b.bridge(inner, bottom, end_mat)
+    b.fan(bottom, b.v(P(depth + 0.002, 0.0, 0.0)), end_mat)
 
     # The body, slightly irregular along its length.
     rim = rings[-1]
@@ -155,7 +164,7 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
         ring = b.ring([P(run * s, rim_r[j] * f, t) for j, t in enumerate(angles)])
         b.bridge(previous, ring, body_mat)
         previous = ring
-    b.fan(previous, b.v(P(run + 0.001, 0.0, 0.0)), END if end_only is None else body_mat)
+    b.fan(previous, b.v(P(run + 0.001, 0.0, 0.0)), end_mat if end_only is None else body_mat)
 
     # A sleeve of leather or linen over most of the body.
     sleeve = spec.get("sleeve")
@@ -218,15 +227,16 @@ def variant_specs(seed):
     def add(kind, tagged, n):
         for _ in range(n):
             spec = {"seed": rng.randrange(1 << 30), "phase": rng.uniform(0, 2 * math.pi),
-                    "turns": rng.randint(7, 10), "core": rng.uniform(0.09, 0.2),
+                    "turns": rng.randint(11, 17), "core": rng.uniform(0.08, 0.18),
                     "telescope": rng.choice((-1, 1, 1)) * rng.uniform(0.001, 0.007),
                     "seam": rng.uniform(0.01, 0.02), "core_depth": rng.uniform(0.02, 0.045),
-                    "body": rng.choice((END, BODY_NEW, BODY_NEW)), "kind": kind}
+                    "body": rng.choice((END, BODY_NEW, BODY_NEW)), "kind": kind,
+                    "end": END if rng.random() < 0.65 else BODY_NEW}
             if kind == "flat":
                 spec["flat"] = (rng.uniform(1.06, 1.12), rng.uniform(0.82, 0.9))
             if kind == "loose":
-                spec["turns"] = rng.randint(5, 7)
-                spec["groove"] = 0.0018
+                spec["turns"] = rng.randint(7, 10)
+                spec["groove"] = 0.0014
                 spec["core"] = rng.uniform(0.22, 0.32)
                 spec["telescope"] = rng.choice((-1, 1)) * rng.uniform(0.006, 0.014)
             if kind in ("leather", "linen"):

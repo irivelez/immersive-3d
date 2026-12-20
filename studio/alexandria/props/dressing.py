@@ -111,7 +111,7 @@ def build(ctx):
 
     # --- ladders and the reading floor --------------------------------------------------
     ladders = _ladders(ctx, coll, rng)
-    floor = reading.build(ctx, coll, rng, specs, hi_src)
+    floor = reading.build(ctx, coll, rng, hi_meshes)
 
     tris = {key: [_tris(m) for m in meshes] for key, meshes in
             (("hi", hi_meshes), ("mid", mid_meshes), ("lo", pile_meshes))}
