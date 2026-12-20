@@ -1,0 +1,16 @@
+:root{--gold:#e8c37a;color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#d2d2d2;font:14px/1.35 system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none}
+#hud{position:fixed;left:12px;top:12px;z-index:3;max-width:min(560px,calc(100vw - 24px));padding:10px 12px;
+  color:#f4f1ea;background:#141210cc;border-radius:8px;box-shadow:0 1px 6px #0005}
+#hud p{margin:0}
+#hud .tag{font-weight:600;letter-spacing:.02em}
+#hud .tag strong{color:var(--gold)}
+#stations{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+#stations span{opacity:.75;margin-right:2px}
+#stations button{font:inherit;color:inherit;background:#ffffff14;border:1px solid #ffffff40;border-radius:6px;padding:4px 9px;cursor:pointer}
+#stations button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+#stations button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#where,#hud .keys{font-size:12px;opacity:.8}
+#notice{position:fixed;inset:auto 12px 12px;z-index:4;margin:0;padding:10px 12px;color:#fff;background:#5a1e14e6;border-radius:8px}
+body[data-capture] #hud,body[data-capture] #stick{display:none!important}

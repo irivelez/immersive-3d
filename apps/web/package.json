@@ -7,6 +7,9 @@
     "@types/three": "0.187.0"
   },
   "private": true,
-  "scripts": { "dev": "vite", "build": "vite build --base=./", "offline": "npm run build && node offline.mjs" },
+  "scripts": {
+    "dev": "vite", "build": "vite build --base=./", "offline": "npm run build && node offline.mjs",
+    "dev:monumental": "vite --config vite.monumental.mjs", "build:monumental": "vite build --config vite.monumental.mjs"
+  },
   "type": "module"
 }
