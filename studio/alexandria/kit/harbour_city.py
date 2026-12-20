@@ -104,7 +104,7 @@ def house(kit, w, d, h, rows, variant):
         elif variant % 3 == 1:
             # a tiled pent roof over part of the terrace
             _gable(roof, -w / 2 + 0.4, w / 2 - 0.4, -d / 2 + 0.4, -d / 2 + d * 0.45, h + 0.1, 1.0, overhang=0.2)
-        material = materials.get("stucco_white" if variant % 4 else "limestone_rough")
+        material = materials.get("stucco_white" if variant % 4 else "limestone_ashlar")
         mesh = walls.mesh(f"hb_house_{w:.0f}_{d:.0f}_{h:.0f}_{variant}", material)
         if len(roof.bm.faces):
             tiles = roof.mesh(f"hb_house_roof_{w:.0f}_{d:.0f}_{h:.0f}_{variant}", materials.get("terracotta"))
@@ -144,7 +144,7 @@ def warehouse(kit, length, depth, h):
                        if sgn > 0 else ((x, depth / 2, h), (x, -depth / 2, h), (x, 0.0, h + rise)))
         roof = Mesher()
         _gable(roof, -length / 2, length / 2, -depth / 2, depth / 2, h, depth / 2 * math.tan(math.radians(16)), 0.7)
-        return (walls.mesh(f"hb_warehouse_{length:.0f}_{depth:.0f}", materials.get("limestone_rough")),
+        return (walls.mesh(f"hb_warehouse_{length:.0f}_{depth:.0f}", materials.get("limestone_ashlar")),
                 roof.mesh(f"hb_warehouse_roof_{length:.0f}_{depth:.0f}", materials.get("terracotta")))
     return kit.get(("warehouse", length, depth, h), make)
 
@@ -417,7 +417,7 @@ def build(ctx, coll, at, hall_built, approach_built):
     while x < -1260.0:
         wall.add(x - 5.5, x + 5.5, -153.0, -139.0, sea - 2.0, ground + 14.5)
         x += 95.0
-    lib.add("harbour_east_wall", wall.mesh("harbour_east_wall", materials.get("limestone_rough")), coll)
+    lib.add("harbour_east_wall", wall.mesh("harbour_east_wall", materials.get("limestone_ashlar")), coll)
 
     # the royal quarter on the cape: palace wings, a temple front, gardens
     for i, (px, py, w, d, h) in enumerate(((-1000.0, -330.0, 120.0, 48.0, 16.0), (-1010.0, -540.0, 90.0, 60.0, 18.0),

@@ -31,9 +31,11 @@ EARTH_RADIUS = 6371000.0
 #  propagation azimuth in the hall frame (deg from +Y towards +X), choppiness, axis rotation deg)
 SWELL = dict(size=2048.0, n=512, peak=85.0, short=28.0, long=200.0, power=24.0, heading=12.0,
              chop=0.35, rotate=7.0, seed=11)
-CHOP = dict(size=96.0, n=512, peak=4.2, short=0.9, long=24.0, power=2.0, heading=-28.0,
-            chop=0.85, rotate=33.0, seed=23)
-RIPPLE = dict(size=12.0, n=512, peak=0.55, short=0.07, long=2.4, power=1.5, heading=-40.0,
+# wind chop from the Etesian north-westerly: cos^6 spreading gives long, short-crested ridges
+# rather than the round blobs of an isotropic field
+CHOP = dict(size=96.0, n=512, peak=4.2, short=0.9, long=24.0, power=6.0, heading=-28.0,
+            chop=0.95, rotate=33.0, seed=23)
+RIPPLE = dict(size=12.0, n=512, peak=0.55, short=0.07, long=2.4, power=3.0, heading=-40.0,
               chop=0.7, rotate=71.0, seed=37)
 
 # RMS heights in metres, outside the harbour and inside it.
