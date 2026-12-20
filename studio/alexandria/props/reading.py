@@ -153,6 +153,66 @@ def stool_mesh(seed, detail, cushion=None):
     return _finish(bm, f"stool_{seed}", names, face_mats=mats)
 
 
+def klismos_mesh(detail):
+    """Klismos: sabre legs splayed fore and aft, the back legs rising into curved stiles that
+    carry a concave backrest board; a woven seat. Faces +Y (the sitter looks along +Y)."""
+    bm = bmesh.new()
+    sw, sd, sh = 0.47, 0.44, 0.45
+    segs = 8 if detail > 0 else 5
+    wood_faces_end = None
+
+    def sabre(points, r0, r1):
+        n = len(points) - 1
+        for i in range(n):
+            ra = r0 + (r1 - r0) * i / n
+            rb = r0 + (r1 - r0) * (i + 1) / n
+            cylinder(bm, points[i], points[i + 1], ra, rb, segs=segs)
+
+    for sx in (-1, 1):
+        x = sx * (sw / 2 - 0.03)
+        # front leg: from the seat rail, curving forward to the foot
+        front = [(x, sd / 2 - 0.03 + 0.14 * (1 - (1 - t) ** 2) * t, sh - 0.04 - (sh - 0.04) * t)
+                 for t in [i / 6 for i in range(7)]]
+        sabre(front, 0.021, 0.015)
+        # back leg: curving backward to the foot, and up into the stile
+        back = [(x, -sd / 2 + 0.03 - 0.16 * t ** 1.6, (sh - 0.04) * (1 - t)) for t in [i / 6 for i in range(7)]]
+        sabre(back, 0.021, 0.015)
+        stile = [(x, -sd / 2 + 0.03 - 0.1 * t ** 1.8, sh - 0.04 + 0.42 * t) for t in [i / 6 for i in range(7)]]
+        sabre(stile, 0.02, 0.016)
+    for sy in (-1, 1):
+        box(bm, -sw / 2, sw / 2, sy * (sd / 2 - 0.03) - 0.017, sy * (sd / 2 - 0.03) + 0.017, sh - 0.045, sh)
+    for sx in (-1, 1):
+        box(bm, sx * (sw / 2 - 0.03) - 0.017, sx * (sw / 2 - 0.03) + 0.017, -sd / 2 + 0.03, sd / 2 - 0.03,
+            sh - 0.045, sh)
+    # the backrest: a bent board, concave towards the sitter
+    n = 8
+    rows = []
+    for zz in (sh + 0.26, sh + 0.42):
+        row = []
+        for i in range(n + 1):
+            u = i / n - 0.5
+            x = u * (sw + 0.1)
+            y = -sd / 2 - 0.07 - 0.06 * (1 - (2 * u) ** 2) * 0.0 + 0.07 * (2 * u) ** 2 - 0.04 + (zz - sh) * 0.1
+            row.append((x, y, zz))
+        rows.append(row)
+    for depth in (0.0, -0.022):
+        verts = [[bm.verts.new((x, y + depth, z)) for x, y, z in row] for row in rows]
+        for i in range(n):
+            bm.faces.new((verts[0][i], verts[0][i + 1], verts[1][i + 1], verts[1][i]))
+    if detail > 0:
+        bevelled(bm, 0.002)
+    wood_faces_end = len(bm.faces)
+    nx, ny = 8, 7
+    grid = [[bm.verts.new((-sw / 2 + 0.05 + (sw - 0.1) * i / nx, -sd / 2 + 0.05 + (sd - 0.1) * j / ny,
+                           sh - 0.012 - 0.016 * math.sin(math.pi * i / nx) * math.sin(math.pi * j / ny)))
+             for j in range(ny + 1)] for i in range(nx + 1)]
+    for i in range(nx):
+        for j in range(ny):
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    mats = [0] * wood_faces_end + [1] * (len(bm.faces) - wood_faces_end)
+    return _finish(bm, "klismos", [materials.get("wood_oak"), materials.get("rope")], face_mats=mats)
+
+
 def lamp_stand_mesh(detail, height=1.32):
     """Bronze lamp stand: three splayed legs, a slender shaft, a plate on top."""
     bm = bmesh.new()
@@ -332,7 +392,8 @@ class Kit:
         d = ctx.detail
         self.tables = [table_mesh(11 + i, d) for i in range(2)]
         self.stools = [stool_mesh(21, d), stool_mesh(22, d), stool_mesh(23, d, "wool_red"),
-                       stool_mesh(24, d, "wool_blue"), stool_mesh(25, d, "wool_ochre")]
+                       stool_mesh(24, d, "wool_blue"), stool_mesh(25, d)]
+        self.klismos = klismos_mesh(d)
         self.lamp_stand = lamp_stand_mesh(d)
         self.lamp = oil_lamp_mesh(d)
         self.lamp_lit = oil_lamp_mesh(d, lit=True)
@@ -385,7 +446,11 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None):
             if pulled:
                 y += side * rng.uniform(0.25, 0.55)
                 turn = rng.uniform(-0.7, 0.7)
-            _place(coll, f"stool_{tag}_{side}{i}", rng.choice(kit.stools), _local(centre, yaw, x, y), yaw + turn)
+            if rng.random() < 0.12:     # now and then a klismos chair, facing the table
+                _place(coll, f"chair_{tag}_{side}{i}", kit.klismos, _local(centre, yaw, x, y + side * 0.05),
+                       yaw + (math.pi if side > 0 else 0.0) + turn)
+            else:
+                _place(coll, f"stool_{tag}_{side}{i}", rng.choice(kit.stools), _local(centre, yaw, x, y), yaw + turn)
             seats.append((x, side, pulled))
             count += 1
     top = (centre[0], centre[1], H)

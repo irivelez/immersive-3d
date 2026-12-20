@@ -2,8 +2,8 @@
 
 Local frame of one cupboard: x runs from the wall face (x = 0) into the recess (x = depth),
 y runs along the wall with 0 at the niche centre, z runs up from the niche sill (z = 0).
-A face frame stands a little proud of the wall face and laps over the edge of the recess,
-so the joint between masonry and joinery is covered whatever the shell does.
+A face frame stands a little proud of the wall face, within the opening; the shell's marble
+jambs frame the opening from outside it.
 
 Analogy: open pigeonhole cupboards (armaria without doors) in wall niches, after the
 niche libraries of the Roman period (Celsus at Ephesus, Trajan's library) and the
@@ -27,8 +27,9 @@ HEAD = 0.065          # top rail
 BACK = 0.022          # back boards
 DIVIDER = 0.022       # vertical partitions
 SHELF = 0.026         # horizontal boards
-PROUD = 0.028         # face frame stands this far in front of the wall face
-LAP = 0.055           # and laps this far over the masonry
+PROUD = 0.028         # face frame stands this far in front of the wall face, inside the opening:
+                      # the shell frames each opening with marble jambs just outside it (35 to 60 mm proud)
+EDGE = 0.002          # nothing of the cupboard reaches past the opening, less this margin
 
 INNER_W = WIDTH - 2 * STILE
 INNER_H = HEIGHT - PLINTH - HEAD
@@ -111,15 +112,17 @@ def cupboard(seed, detail):
 
     # face frame: stiles and rails proud of the wall, with a cornice and a base moulding
     f0, f1 = -PROUD, 0.0
-    _box(bm, f0, f1, -half - LAP, -half + STILE + 0.012, 0.0, HEIGHT)
-    _box(bm, f0, f1, half - STILE - 0.012, half + LAP, 0.0, HEIGHT)
+    w = half - EDGE
+    _box(bm, f0, f1, -w, -half + STILE + 0.012, 0.0, HEIGHT)
+    _box(bm, f0, f1, half - STILE - 0.012, w, 0.0, HEIGHT)
     _box(bm, f0, f1, -half + STILE, half - STILE, 0.0, PLINTH + 0.01)
     _box(bm, f0, f1, -half + STILE, half - STILE, HEIGHT - HEAD - 0.012, HEIGHT)
     if detail > 0:
-        # cornice: two steps out; base: one step
-        _box(bm, f0 - 0.022, f0, -half - LAP - 0.02, half + LAP + 0.02, HEIGHT - 0.05, HEIGHT - 0.012)
-        _box(bm, f0 - 0.04, f0 - 0.022, -half - LAP - 0.035, half + LAP + 0.035, HEIGHT - 0.03, HEIGHT - 0.004)
-        _box(bm, f0 - 0.016, f0, -half - LAP - 0.012, half + LAP + 0.012, 0.004, 0.05)
+        # cornice: two small steps out (55 mm from the wall face in all, behind the shell's bead);
+        # base: one step
+        _box(bm, f0 - 0.014, f0, -w, w, HEIGHT - 0.05, HEIGHT - 0.012)
+        _box(bm, f0 - 0.027, f0 - 0.014, -w, w, HEIGHT - 0.03, HEIGHT - 0.004)
+        _box(bm, f0 - 0.012, f0, -w, w, 0.004, 0.05)
         # a fillet strip along each shelf front: the shelf edges read as worked timber
         for zz, top in shelf_z:
             _box(bm, -0.006, 0.004, -half + STILE, half - STILE, zz - 0.004, top + 0.002)
