@@ -186,8 +186,9 @@ and this file. \`--gpu\` uses the machine's GPU instead of SwiftShader.
 |---|---|---|---|---|---|---|---|---|---|---|
 ${records.map(r => `| [${r.file}](${r.file}) | ${r.title} | ${r.pose.x.toFixed(1)}, ${r.pose.y.toFixed(1)} | ${r.pose.eye.toFixed(2)} | ${deg(r.pose.yaw)}, ${deg(r.pose.pitch)} | ${r.fov} | ${r.buffer.join(' x ')} | ${viewport.width} x ${viewport.height}, ${deviceScaleFactor} | ${browser.replace(/ \(.*/, '')} | ${commit} | ${(r.bytes / 1000).toFixed(0)} kB |`).join('\n')}
 
-- Positions and angles are in the studio frame of \`studio/README.md\`: x east, y down
-  the nave from the door, z up, with the hall floor at 0. Yaw 0 looks down the route.
+- Positions and angles are in the studio frame of \`studio/README.md\`: metres from the
+  centre of the hall's threshold, +x to the visitor's right, +y down the nave, z up
+  from the hall floor. Yaw 0 looks down the route.
 - Browser: ${browser}.
 - WebGL renderer: ${renderers.join('; ')}.
 - Drawing buffer: read back from the WebGL context of each capture, not assumed.
