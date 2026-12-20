@@ -5,6 +5,7 @@ import type { Asset } from './lighting'
 export interface Page {
   start: number
   end: number
+  atlas?: { size: number }
   mesh: string
   light: string
   preview?: string
@@ -15,6 +16,21 @@ export type Resident = {
   coarse: DataTexture
   uniform: { value: DataTexture }
   failed?: boolean
+}
+
+// Limit simultaneous transfers, mesh decoders and EXR workers even for a
+// bake with a separate page for every bay. Preserve the manifest order.
+export async function loadPages<T>(pages: Page[], mobile: boolean, load: (page: Page) => Promise<T>) {
+  const result = new Array<T>(pages.length)
+  let index = 0
+  async function next() {
+    while (index < pages.length) {
+      const i = index++
+      result[i] = await load(pages[i]!)
+    }
+  }
+  await Promise.all(mobile ? [next()] : [next(), next()])
+  return result
 }
 
 export async function decode(asset: Asset) {
@@ -48,29 +64,45 @@ export function distanceTo(page: Page, y: number) {
 export function stream(assets: Record<string, Asset>, pages: Resident[], redraw: () => void, mobile: boolean, load = decode) {
   const bay = dimensions.hall.bay
   let busy = false
-  let position = 0
-  function refresh(y: number) {
-    position = y
-    let candidate: Resident | undefined
-    for (const item of pages) {
+  let desired = new Set<Resident>()
+  // The base set stays resident. Only the optional promotions are capped.
+  // Decoded RGBA16F requires eight bytes per texel regardless of EXR size.
+  function select(y: number) {
+    let remaining = (mobile ? 32 : 96) * 1024 * 1024
+    const selected = new Set<Resident>()
+    const sorted = pages.map(item => ({ item, distance: distanceTo(item.page, y) }))
+      .sort((a, b) => a.distance - b.distance)
+    for (const { item, distance } of sorted) {
       const { page, uniform, coarse } = item
-      if (item.failed || !page.preview) continue
-      const distance = distanceTo(page, y)
-      // The extra bay is hysteresis. Keep the coarse surroundings resident.
-      if (distance > 3 * bay && uniform.value !== coarse) {
-        uniform.value.dispose()
-        uniform.value = coarse
-        redraw()
-      }
-      if (busy || uniform.value !== coarse || distance > 2 * bay) continue
+      if (item.failed || !page.preview || !page.atlas) continue
+      if (distance > (uniform.value === coarse ? 2 : 3) * bay) continue
       if (mobile && assets[page.light]!.bytes > 12_000_000) continue
-      if (!candidate || distance < distanceTo(candidate.page, y)) candidate = item
+      const cost = 8 * page.atlas.size ** 2
+      if (cost > remaining) continue
+      remaining -= cost
+      selected.add(item)
     }
-    if (!candidate) return
-    const next = candidate
+    return selected
+  }
+  function refresh(y: number) {
+    desired = select(y)
+    let changed = false
+    for (const item of pages) {
+      if (item.uniform.value === item.coarse || desired.has(item)) continue
+      item.uniform.value.dispose()
+      item.uniform.value = item.coarse
+      changed = true
+    }
+    if (changed) redraw()
+    pump()
+  }
+  function pump() {
+    if (busy) return
+    const next = [...desired].find(item => !item.failed && item.uniform.value === item.coarse)
+    if (!next) return
     busy = true
     load(assets[next.page.light]!).then(texture => {
-      if (distanceTo(next.page, position) > 3 * bay) texture.dispose()
+      if (!desired.has(next)) texture.dispose()
       else {
         next.uniform.value = texture
         redraw()
@@ -80,7 +112,7 @@ export function stream(assets: Record<string, Asset>, pages: Resident[], redraw:
       console.warn('Keeping preview lighting.', error)
     }).finally(() => {
       busy = false
-      refresh(position)
+      pump()
     })
   }
   return refresh

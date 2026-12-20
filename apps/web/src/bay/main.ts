@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
 import { reflectionPass } from './reflection'
-import { decode, stream, type Resident } from './stream'
+import { decode, loadPages, stream, type Resident } from './stream'
 import { attachWalk } from './walk'
 
 declare global {
@@ -25,7 +25,8 @@ async function start() {
   const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true })
   const response = await fetch('./bake/bay.json')
   if (!response.ok) throw new Error('The hall bake is missing. Set BAY_ASSETS to the folder containing bay.json.')
-  const bake: Bake = await response.json()
+  const manifest = await response.arrayBuffer()
+  const bake: Bake = JSON.parse(new TextDecoder().decode(manifest))
   if (bake.schema !== 1) throw new Error('This version needs a fresh hall bake.')
   renderer.setClearColor(0, 0)
   const scene = new Scene()
@@ -37,11 +38,12 @@ async function start() {
   camera.lookAt(world(lens.look_at))
   const pages = bake.pages ?? [{ start: 0, end: bake.volume.maximum[1], mesh: 'mesh', light: 'light' }]
   const tier = params.get('tier') ?? (capture ? 'full' : 'auto')
+  const mobile = matchMedia('(pointer:coarse)').matches
   let loadedBytes = [bake.assets.lut, bake.assets.ambient, bake.assets.visibility, bake.assets.sky]
-    .reduce((sum, asset) => sum + asset.bytes, 0)
+    .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [models, lighting] = await Promise.all([
-    Promise.all(pages.map(async page => {
+    loadPages(pages, mobile, async page => {
       const mesh = bake.assets[page.mesh]!
       const map = bake.assets[tier !== 'full' && page.preview ? page.preview : page.light]!
       loadedBytes += mesh.bytes + map.bytes
@@ -49,11 +51,12 @@ async function start() {
         loader.loadAsync('./bake/' + mesh.file), decode(map),
       ])
       return { scene: model.scene, page, coarse, uniform: { value: coarse } }
-    })),
+    }),
     illumination(bake, params.get('air') !== '0', reflection),
   ])
   scene.add(lighting.environment)
   let geometryBytes = 0
+  const buffers = new Set()
   for (const model of models) {
     model.scene.traverse(mesh => {
       if (!(mesh instanceof Mesh)) return
@@ -65,8 +68,13 @@ async function start() {
       if (floor) reflection.floors.push(mesh)
       mesh.material = lighting.surface(original.name, original.color, original.roughness, floor, model.uniform)
       original.dispose()
-      for (const name in mesh.geometry.attributes) geometryBytes += mesh.geometry.attributes[name].array.byteLength
-      geometryBytes += mesh.geometry.index?.array.byteLength ?? 0
+      for (const attr of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) {
+        if (!attr) continue
+        const buffer = 'isInterleavedBufferAttribute' in attr ? attr.data : attr
+        if (buffers.has(buffer)) continue
+        buffers.add(buffer)
+        geometryBytes += buffer.array.byteLength
+      }
     })
     scene.add(model.scene)
   }
@@ -99,7 +107,6 @@ async function start() {
     const step = attachWalk(camera, canvas)
     window.addEventListener('resize', resize)
     canvas.addEventListener('webglcontextrestored', resize)
-    const mobile = matchMedia('(pointer:coarse)').matches
     const refresh = tier === 'auto' ? stream(bake.assets, residents, draw, mobile) : undefined
     requestAnimationFrame(() => refresh?.(-camera.position.z))
     let previous = performance.now()

@@ -74,7 +74,7 @@ python3 -m unittest studio.bake.test_atlas studio.bake.test_partition
 npm run check
 ```
 
-The capture starts its own Vite server. To compare a served production folder, replace
+The capture builds and serves a temporary production folder. To compare a served production folder, replace
 `auto` with the full URL ending in `/bay.html`. Either accepts diagnostic query parameters.
 The script checks for a live WebGL 2 context and a 1920 × 1080 drawing buffer, rejects
 browser errors, and saves the browser PNG, exact absolute difference PNG, labelled JPEG

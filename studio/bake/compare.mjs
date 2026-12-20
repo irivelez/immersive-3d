@@ -4,15 +4,16 @@
  *   BAY_ASSETS=/absolute/bake node studio/bake/compare.mjs auto path/to/S5_reveal.jpg studio/out/compare
  *   node studio/bake/compare.mjs 'http://localhost:5173/bay.html' path/to/S5_reveal.jpg studio/out/compare
  *
- * "auto" starts and stops the bay Vite server. Append a query (auto?...) for
+ * "auto" builds and serves a temporary static bay. Append a query (auto?...) for
  * variants. A capture always uses the authored shot, 1920 × 1080, DPR 1.
  * Only comparison.jpg is sized for Git. Keep the lossless images and JSON local.
  */
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
-import { createServer } from 'vite'
+import { build, preview as serve } from 'vite'
 
 const [target, source, output] = process.argv.slice(2)
 if (!target || !source || !output) {
@@ -62,7 +63,7 @@ async function capture(page, url) {
       renderer: gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
       width: gl.drawingBufferWidth,
       height: gl.drawingBufferHeight,
-      resources: performance.getEntriesByType('resource').map(r => ({
+      resources: performance.getEntries().filter(r => ['resource', 'navigation'].includes(r.entryType)).map(r => ({
         path: new URL(r.name).pathname, bodyBytes: r.encodedBodySize, transferBytes: r.transferSize,
       })),
     }
@@ -143,15 +144,18 @@ async function compare({ cycles, browser, width, height }) {
   throw new Error('Comparison JPEG exceeds the preview budget')
 }
 
-let server, browser
+let server, browser, temporary
 try {
   let url
   if (target === 'auto' || target.startsWith('auto?')) {
-    server = await createServer({
+    temporary = await mkdtemp(join(tmpdir(), 'bay-static-'))
+    const config = {
       configFile: 'apps/web/vite.bay.config.mjs', logLevel: 'error',
-      server: { host: '127.0.0.1', port: 0, open: false },
-    })
-    await server.listen()
+      build: { outDir: temporary },
+      preview: { host: '127.0.0.1', port: 0, open: false },
+    }
+    await build(config)
+    server = await serve(config)
     url = new URL('bay.html' + target.slice(4), server.resolvedUrls.local[0])
   } else {
     url = new URL(target)
@@ -180,4 +184,5 @@ try {
 } finally {
   await browser?.close()
   await server?.close()
+  if (temporary) await rm(temporary, { recursive: true, force: true })
 }

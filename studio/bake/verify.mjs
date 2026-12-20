@@ -172,10 +172,13 @@ async function verify(dir) {
   const pages = bake.pages ?? [{ mesh: 'mesh', light: 'light', atlas: bake.atlas, geometry: bake.geometry }]
   requireValid(Array.isArray(pages) && pages.length, 'No lightmap pages')
   const roles = new Map()
+  let cursor = 0
   for (const page of pages) {
     if (bake.pages) {
       requireValid(Number.isFinite(page.start) && Number.isFinite(page.end) && page.start < page.end,
         'Invalid lightmap page interval')
+      requireValid(Math.abs(page.start - cursor) < .001, 'Gap or overlap between lightmap pages')
+      cursor = page.end
     }
     for (const role of ['mesh', 'light', 'preview']) {
       const key = page[role]
@@ -185,8 +188,9 @@ async function verify(dir) {
       roles.set(key, { page, role })
     }
   }
+  if (bake.pages) requireValid(Math.abs(cursor - hall.length) < .001, 'Pages do not cover the hall')
   for (const key of ['sky', 'lut', 'ambient', 'visibility']) {
-    if (!bake.assets[key]) warnings.push(`Missing ${key} asset required by the full viewer`)
+    requireValid(bake.assets[key], `Missing ${key} asset required by the full viewer`)
   }
   let sharedDownloadBytes = manifest.byteLength, sharedTextureBytes = 0
   const textures = {}, meshes = new Map(), floor = new Box3()
@@ -229,7 +233,7 @@ async function verify(dir) {
     collapsedUV: meshSum('collapsedUV'), bytes: meshSum('bytes'), floorMetres: floorMetres(floor),
   }
   const extent = geometry.floorMetres
-  if (!bake.pages && (extent.width < extent.clearWidth - .05 || extent.length < hall.length - .05)) {
+  if (extent.width < extent.clearWidth - .05 || extent.length < hall.length - .05) {
     warnings.push('Check floor coverage of the walkable hall')
   }
   const textureBytes = sharedTextureBytes + sum('textureBytes')

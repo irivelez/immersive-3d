@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { build, createServer } from 'vite'
 import { DataTexture } from 'three'
-import { distanceTo, stream, type Resident } from '../apps/web/src/bay/stream'
+import { distanceTo, loadPages, stream, type Resident } from '../apps/web/src/bay/stream'
 import type { Asset } from '../apps/web/src/bay/lighting'
 
 const configFile = 'apps/web/vite.bay.config.mjs'
@@ -18,7 +18,8 @@ test('the bay has an isolated HTML entry and bundled decoder worker', async () =
 function resident(index: number): Resident {
   const coarse = new DataTexture()
   return {
-    page: { start: index * 9, end: (index + 1) * 9, mesh: 'mesh', light: String(index), preview: 'small' },
+    page: { start: index * 9, end: (index + 1) * 9, mesh: 'mesh', light: String(index), preview: 'small',
+      atlas: { size: 512 } },
     uniform: { value: coarse }, coarse,
   }
 }
@@ -26,6 +27,38 @@ function resident(index: number): Resident {
 const assets = Object.fromEntries([0, 1, 2, 3].map(i =>
   [String(i), { file: i + '.exr', bytes: i === 3 ? 20_000_000 : 1_000_000, sha256: '' }]))
 const settle = () => new Promise(resolve => setImmediate(resolve))
+
+test('bound simultaneous page decoders and preserve order', async () => {
+  const pages = [0, 1, 2, 3].map(i => resident(i).page)
+  for (const mobile of [true, false]) {
+    let active = 0, peak = 0
+    const result = await loadPages(pages, mobile, async page => {
+      peak = Math.max(peak, ++active)
+      await settle()
+      active--
+      return page.light
+    })
+    expect(result).toEqual(['0', '1', '2', '3'])
+    expect(peak).toBe(mobile ? 1 : 2)
+  }
+})
+
+test('a small EXR still pays its full decoded cost when a closer page takes priority', async () => {
+  const pages = [resident(0), resident(1), resident(2)]
+  for (const { page } of pages) page.atlas = { size: 2048 } // 32 MiB each
+  const requests: string[] = []
+  const refresh = stream(assets, pages, () => {}, true, async asset => {
+    requests.push(asset.file)
+    return new DataTexture()
+  })
+  refresh(7)
+  await settle()
+  expect(requests).toEqual(['0.exr'])
+  refresh(11)
+  await settle()
+  expect(requests).toEqual(['0.exr', '1.exr'])
+  expect(pages[0]!.uniform.value === pages[0]!.coarse).toBe(true)
+})
 
 test('load nearest first, retain previews, evict distant light and limit mobile transfer', async () => {
   const pages = [resident(1), resident(0), resident(2), resident(3)]
