@@ -18,11 +18,6 @@ ASHLAR = D.kit.ashlar
 PAVING = D.kit.paving
 COLUMN = D.hall.column
 DRUM = (COLUMN.height - COLUMN.base_height - COLUMN.capital_height) / COLUMN.drums
-# Bands of darker stone in the hall floor (the director's paintover): one 0.6 m wide along
-# each column row, just inside the plinths, and one across the nave on every bay line.
-BAY = D.hall.bay
-BAND_W = 0.6
-BAND_IN = D.hall.nave_width / 2 - COLUMN.plinth_side / 2 - BAND_W - 0.03
 
 # name: recipe parameters on top of DEFAULTS. Invented values are tuned by eye on the
 # material board under the hall sun; the albedo bands come from the director.
@@ -35,7 +30,7 @@ DEFAULTS = dict(
     sheen=0.0, specular=0.5, space="object",
     blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
     normal=0.5, vast=0.0, batches=0.0, aisle_dark=0.0, veins=0.0, grime_tint=None, tooling=0.0,
-    blockrough=0.05, broad=0.0, grain_dir=None, bands=False,
+    blockrough=0.05, broad=0.0, grain_dir=None,
 )
 
 RECIPES = {
@@ -61,8 +56,7 @@ RECIPES = {
                           chroma=0.35, contrast=0.9, relief=0.0003, joints="paving", breakup=True,
                           grime=0.3, grime_dist=0.5, dust=0.5, dust_where="edges", polish=0.3, macro=0.06,
                           bevel=None, blockvar=0.08, blockhue=0.04, joint_dark=0.5, jitter=0.0015, odd=0.1,
-                          stains=0.1, normal=0.0, vast=0.12, batches=0.06, aisle_dark=0.1, blockrough=0.06,
-                          bands=True),
+                          stains=0.1, normal=0.0, vast=0.12, batches=0.06, aisle_dark=0.1, blockrough=0.06),
     "paving_limestone": dict(target=(0.36, 0.31, 0.24), rough=0.8, asset="rock_boulder_dry", contrast=0.6,
                              relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
                              macro=0.1, bevel=None, normal=0.25, vast=0.1, batches=0.05),
@@ -71,8 +65,9 @@ RECIPES = {
                         minerals=((0.02, 0.016, 0.014, 0.17), (0.13, 0.12, 0.12, 0.29), (0.29, 0.12, 0.09, 1.0))),
     "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.34, grain=45.0, relief=0.0002, grime=0.25, dust=0.3,
                          minerals=((0.015, 0.015, 0.015, 0.3), (0.08, 0.08, 0.085, 0.4), (0.17, 0.17, 0.165, 1.0))),
-    "basalt_black": dict(target=(0.065, 0.065, 0.068), rough=0.42, grain=30.0, grain_amp=0.35,
-                         relief=0.0006, grime=0.2, dust=0.35),
+    # Also the honed bands of the hall floor (#14): tile to tile +/-8 %, a soft sheen like the slabs.
+    "basalt_black": dict(target=(0.08, 0.079, 0.082), rough=0.46, grain=30.0, grain_amp=0.3,
+                         relief=0.0004, grime=0.2, dust=0.2, objvar=0.08, macro=0.05),
     "alabaster": dict(target=(0.50, 0.44, 0.34), rough=0.3, asset="travertine009", chroma=0.8,
                       relief=0.0004, sss=0.25, sss_radius=(1.0, 0.85, 0.6), sss_scale=0.02, grime=0.3, dust=0.25,
                       normal=0.0),
@@ -174,8 +169,7 @@ def joints(g, spec):
         _, _, oz = g.split(g.obj())
         drum = g.floor(g.mul(g.sub(oz, COLUMN.base_height), 1.0 / DRUM))
         rb = g.white(g.join(drum, g.mul(g.random(), 7.0), 1.7))
-        return None, None, rb, None
-    band = None
+        return None, None, rb
     if kind == "ashlar":
         nx, ny, _ = g.split(g.normal())
         across = g.math('GREATER_THAN', g.math('ABSOLUTE', nx), g.math('ABSOLUTE', ny))
@@ -194,17 +188,6 @@ def joints(g, spec):
         half = PAVING.joint / 2
         rb = g.white(g.join(g.floor(g.mul(sx, 1.0 / PAVING.slab)), g.floor(g.mul(y, 1.0 / PAVING.slab)), 5.0))
         arris = 0.006
-        if spec["bands"]:
-            ax = g.math('ABSOLUTE', x)
-            band_long = g.mul(g.math('GREATER_THAN', ax, BAND_IN), g.math('LESS_THAN', ax, BAND_IN + BAND_W))
-            d_long = g.math('MINIMUM', g.math('ABSOLUTE', g.sub(ax, BAND_IN)),
-                            g.math('ABSOLUTE', g.sub(ax, BAND_IN + BAND_W)))
-            ty = g.math('ABSOLUTE', g.sub(y, g.mul(g.math('ROUND', g.mul(y, 1.0 / BAY)), BAY)))
-            nave = g.math('LESS_THAN', ax, BAND_IN)
-            band_across = g.mul(g.math('LESS_THAN', ty, BAND_W / 2), nave)
-            d_across = g.add(g.math('ABSOLUTE', g.sub(ty, BAND_W / 2)), g.mul(g.sub(1.0, nave), 10.0))
-            d = g.math('MINIMUM', d, g.math('MINIMUM', d_long, d_across))
-            band = g.math('MAXIMUM', band_long, band_across)
     if spec["jitter"]:                                     # chipped, uneven arrises
         wobble = g.noise(g.world(), 9.0, detail=3.0)
         d = g.math('MAXIMUM', g.madd(g.sub(wobble, 0.5), 2.0 * spec["jitter"], d), 0.0)
@@ -218,9 +201,7 @@ def joints(g, spec):
     free = g.sub(1.0, own)
     mask, height = g.mul(mask, free), g.mul(height, free)
     rb = g.vlerp(rb, g.white(w=g.mul(fr, 997.0)), own)
-    if band is not None:
-        band = g.mul(band, free)
-    return mask, height, rb, band
+    return mask, height, rb
 
 
 def sample(g, spec, vec):
@@ -289,7 +270,7 @@ def grain_along_x(g, v):
 
 def layered(g, spec):
     vec = coords(g, spec)
-    mask, jheight, rb, band = joints(g, spec) or (None, None, None, None)
+    mask, jheight, rb = joints(g, spec) or (None, None, None)
     if rb is not None:                                     # every block shows another patch
         vec = g.vadd(vec, g.vscale(rb, 23.0))
     ratio, rough_off, height, nmap = sample(g, spec, vec)
@@ -335,10 +316,6 @@ def layered(g, spec):
         stain = g.smooth(0.55, 0.78, g.noise(g.world(), 0.45, detail=4.0))
         factor = g.mul(factor, g.madd(stain, -spec["stains"], 1.0))
     colour = g.vscale(colour, factor)
-    if band is not None:                                   # darker grey stone in the bands
-        dark = g.vscale((0.085, 0.082, 0.078), g.madd(g.luma(ratio), 0.5, 0.5))
-        colour = g.vlerp(colour, dark, band)
-        rough = g.lerp(rough, 0.48, band)
 
     nz = g.split(g.normal())[2]
     if spec["grime"]:                                      # dirt and shade in recesses
