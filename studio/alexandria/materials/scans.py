@@ -58,15 +58,31 @@ def calibration():
 
 
 def find(asset_id):
-    """{map: path} of the best resolution on disk for this set, or None. Needs the colour map."""
+    """{map: path} of the best resolution on disk for this set, or None. Needs the colour map.
+
+    AX_NO_SCANS=1 forces the procedural versions (quick looks, or a pod with no network)."""
+    if os.environ.get("AX_NO_SCANS"):
+        return None
     k = texture_k()
     order = [k] + sorted((r for r in (1, 2, 4, 8) if r < k), reverse=True) + [r for r in (1, 2, 4, 8) if r > k]
     for r in order:
         folder = ROOT / asset_id / f"{r}k"
         if (folder / "color.jpg").exists():
+            if r != k:
+                _warn_once(f"{asset_id}: no {k}k maps on disk, using {r}k")
             return {m: folder / f"{m}.jpg" for m in ("color", "rough", "height", "normal")
                     if (folder / f"{m}.jpg").exists()}
+    _warn_once(f"{asset_id}: not downloaded (run studio/scripts/fetch_assets.py); procedural instead")
     return None
+
+
+_warned = set()
+
+
+def _warn_once(message):
+    if message not in _warned:
+        _warned.add(message)
+        print(f"[materials] warning: {message}")
 
 
 def image(path, colour):

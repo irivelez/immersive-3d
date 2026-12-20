@@ -97,15 +97,18 @@ def get(name):
     else:
         colour, roughness, metallic = PALETTE[name]
     material = bpy.data.materials.new(key)
-    try:
-        from . import library
-        library.build(material, name, colour, roughness, metallic)
-    except Exception as error:  # never fail a build over a material
-        import os
-        if os.environ.get("AX_MATERIALS_STRICT"):
-            raise
-        warn(f"{name}: {type(error).__name__}: {error}; flat colour instead")
-        _flat(material, name, colour, roughness, metallic)
+    import os
+    from . import library
+    for scans_allowed in (True, False):        # never fail a build over a material:
+        try:                                   # full recipe, then procedural, then flat
+            library.build(material, name, colour, roughness, metallic, scans_allowed=scans_allowed)
+            return material
+        except Exception as error:
+            if os.environ.get("AX_MATERIALS_STRICT"):
+                raise
+            warn(f"{name}: {type(error).__name__}: {error}; "
+                 + ("trying the procedural version" if scans_allowed else "flat colour instead"))
+    _flat(material, name, colour, roughness, metallic)
     return material
 
 

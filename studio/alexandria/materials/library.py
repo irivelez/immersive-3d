@@ -54,10 +54,11 @@ RECIPES = {
     "paving_limestone": dict(target=(0.36, 0.30, 0.22), rough=0.8, asset="rock_boulder_dry", contrast=0.8,
                              relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
                              macro=0.1, bevel=None),
-    "granite_red": dict(target=(0.30, 0.16, 0.13), rough=0.38, grain=60.0, grain_amp=0.55, chroma=1.0,
-                        relief=0.0003, grime=0.3, dust=0.25),
-    "granite_grey": dict(target=(0.10, 0.10, 0.105), rough=0.4, grain=55.0, grain_amp=0.6, relief=0.0003,
-                         grime=0.25, dust=0.3),
+    # Aswan rose granite: pink feldspar, grey quartz, black mica, crystals of 1 to 3 cm (procedural)
+    "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.3, grain=38.0, relief=0.0002, grime=0.3, dust=0.25,
+                        minerals=((0.022, 0.018, 0.016, 0.16), (0.16, 0.15, 0.15, 0.27), (0.36, 0.16, 0.12, 1.0))),
+    "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.34, grain=45.0, relief=0.0002, grime=0.25, dust=0.3,
+                         minerals=((0.015, 0.015, 0.015, 0.3), (0.08, 0.08, 0.085, 0.4), (0.17, 0.17, 0.165, 1.0))),
     "basalt_black": dict(target=(0.065, 0.065, 0.068), rough=0.42, grain=30.0, grain_amp=0.35,
                          relief=0.0006, grime=0.2, dust=0.35),
     "alabaster": dict(target=(0.50, 0.44, 0.34), rough=0.3, asset="travertine009", chroma=0.8,
@@ -113,7 +114,7 @@ RECIPES = {
 }
 
 
-def build(material, name, colour, roughness, metallic):
+def build(material, name, colour, roughness, metallic, scans_allowed=True):
     g = G(material)
     if name == "clay":
         return simple(g, colour, roughness, metallic)
@@ -123,6 +124,8 @@ def build(material, name, colour, roughness, metallic):
         return special[name](g, name, colour, roughness)
     spec = dict(DEFAULTS)
     spec.update(RECIPES.get(name, dict(target=colour, rough=roughness, metallic=metallic)))
+    if not scans_allowed:
+        spec["asset"] = None
     return layered(g, spec)
 
 
@@ -210,6 +213,18 @@ def sample(g, spec, vec):
         rough = g.mul(g.sub(a["rough"], st["rough"]), spec["rough_contrast"]) if "rough" in a else 0.0
         height = a.get("height", 0.5)
         return ratio, rough, height
+    if spec.get("minerals"):                              # crystalline stone: one mineral per cell
+        cell = g.voronoi(vec, spec["grain"], output="Color")
+        small = g.voronoi(vec, spec["grain"] * 2.8, output="Color")
+        pick = g.lerp(g.split(cell)[0], g.split(small)[0], g.smooth(0.45, 0.55, g.noise(vec, spec["grain"] * 0.6)))
+        colour, lower = (0.0, 0.0, 0.0), 0.0
+        for r, gg, b, upper in spec["minerals"]:
+            inside = g.mul(g.math('GREATER_THAN', pick, lower - 1e-4), g.math('LESS_THAN', pick, upper))
+            colour = g.vadd(colour, g.vscale((r, gg, b), inside))
+            lower = upper
+        colour = g.vscale(colour, g.madd(g.split(cell)[1], 0.4, 0.8))
+        rough = g.mul(g.sub(g.split(small)[2], 0.5), 0.12)
+        return colour, rough, g.split(cell)[2]
     fine = g.noise(vec, spec["grain"], detail=6.0, rough=0.6)
     broad = g.noise(vec, spec["grain"] * 0.08, detail=3.0)
     amp = spec["grain_amp"]
@@ -311,14 +326,20 @@ def bronze(g, name, colour, roughness):
     """Cast bronze, darkened, with a patina that gathers in recesses and on top faces."""
     vec = coords(g, dict(DEFAULTS))
     heavy = name == "bronze_patina"
-    metal = g.vscale((0.50, 0.33, 0.19), g.madd(g.noise(vec, 4.0, detail=4.0), 0.4, 0.8))
-    green = g.vlerp((0.06, 0.09, 0.07), (0.13, 0.24, 0.18), g.noise(vec, 9.0, detail=3.0))
+    metal = g.vscale((0.42, 0.27, 0.15), g.madd(g.noise(vec, 4.0, detail=4.0), 0.4, 0.8))
+    oxide = g.vlerp((0.035, 0.022, 0.014), (0.09, 0.06, 0.035), g.noise(vec, 7.0, detail=4.0))
+    green = g.vlerp((0.05, 0.08, 0.06), (0.12, 0.22, 0.17), g.noise(vec, 9.0, detail=3.0))
     occl = g.smooth(0.05, 0.7, g.sub(1.0, g.ao(0.3)))
     up = g.smooth(0.5, 0.95, g.split(g.normal())[2])
-    stain = g.add(g.noise(vec, 2.2, detail=6.0, rough=0.65), g.add(g.mul(occl, 0.35), g.mul(up, 0.15)))
-    patina = g.smooth(0.42 if heavy else 0.62, 0.55 if heavy else 0.8, stain)
-    base = g.vlerp(metal, green, patina)
-    rough = g.lerp(g.madd(g.noise(vec, 12.0), 0.2, 0.3), 0.78, patina)
+    # dark oxide over most of it; bright metal only where hands and cloths wear it
+    worn = g.smooth(0.58, 0.7, g.noise(vec, 1.6, detail=5.0, rough=0.6))
+    oxidised = g.sub(1.0, g.mul(worn, 0.0 if heavy else 1.0))
+    verdigris = g.smooth(0.5, 0.75, g.add(g.mul(g.noise(vec, 3.0, detail=6.0), 0.6),
+                                          g.add(g.mul(occl, 0.5), g.mul(up, 0.2 if heavy else 0.1))))
+    verdigris = g.mul(verdigris, 1.0 if heavy else 0.6)
+    base = g.vlerp(g.vlerp(metal, oxide, g.mul(oxidised, 0.85)), green, verdigris)
+    rough = g.lerp(g.lerp(0.33, 0.5, oxidised), 0.8, verdigris)
+    patina = g.math('MAXIMUM', g.mul(oxidised, 0.75), verdigris)
     bsdf = g.node("ShaderNodeBsdfPrincipled")
     g.set(bsdf, "Base Color", base)
     g.set(bsdf, "Roughness", rough)
