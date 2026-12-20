@@ -5,9 +5,10 @@ height of 1.60 m. They are for one question: standing on the route, does a perso
 feel small? Neutral grey, flat 1.68 m figures, no textures; the joints on floors
 and walls are drawn from the `kit` block of `studio/dimensions.json`.
 
-Regenerate from the repository root after `./scripts/setup`, on a clean checkout:
+Regenerate from the repository root after `./scripts/setup`, on a clean checkout, with the
+Node version in `.node-version`:
 
-    fnm exec --using=24.23.0 node scripts/greybox/capture.mjs
+    node scripts/greybox/capture.mjs
 
 The script builds the page in memory, opens it in Playwright's Chromium, jumps to
 each station, reads the drawing buffer back and writes the PNGs, `captures.json`
