@@ -4,7 +4,6 @@ A first-person visit to an imagined Library of Alexandria. Enter the hall, stand
 
 **Play offline.** Download [Alejandria.html](play/Alejandria.html) with GitHub’s **Download raw file** button or open the file from a clone in a browser that runs local HTML. Sound starts off. The full hall uses WebGL 2. The illustrated route, the experiment and the lost book work without it. The portable [Web folder](play/Web) is the same visit for a static HTTP server. Keep its contents together.
 
-- [Continue the project](HANDOFF.md) identifies the playable build, earlier studies, production brief and review workflow for the next agent.
 - [Visiting the hall](docs/first-visit.md) covers walking, touch, the tour, the two encounters and their sources.
 - [Engineering and reproduction](docs/living-library.md) covers clocks, geometry, interactions, audio, checks and release files.
 - [Daylight and surfaces](docs/daylight-study.md) explains the lighting model, study controls and how to regenerate the static assets.
