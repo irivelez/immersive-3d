@@ -58,7 +58,7 @@
     "entablature": { "architrave": 1.55, "frieze": 1.25, "cornice": 1.2, "top": 23.7 },
     "clerestory": {
       "_note": "Basilican section: the nave wall rises above the aisle roofs. One opening per bay on each side, centred between columns, no glass, bronze lattice allowed.",
-      "sill": 24.3, "head": 28.7, "opening_width": 2.7, "pier_depth": 1.6
+      "sill": 24.2, "head": 29.4, "opening_width": 3.0, "pier_depth": 1.2, "reveal_splay": 0.3, "_light_note": "Sized for the 62 degree sun: through a 1.6 m wall with 4.4 m openings only a 0.8 m slit of direct sun got through. A 1.2 m wall, 5.2 m openings and inner reveals splayed 0.3 m a side let about 2.6 m by 2.4 m of sun into each bay."
     },
     "ceiling": { "clear_height": 30.0, "beam_depth": 1.3, "coffer_module": 2.7, "material": "cedar" },
     "aisle": {
