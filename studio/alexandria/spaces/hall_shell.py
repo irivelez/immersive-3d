@@ -20,6 +20,7 @@ Owner: the shell session.
 import math
 
 import bpy
+from mathutils import Vector
 
 from .. import lib
 from ..config import D, niches
@@ -848,10 +849,11 @@ def shrine(ctx, coll, g):
         part.box(-half + 0.0, half, front + i * tread, g.L + 0.1, -0.004 + i * rise, (i + 1) * rise, "marble_white")
     deck = steps * rise
     # nine plinths along the back
+    y_plinth = g.L - 2.3
     pitch = 2 * (half - 0.7) / 8
     for i in range(9):
         x = -(half - 0.7) + i * pitch
-        y = g.L - 2.3
+        y = y_plinth
         part.box(x - 0.62, x + 0.62, y - 0.62, y + 0.62, deck, deck + 0.22, "marble_white")
         part.box(x - 0.52, x + 0.52, y - 0.52, y + 0.52, deck + 0.22, deck + 1.42, "alabaster")
         part.box(x - 0.60, x + 0.60, y - 0.60, y + 0.60, deck + 1.42, deck + 1.62, "marble_white")
@@ -863,7 +865,72 @@ def shrine(ctx, coll, g):
     for s in (-1, 1):
         part.bar((s * 1.20, ya - 0.86, deck + 1.50), (s * 1.20, ya + 0.86, deck + 1.50), 0.40, 0.40,
                  (1.0, 0.0, 0.0), "marble_white")
+
+    # the naiskos: a free-standing canopy on four Ionic columns over the three middle plinths,
+    # one bay wide, with a gabled roof and a pediment at each end. It stands clear of the far
+    # wall and below the window frame, so the light from the lattice falls behind and over it
+    # and the haze glows around it. Analogy: the naiskos in the adyton of the Didymaion; the
+    # form and size are ours.
+    r, hc = 0.40, 6.4
+    xc = 1.5 * pitch
+    yf, yb = y_plinth - 1.3, y_plinth + 1.3
+    column = shrine_column(hc, r, ctx.detail)
+    for x in (-xc, xc):
+        for y in (yf, yb):
+            lib.add(f"shrine_column_{'LR'[x > 0]}{'FB'[y > yf]}", column, coll, loc=(x, y, deck))
+    top = deck + hc
+    xo, y0e, y1e = xc + r + 0.12, yf - r - 0.12, yb + r + 0.12
+    for a0, a1, b0, b1 in ((-xo, xo, y0e, y0e + 0.8), (-xo, xo, y1e - 0.8, y1e),
+                           (-xo, -xo + 0.8, y0e + 0.8, y1e - 0.8), (xo - 0.8, xo, y0e + 0.8, y1e - 0.8)):
+        part.box(a0, a1, b0, b1, top, top + 0.62, "marble_white")                     # architraves
+    part.box(-xo, xo, y0e, y1e, top + 0.62, top + 1.20, "marble_white")              # frieze; its soffit is the ceiling
+    part.box(-xo - 0.06, xo + 0.06, y0e - 0.06, y1e + 0.06, top + 0.62, top + 0.70, "marble_white")  # crown of the architrave
+    part.box(-xo - 0.25, xo + 0.25, y0e - 0.25, y1e + 0.25, top + 1.20, top + 1.50, "marble_white")  # cornice
+    z0 = top + 1.50
+    span = xo + 0.25
+    rise = span * math.tan(math.radians(15.0))
+    gable = frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))                 # (x, z), normal -y
+    part.prism(gable, [(-span + 0.1, z0), (span - 0.1, z0), (0.0, z0 + rise - 0.03)],
+               -(y1e + 0.10), -(y0e - 0.10), "marble_white")                            # tympana and roof mass
+    ym, length = (y0e + y1e) / 2, (y1e - y0e) + 0.80
+    slope = math.hypot(span, rise)
+    for s in (-1, 1):
+        t = Vector((-s * span, 0.0, rise)) / slope                                    # up the slope
+        n = Vector((s * rise, 0.0, span)) / slope                                     # out of the roof
+        eave = Vector((s * span, ym, z0)) - t * 0.30 + n * 0.13
+        ridge = Vector((0.0, ym, z0 + rise)) + t * 0.12 + n * 0.13
+        part.bar(eave, ridge, 0.26, length, n, "marble_white")                         # roof slabs, raking cornices
+        for y in (y0e - 0.40, y1e + 0.40):                                            # corner acroteria
+            part.box(s * span - 0.16, s * span + 0.16, y - 0.12, y + 0.12, z0 + 0.10, z0 + 0.52, "marble_white")
+    for y in (y0e - 0.40, y1e + 0.40):                                                # ridge acroteria
+        part.box(-0.20, 0.20, y - 0.10, y + 0.10, z0 + rise + 0.18, z0 + rise + 0.78, "marble_white")
     lib.add("shrine", part.mesh(), coll)
+
+
+def shrine_column(height, radius, detail):
+    """A small Ionic column for the naiskos, its foot at the origin: Attic base, tapered shaft,
+    echinus, volute rolls showing their eyes to the hall (-y), abacus."""
+    name = f"AX_shrine_column_{height:.2f}_d{detail}"
+    mesh = bpy.data.meshes.get(name)
+    if mesh is not None:
+        return mesh
+    part = Part(name)
+    r, m = radius, "marble_white"
+    top_r = r * 0.86
+    seg = 28 if detail else 14
+    part.box(-r - 0.16, r + 0.16, -r - 0.16, r + 0.16, 0.0, 0.14, m)                  # plinth
+    part.cylinder((0, 0, 0.14), (0, 0, 0.26), r + 0.13, m, segments=seg)              # torus
+    part.cylinder((0, 0, 0.26), (0, 0, 0.34), r + 0.05, m, segments=seg)              # scotia
+    part.cylinder((0, 0, 0.34), (0, 0, 0.44), r + 0.10, m, segments=seg)              # torus
+    part.cylinder((0, 0, 0.44), (0, 0, height - 0.40), r, m, segments=seg, radius1=top_r)
+    part.cylinder((0, 0, height - 0.40), (0, 0, height - 0.28), top_r + 0.07, m, segments=seg)   # echinus
+    for s in (-1, 1):
+        x = s * (top_r + 0.12)
+        part.cylinder((x, -r - 0.06, height - 0.27), (x, r + 0.06, height - 0.27), 0.15, m,
+                      segments=max(10, seg // 2))                                     # volutes
+    part.box(-top_r - 0.14, top_r + 0.14, -r - 0.02, r + 0.02, height - 0.27, height - 0.12, m)  # canalis
+    part.box(-r - 0.18, r + 0.18, -r - 0.18, r + 0.18, height - 0.12, height, m)      # abacus
+    return part.mesh(name)
 
 
 # --------------------------------------------------------------------------------------

@@ -175,16 +175,17 @@ class Part:
                 self.face([r0[j], r1[j], r1[j + 1], r0[j + 1]], material, smooth)
         return rings
 
-    def cylinder(self, p0, p1, radius, material, segments=16, caps=True, smooth=True):
-        """A round bar from p0 to p1 (a roll, bolster or rail)."""
+    def cylinder(self, p0, p1, radius, material, segments=16, caps=True, smooth=True, radius1=None):
+        """A round bar from p0 to p1 (a roll, bolster, rail or shaft); `radius1`, if given, is
+        the radius at p1 (a tapered shaft)."""
         p0, p1 = Vector(p0), Vector(p1)
         axis = (p1 - p0).normalized()
         side = axis.orthogonal().normalized()
         up = axis.cross(side).normalized()
         rings = []
-        for c in (p0, p1):
+        for c, rad in ((p0, radius), (p1, radius if radius1 is None else radius1)):
             rings.append(self.verts([c + (side * math.cos(2 * math.pi * k / segments) +
-                                          up * math.sin(2 * math.pi * k / segments)) * radius
+                                          up * math.sin(2 * math.pi * k / segments)) * rad
                                      for k in range(segments)]))
         a, b = rings
         for k in range(segments):
