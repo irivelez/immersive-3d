@@ -53,6 +53,37 @@ def _figure(name, material, detail):
     return m.mesh(name, material)
 
 
+def _colossus(name, material, detail, queen=False):
+    """A striding royal colossus in Egyptian manner with its back pillar, 1 unit tall.
+
+    Evidence: granite colossi of a Ptolemaic king and queen (about 12 m) were raised from
+    the sea at the foot of the Pharos (Empereur's excavations, 1995). Pose after them.
+    """
+    m = Mesher()
+    sides = 8 if detail else 6
+    m.box(-0.09, 0.09, 0.035, 0.1, 0.0, 0.86)                      # back pillar
+    m.box(-0.12, 0.12, -0.16, 0.12, 0.0, 0.05)                     # base
+    stride = 0.0 if queen else 0.07
+    m.oriented_box((-0.045, -stride, 0.2), (0.03, 0.04, 0.16), 0.0)  # legs
+    m.oriented_box((0.045, 0.0, 0.2), (0.03, 0.04, 0.16), 0.0)
+    if queen:
+        m.prism(sides, 0.085, 0.06, 0.05, 0.5, flat=False)          # sheath dress
+    else:
+        m.prism(4, 0.095, 0.075, 0.34, 0.47, flat=False, rot=math.pi / 4)   # kilt
+    m.prism(sides, 0.07, 0.095, 0.47, 0.70, flat=False)            # torso widening to the shoulders
+    for sgn in (-1, 1):
+        m.oriented_box((sgn * 0.11, 0.0, 0.55), (0.022, 0.03, 0.15), 0.0)   # arms at the sides
+    m.prism(sides, 0.07, 0.05, 0.70, 0.80, flat=False)             # nemes headdress
+    m.prism(sides, 0.045, 0.045, 0.80, 0.86, flat=False)
+    if queen:
+        m.prism(sides, 0.04, 0.035, 0.86, 0.93, flat=False)        # crown of Isis, simplified
+        m.oriented_box((0.0, 0.0, 0.97), (0.04, 0.008, 0.04), 0.0)
+    else:
+        m.prism(sides, 0.05, 0.035, 0.86, 0.93, flat=False)        # double crown
+        m.prism(sides, 0.022, 0.03, 0.93, 1.0, flat=False)
+    return m.mesh(name, material)
+
+
 def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail):
     bands = max(1, round(height / BAND))
     bh = height / bands
@@ -298,6 +329,15 @@ def build(ctx, coll, base):
         lib.add(f"pharos_triton_{i}", figure, coll,
                 loc=(base[0] + ca * x - sa * y, base[1] + sa * x + ca * y, base[2] + terrace + 1.25),
                 rot=(0.0, 0.0, YAW + math.atan2(sy, sx) - math.pi / 2), scale=(4.2, 4.2, 4.2))
+
+    # the royal colossi on the court before the face that looks to the harbour mouth
+    granite = materials.get("granite_red")
+    for k, queen in ((-1, True), (1, False)):
+        mesh = _colossus("pharos_colossus_" + ("queen" if queen else "king"), granite, detail, queen)
+        x, y = k * 7.5, -(half + 8.0)
+        lib.add(f"pharos_colossus_{k}", mesh, coll,
+                loc=(base[0] + ca * x - sa * y, base[1] + sa * x + ca * y, base[2] + podium),
+                rot=(0.0, 0.0, YAW), scale=(12.5, 12.5, 12.5))
 
     # the fire in the lantern
     fire = Mesher()

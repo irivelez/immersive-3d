@@ -373,10 +373,10 @@ def build(ctx, coll, at, hall_built, approach_built):
     while x < 1400.0:
         length = rng.choice((48.0, 60.0, 72.0))
         if clear(x + length / 2, walk_far + 5, length / 2):
-            _place(f"hb_stoa_{int(x)}", stoa(kit, length, 9.0, 6.4), coll,
+            _place(f"hb_stoa_{int(x)}", stoa(kit, length, 9.0, 7.2), coll,
                    loc=(x + length / 2, walk_far + 6.0 + 4.5, ground))
             wl = length - 4.0
-            _place(f"hb_wh_{int(x)}", warehouse(kit, wl, 16.0, rng.choice((7.5, 8.5, 9.5))), coll,
+            _place(f"hb_wh_{int(x)}", warehouse(kit, wl, 16.0, rng.choice((9.5, 11.0, 12.5))), coll,
                    loc=(x + length / 2, walk_far + 6.0 + 9.0 + 9.0, ground))
         x += length + rng.choice((10.0, 14.0, 18.0))
 
@@ -394,7 +394,7 @@ def build(ctx, coll, at, hall_built, approach_built):
         while x < 2300.0:
             w = rng.choice((12.0, 14.0, 16.0, 18.0, 22.0)) * (1.8 if far else 1.0)
             if clear(x + w / 2, yr, w / 2):
-                h = rng.choice((6.5, 7.5, 8.0, 9.5, 11.0, 12.5)) + (2.0 if far else 0.0)
+                h = rng.choice((8.0, 9.5, 11.0, 12.5, 14.0, 16.0)) + (2.0 if far else 0.0)
                 variant = rng.randrange(6)
                 rows_n = 2 if h < 9 else 3
                 d = rng.choice((12.0, 14.0)) if not far else rng.choice((24.0, 30.0))
