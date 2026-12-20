@@ -5,7 +5,7 @@ import type { Box, Column, Tone, World } from './world'
 // Neutral greys only: the greybox shows form and scale, not surfaces.
 const tones:Record<Tone, number> = {
   stone:0xb4b4b4, paving:0x9c9c9c, ground:0x8e8e8e, quay:0x9a9a9a,
-  sea:0x505050, timber:0x8a8a8a, dark:0x2c2c2c, lattice:0x3a3a3a,
+  sea:0x505050, timber:0x8a8a8a, dark:0x2c2c2c, lattice:0x3a3a3a, city:0xa2a2a2,
 }
 export const sky = 0xd2d2d2
 
@@ -130,9 +130,9 @@ function cupboards() {
   canvas.width = 288
   canvas.height = 232
   const g = canvas.getContext('2d')!
-  g.fillStyle = '#9a9a9a'
+  g.fillStyle = '#a6a6a6'
   g.fillRect(0, 0, 288, 232)
-  g.fillStyle = '#3a3a3a'
+  g.fillStyle = '#5c5c5c'
   const cell = 0.46 * 80, gap = 3
   for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++)
     g.fillRect(16 + c * cell + gap, 6 + r * cell + gap, cell - 2 * gap, cell - 2 * gap)
@@ -140,6 +140,51 @@ function cupboards() {
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
   return texture
+}
+
+// Joints drawn from world position: paving slabs on floors and treads, and
+// ashlar courses with staggered blocks on stone faces (kit block of
+// dimensions.json). A greybox has no textures, and these give the eye the
+// texture gradient it uses to judge size and distance. Lines fade before
+// they shrink below a few pixels, so distance never turns them into noise.
+function jointed(material:T.MeshLambertMaterial, w:World, walls:boolean) {
+  const kit = w.d.kit
+  const bevel = kit.ashlar.bevel
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, {
+      slab:{ value:kit.paving.slab }, slabJoint:{ value:kit.paving.joint / 2 + bevel },
+      course:{ value:kit.ashlar.course_height }, block:{ value:kit.ashlar.block_length },
+      courseJoint:{ value:kit.ashlar.joint / 2 + bevel },
+    })
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vJointPos;\nvarying vec3 vJointNormal;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvJointNormal = objectNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvJointPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vJointPos;
+varying vec3 vJointNormal;
+uniform float slab, slabJoint, course, block, courseJoint;
+float jointLine(float v, float period, float halfWidth) {
+  float d = abs(fract(v / period + 0.5) - 0.5) * period;
+  float aa = max(fwidth(v), 1e-4);
+  return (1.0 - smoothstep(halfWidth, halfWidth + aa, d)) * (1.0 - smoothstep(0.06, 0.25, aa / period));
+}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  vec3 n = normalize(vJointNormal);
+  float j = 0.0;
+  if (n.y > 0.5) j = max(jointLine(vJointPos.x, slab, slabJoint), jointLine(vJointPos.z, slab, slabJoint));
+  ${walls ? `else if (abs(n.y) < 0.5) {
+    float along = abs(n.x) > 0.5 ? vJointPos.z : vJointPos.x;
+    float offset = mod(floor(vJointPos.y / course), 2.0) * 0.5 * block;
+    j = max(jointLine(vJointPos.y, course, courseJoint), jointLine(along + offset, block, courseJoint));
+  }` : ''}
+  diffuseColor.rgb *= 1.0 - 0.3 * j;
+}`)
+  }
+  material.customProgramCacheKey = () => 'joints' + walls
+  return material
 }
 
 export function createScene(w:World, maxShadow:number) {
@@ -150,6 +195,8 @@ export function createScene(w:World, maxShadow:number) {
   for (const b of w.boxes) byTone.set(b.tone, [...(byTone.get(b.tone) ?? []), b])
   for (const [tone, list] of byTone) {
     const material = new T.MeshLambertMaterial({ color:tones[tone], aoMap:occlusion })
+    if (tone === 'paving' || tone === 'quay') jointed(material, w, false)
+    if (tone === 'stone') jointed(material, w, true)
     const mesh = new T.Mesh(boxes(w, list), material)
     mesh.name = tone
     mesh.castShadow = tone !== 'sea' && tone !== 'ground'
@@ -216,8 +263,8 @@ export function createScene(w:World, maxShadow:number) {
 
   // Sun and sky. The shadow box covers the whole route, refitted only when
   // the sun moves; the static map is drawn once per change.
-  const hemisphere = new T.HemisphereLight(0xffffff, 0x6e6e6e, 1.25)
-  const sun = new T.DirectionalLight(0xffffff, 2.9)
+  const hemisphere = new T.HemisphereLight(0xffffff, 0x8c8c8c, .95)
+  const sun = new T.DirectionalLight(0xffffff, 3.8)
   sun.castShadow = true
   sun.shadow.mapSize.set(maxShadow, maxShadow)
   sun.shadow.bias = -0.0004

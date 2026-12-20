@@ -49,7 +49,7 @@ export const GREYBOX = {
   galleryParapet: 1.0,
 }
 
-export type Tone = 'stone' | 'paving' | 'ground' | 'quay' | 'sea' | 'timber' | 'dark' | 'lattice'
+export type Tone = 'stone' | 'paving' | 'ground' | 'quay' | 'sea' | 'timber' | 'dark' | 'lattice' | 'city'
 export type Box = {
   name:string, tone:Tone, solid:boolean
   x0:number, x1:number, y0:number, y1:number, z0:number, z1:number
@@ -116,13 +116,20 @@ export function createWorld(d:Dimensions = D) {
     add('quay step', 'paving', -stairHalf, stairHalf, y1 - tread, y1, quayZ - 0.3, ground - (i + 1) * quayRise)
   }
   // The city's ground at the level of the walk; its north face is the terrace.
-  add('ground', 'ground', -900, 900, at.walkFar, 900, quayZ - 0.5, ground)
+  // It stops at the paved walk and forecourt, so no two floors share a plane
+  // (two coplanar floors flicker and hide the paving joints at a distance).
+  const earth = (x0:number, x1:number, y0:number, y1:number) => add('ground', 'ground', x0, x1, y0, y1, quayZ - 0.5, ground)
+  for (const side of [-1, 1]) {
+    earth(side * halfCourt, side * 900, at.walkFar, 900)
+    earth(side * stairHalf, side * halfCourt, at.walkFar, at.forecourtFar)
+  }
+  earth(-halfCourt, halfCourt, at.stepsFoot, 900)
 
   // The colonnaded walk: two Doric stoas with an open middle.
   const walkBays = round(walk.length / walk.bay)
   const doricTop = ground + walk.column.height
   const walkEnt = walk.entablature.architrave + walk.entablature.frieze + walk.entablature.cornice
-  add('walk paving', 'paving', -stairHalf, stairHalf, at.walkFar, at.forecourtFar, ground - 0.3, ground + 0.002)
+  add('walk paving', 'paving', -stairHalf, stairHalf, at.walkFar, at.forecourtFar, ground - 0.3, ground)
   for (const side of [-1, 1]) {
     const x = side * walk.width / 2
     for (let k = 0; k <= walkBays; k++) columns.push({ order:'doric', x, y:at.walkFar + k * walk.bay, z:ground })
@@ -140,7 +147,7 @@ export function createWorld(d:Dimensions = D) {
   }
 
   // The forecourt, walled on three sides.
-  add('forecourt paving', 'paving', -halfCourt, halfCourt, at.forecourtFar, at.stepsFoot, ground - 0.3, ground + 0.002)
+  add('forecourt paving', 'paving', -halfCourt, halfCourt, at.forecourtFar, at.stepsFoot, ground - 0.3, ground)
   const courtTop = ground + G.courtWallHeight
   pair('forecourt wall', 'stone', walkWallOuter, halfCourt + G.courtWall, at.forecourtFar - G.courtWall, at.forecourtFar, ground, courtTop, true)
   pair('forecourt wall', 'stone', halfCourt, halfCourt + G.courtWall, at.forecourtFar - G.courtWall, at.stepsFoot + G.courtWall, ground, courtTop, true)
@@ -246,6 +253,35 @@ export function createWorld(d:Dimensions = D) {
     for (const level of storeys) for (let tier = 0; tier < 2; tier++) {
       const z0 = level + nicheSpec.first_sill + tier * nicheSpec.tier_height
       niches.push({ side, x:side * inner, y0:centre - nicheSpec.bay_width / 2, y1:centre + nicheSpec.bay_width / 2, z0, z1:z0 + nicheSpec.tier_height })
+    }
+  }
+
+  // The city as plain masses, so the hall rises out of streets and not out
+  // of a plain: warehouses facing the quay, blocks beside the walk and around
+  // the precinct. Our invention (the harbour session builds the real city).
+  // Unreachable, so never solid. Heights 6 to 15 m from a fixed hash.
+  const hash = (i:number, j:number) => {
+    const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453
+    return v - Math.floor(v)
+  }
+  const block = (x0:number, x1:number, y0:number, y1:number, i:number, j:number) => {
+    const h = 6 + 9 * hash(i, j)
+    add('city', 'city', x0, x1, y0, y1, ground, ground + h)
+  }
+  const precinct = { x:halfCourt + G.courtWall + 10, y0:at.forecourtFar - G.courtWall, y1:length + t + 24 }
+  for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
+    const x0 = stairHalf + G.cheek + 6 + i * 24
+    block(side * x0, side * (x0 + 18), at.walkFar + 1.5, at.walkFar + 19, i, side)
+  }
+  for (let j = 0; ; j++) {
+    const y0 = at.walkFar + 25 + j * 22
+    if (y0 + 16 > length + t + 110) break
+    for (let i = 0; i < 6; i++) for (const side of [-1, 1]) {
+      const x0 = walkWallOuter + 5 + i * 26
+      const y1 = y0 + 16
+      // Leave the precinct of the forecourt and hall open.
+      if (y1 > precinct.y0 && y0 < precinct.y1 && x0 < precinct.x) continue
+      block(side * x0, side * (x0 + 20), y0, y1, i + 10 * j, side * 7)
     }
   }
 
