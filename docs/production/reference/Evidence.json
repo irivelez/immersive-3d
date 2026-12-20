@@ -94,7 +94,7 @@
     ],
     "N4": [
       "Ammianus Marcellinus, Res Gestae 22.16.13, Latin",
-      "Latin text on LacusCurtius, which names no edition: septingenta voluminum milia.",
+      "Latin text on LacusCurtius, which names no edition: septingenta voluminum milia. Checked against Gardthausen's Teubner text (N11).",
       "https://penelope.uchicago.edu/Thayer/L/Roman/Texts/Ammian/22*.html#16.13"
     ],
     "N5": [
@@ -114,7 +114,7 @@
     ],
     "N8": [
       "Aulus Gellius, Noctes Atticae 7.17.3, Latin",
-      "Loeb Latin text (1927) on LacusCurtius: ad milia ferme voluminum septingenta.",
+      "Loeb Latin text (1927) on LacusCurtius: ad milia ferme voluminum septingenta. Checked against Hosius' Teubner text (N12).",
       "https://penelope.uchicago.edu/Thayer/L/Roman/Texts/Gellius/7*.html#17"
     ],
     "R1": [
@@ -226,6 +226,16 @@
       "H. W. Parke, The temple of Apollo at Didyma: the building and its function, Journal of Hellenic Studies 106 (1986), pp. 121-131",
       "Where a door to the interior would be, a blank wall 1.495 m high with a colossal opening 5.63 m wide above it. Read in the publisher's extract. DOI 10.2307/629647.",
       "https://www.cambridge.org/core/journals/journal-of-hellenic-studies/article/temple-of-apollo-at-didyma-the-building-and-its-function/2A035720615E1A158D935BA960C4052B"
+    ],
+    "N11": [
+      "V. Gardthausen, Ammiani Marcellini Rerum gestarum libri, vol. 1 (Leipzig: Teubner 1874), 22.16.12-13",
+      "Critical text: the Serapeum second only to the Capitol; septingenta uoluminum milia burned in the Alexandrian war under the dictator Caesar. Scan on the Internet Archive.",
+      "https://archive.org/details/lat-gardthausen-rerum-gestarum-t.-1-1874-1967"
+    ],
+    "N12": [
+      "C. Hosius, A. Gellii Noctium Atticarum libri XX, vol. 1 (Leipzig: Teubner 1903), 7 (6).17.3",
+      "Critical text: ad milia ferme voluminum septingenta, burned bello priore Alexandrino by auxiliary soldiers. Scan on the Internet Archive.",
+      "https://archive.org/details/agelliinoctiumat01gelluoft"
     ]
   },
   "records": [
@@ -303,11 +313,13 @@
         "N2",
         "N3",
         "N4",
+        "N11",
         "N5",
         "N10",
         "N6",
         "N7",
-        "N8"
+        "N8",
+        "N12"
       ],
       "basis": "Four later authors give numbers. Tzetzes, a Byzantine scholar of the twelfth century, writes of two libraries under Ptolemy II: an outer one with 42,800 rolls and one inside the palace with 400,000 'mixed' and 90,000 'unmixed' rolls, figures he ties to the catalogue of Callimachus. Seneca says that 40,000 books burned at Alexandria (De tranquillitate animi 9.5). Aulus Gellius gives nearly 700,000 volumes, burned in the first Alexandrian war (7.17.3). Ammianus gives 700,000, burned when the city was sacked under Caesar, and places the libraries in the Serapeum (22.16.13).",
       "limit": "All four wrote between about three and fourteen centuries after 240 BCE, and their numbers disagree: Seneca's 40,000 burned books and the 700,000 that Gellius and Ammianus say burned in Caesar's war differ more than seventeenfold, though Seneca names no occasion. Only Tzetzes ties a count to the third century BCE, some fourteen centuries after the fact, and scholars weigh all of these figures cautiously. 'Mixed' probably means rolls holding several works, which is Bevan's reading. In both of Tzetzes' versions that give numbers it is simply the outer library; placing its 42,800 rolls in the Serapeum is a modern identification (Bevan 1927). Seneca's own number is insecure: his manuscript writes it as a numeral, Pincianus proposed 400,000, and Gertz, who prints 40,000, thought it far too small.",
