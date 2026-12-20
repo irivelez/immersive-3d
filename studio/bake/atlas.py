@@ -5,7 +5,8 @@ distinct between instances. Faces may be triangles or simple planar polygons.
 """
 from bisect import bisect_left, insort
 from collections import deque
-from math import ceil, isfinite, sqrt
+from itertools import accumulate
+from math import ceil, dist, isfinite, sqrt
 
 
 def _dot(a, b):
@@ -26,22 +27,23 @@ def _unit(v):
 def _topology(vertices, faces):
     """Newell normals and candidate neighbours across oppositely wound edges."""
     edges = {}
-    neighbours = [[] for _ in faces]
+    neighbours = [[-1] * len(face) for face in faces]
     normals = []
     for i, face in enumerate(faces):
         x = y = z = 0.0
         prev = face[-1]
-        for current in face:
+        for j, current in enumerate(face):
             a, b = vertices[prev], vertices[current]
             x += (a[1] - b[1]) * (a[2] + b[2])
             y += (a[2] - b[2]) * (a[0] + b[0])
             z += (a[0] - b[0]) * (a[1] + b[1])
             other = edges.pop((current, prev), None)
             if other is not None:
-                neighbours[i].append(other)
-                neighbours[other].append(i)
+                face_id, edge = other
+                neighbours[i][j-1] = face_id
+                neighbours[face_id][edge] = i
             else:
-                edges[prev, current] = i
+                edges[prev, current] = i, j-1
             prev = current
         normals.append(_unit((x, y, z)))
     return normals, neighbours
@@ -70,9 +72,73 @@ def _overlaps(poly, bounds, accepted):
     return False
 
 
+def _oriented(width, height, polys):
+    # Orient tall along V. Rotate rather than mirror to preserve winding.
+    if width > height:
+        return height, width, {i: [(height - y, x) for x, y in points] for i, points in polys.items()}
+    return width, height, polys
+
+
+def _belts(vertices, faces, weights, normals, neighbours, used):
+    """Cut a single seam down a closed quad belt, following topology from a cap.
+
+    A row must close around the drum and every quad must match the previous
+    rim. Incomplete or irregular patches fall back to planar charting. Measure
+    the generator and rim in metres, restarting at hard edges and density cuts.
+    """
+    for cap, face in enumerate(faces):
+        n = len(face)
+        if n < 8:
+            continue
+        rim = [(cap, j) for j in reversed(range(n))]
+        polys = {}
+        height = 0
+        while True:
+            row = []
+            for previous, j in rim:
+                i = neighbours[previous][j]
+                if i < 0 or used[i] or len(faces[i]) != 4:
+                    break
+                k = (faces[i].index(faces[previous][j]) - 1) % 4
+                row.append((i, k))
+            if len(row) != n or len({i for i, _ in row}) != n:
+                break
+            weight = weights[row[0][0]]
+            if any(weights[i] != weight or neighbours[i][(k+1) % 4] != row[(j+1) % n][0]
+                   for j, (i, k) in enumerate(row)):
+                break
+            lengths, rises = [], []
+            for i, k in row:
+                a, b, c, d = (vertices[faces[i][(k+t) % 4]] for t in range(4))
+                lengths.append(max(dist(a, b), dist(c, d)) * weight)
+                rises.append(dist(a, d) * weight)
+            if min(lengths) <= 0 or min(rises) <= 0 or max(rises) > 1.25 * min(rises):
+                break
+            if polys and (weight != weights[rim[0][0]] or
+                          any(_dot(normals[i], normals[p]) < 0.75 for (i, _), (p, _) in zip(row, rim)) or
+                          any(not 0.8 <= a / b <= 1.25 for a, b in zip(lengths, widths))):
+                yield _oriented(offsets[-1], height, polys)
+                polys = {}
+                height = 0
+            if not polys:
+                widths = lengths
+                offsets = list(accumulate(widths, initial=0.0))
+            top = height + sum(rises) / n
+            for j, (i, k) in enumerate(row):
+                left, right = offsets[j:j+2]
+                quad = [(left, height), (right, height), (right, top), (left, top)]
+                polys[i] = quad[-k:] + quad[:-k]
+                used[i] = 1
+            rim = [(i, (k+2) % 4) for i, k in row]
+            height = top
+        if polys:
+            yield _oriented(offsets[-1], height, polys)
+
+
 def _charts(vertices, faces, weights):
     normals, neighbours = _topology(vertices, faces)
     used = bytearray(len(faces))
+    yield from _belts(vertices, faces, weights, normals, neighbours, used)
     for seed, normal in enumerate(normals):
         if used[seed]:
             continue
@@ -97,7 +163,7 @@ def _charts(vertices, faces, weights):
             accepted[i] = bounds, poly
             used[i] = 1
             for j in neighbours[i]:
-                if not used[j] and j not in seen:
+                if j >= 0 and not used[j] and j not in seen:
                     seen.add(j)
                     pending.append(j)
 
@@ -106,13 +172,8 @@ def _charts(vertices, faces, weights):
         x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
         scale = max(weights[i] for i in accepted)
         width, height = (x1 - x0) * scale, (y1 - y0) * scale
-        # Orient tall along V. Rotate rather than mirror to preserve winding.
-        if width > height:
-            yield height, width, {i: [((y1 - y) * scale, (x - x0) * scale) for x, y in points]
-                                  for i, (_, points) in accepted.items()}
-        else:
-            yield width, height, {i: [((x - x0) * scale, (y - y0) * scale) for x, y in points]
-                                  for i, (_, points) in accepted.items()}
+        yield _oriented(width, height, {i: [((x - x0) * scale, (y - y0) * scale) for x, y in points]
+                                         for i, (_, points) in accepted.items()})
 
 
 def _pack(charts, density, size, margin):
