@@ -58,6 +58,11 @@ def build(ctx):
     scatter.add_sources(mid_src, mid_meshes, "roll_mid")
     scatter.add_sources(pile_src, pile_meshes, "pile")
 
+    # piles sorted by height: some cupboards are kept well stocked, some have been thinned
+    heights = [max((z + r for _, z, r in c), default=0.0) for c in piles]
+    order = sorted(range(len(piles)), key=lambda i: heights[i])
+    low, high = order[:len(order) * 2 // 5], order[len(order) * 3 // 5:]
+
     points = {key: ([], [], [], []) for key in ("hi", "mid", "lo")}
     counts = {"niches": 0, "cells": 0, "rolls_hi": 0, "rolls_mid": 0, "rolls_lo": 0}
 
@@ -79,11 +84,18 @@ def build(ctx):
         def world(lx, ly, lz):
             return (niche.x + side * (lx - proud), yc + side * ly, niche.z0 + lz)
 
+        stock = rng.random()
+        stock = "full" if stock < 0.22 else "thin" if stock < 0.36 else "mixed"
         previous = -1
         for row, col, y0, y1, z0, z1 in cells:
-            if rng.random() < EMPTY_CELL:
+            if rng.random() < EMPTY_CELL * (3.0 if stock == "thin" else 1.0):
                 continue
-            k = rng.randrange(len(piles))
+            if stock == "full" and rng.random() < 0.8:
+                k = rng.choice(high)
+            elif stock == "thin" and rng.random() < 0.65:
+                k = rng.choice(low)
+            else:
+                k = rng.randrange(len(piles))
             if k == previous:
                 k = (k + 1) % len(piles)
             previous = k
@@ -99,6 +111,12 @@ def build(ctx):
                 continue
             mirror = rng.random() < 0.5
             placed = _pile(rng, piles[k], mirror, layout_w, specs, tagged, plain)
+            if heights[k] < 0.8 * layout_h:
+                # a low pile in front: a second, taller row of rolls shows behind it
+                placed = [(min(e[0], 0.06), *e[1:4], min(e[4], 0.3), *e[5:]) for e in placed]
+                back = rng.choice(high)
+                placed += _pile(rng, piles[back], rng.random() < 0.5, layout_w, specs, tagged, plain,
+                                tags=False, depth=(0.37, 0.41))
             pos, rot, scl, var = points[lod]
             for p, y, z, r, length, spin, pitch, turn, v in placed:
                 pos.append(world(p, shift + y, z0 + z))
@@ -134,8 +152,9 @@ def _tris(mesh):
     return len(mesh.loop_triangles)
 
 
-def _pile(rng, circles, mirror, width, specs, tagged, plain):
+def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=None):
     """Turn a layout into rolls: variant, how far each end sits back, a little twist.
+    `depth` (lo, hi) sets how far back the ends sit instead (a back row, without tags).
     Returns tuples (p, y, z, r, length, spin, pitch, turn, variant)."""
     rolls_out = []
     order = sorted(range(len(circles)), key=lambda i: circles[i][1])
@@ -143,10 +162,10 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain):
         y, z, r = circles[i]
         if mirror:
             y = width - y
-        has_tag = z - r > 0.07 and rng.random() < TAGGED
+        has_tag = tags and z - r > 0.07 and rng.random() < TAGGED
         variant = rng.choice(tagged if has_tag else plain)
         spin = rng.uniform(-0.25, 0.25) if has_tag else rng.uniform(0.0, 2 * math.pi)
-        p = rolls.protrusion(rng)
+        p = rolls.protrusion(rng) if depth is None else rng.uniform(*depth)
         length = min(0.33, max(0.21, rng.gauss(rolls.L0, 0.022)))
         p = min(p, casework.CELL_DEPTH - length - 0.01)
         if has_tag:
@@ -165,7 +184,7 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain):
         rolls_out.append((p, y, z, r, length, spin, rng.gauss(0.0, 0.012), rng.gauss(0.0, 0.02), variant))
     # now and then a roll put back crosswise on top of a pile that has room above it
     top = max((z + r for _, _, z, r, *_ in rolls_out), default=0.0)
-    if rolls_out and top < casework.CELL_H - 0.08 and rng.random() < 0.12:
+    if tags and rolls_out and top < casework.CELL_H - 0.08 and rng.random() < 0.12:
         r = min(0.032, max(0.022, rng.gauss(rolls.R0, 0.003)))
         length = rng.uniform(0.24, 0.3)
         y_mid = rng.uniform(length / 2 + 0.02, width - length / 2 - 0.02)

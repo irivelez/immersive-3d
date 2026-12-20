@@ -9,7 +9,6 @@ Analogy: open pigeonhole cupboards (armaria without doors) in wall niches, after
 niche libraries of the Roman period (Celsus at Ephesus, Trajan's library) and the
 nidi of Martial (1.117). The grid, the moulding and the joinery details are our invention.
 """
-import math
 import random
 
 import bmesh

@@ -182,9 +182,6 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
             b.bridge(previous, ring, mat)
             previous = ring
         b.fan(previous, b.v(P(run + 0.005, 0.0, 0.0)), mat)
-    elif sleeve is not None:
-        # far away a sleeve is only a colour on the body
-        pass
 
     # The title tag (sillybos), hanging from the rim of the front end.
     tag = spec.get("tag")
@@ -213,7 +210,6 @@ def tag_footprint(spec, radius, spin):
         return None
     alpha, w, h, tilt = tag
     fy, fz = spec.get("flat", (1.0, 1.0))
-    scale = radius / R0
     ay = fy * radius * math.cos(alpha + spin)
     az = fz * radius * math.sin(alpha + spin)
     return (ay - w / 2, ay + w / 2, az - h * math.cos(tilt), az)
