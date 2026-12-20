@@ -29,7 +29,7 @@ DEFAULTS = dict(
     dust_where="up", polish=0.0, sss=0.0, sss_radius=(1.0, 0.8, 0.6), sss_scale=0.01,
     sheen=0.0, specular=0.5, space="object",
     blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
-    normal=0.5, vast=0.0, batches=0.0, aisle_dark=0.0, veins=0.0, grime_tint=None, tooling=0.0,
+    normal=0.5, grain_small=2.8, clusters=0.0, soften=0.0, dull=0.0, vast=0.0, batches=0.0, aisle_dark=0.0, veins=0.0, grime_tint=None, tooling=0.0,
     blockrough=0.05, broad=0.0, grain_dir=None,
 )
 
@@ -66,8 +66,11 @@ RECIPES = {
                              macro=0.08, bevel=None, normal=0.25, vast=0.1, batches=0.05, blockvar=0.05,
                              blockhue=0.01),
     # Aswan rose granite: pink feldspar, grey quartz, black mica, crystals of 1 to 3 cm (procedural)
-    "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.32, grain=22.0, relief=0.0002, grime=0.3, dust=0.25,
-                        minerals=((0.02, 0.016, 0.014, 0.11), (0.15, 0.14, 0.135, 0.27), (0.27, 0.115, 0.085, 1.0))),
+    # Aswan granite: feldspar crystals 3-7 cm with soft outlines, grey quartz, dark minerals in
+    # clusters and low contrast between them; polished, with dull dusty patches.
+    "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.28, grain=15.0, grain_small=1.9, clusters=0.35,
+                        soften=0.3, dull=0.14, relief=0.0002, grime=0.3, dust=0.35,
+                        minerals=((0.05, 0.042, 0.04, 0.1), (0.17, 0.155, 0.145, 0.27), (0.25, 0.125, 0.095, 1.0))),
     "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.34, grain=45.0, relief=0.0002, grime=0.25, dust=0.3,
                          minerals=((0.015, 0.015, 0.015, 0.3), (0.08, 0.08, 0.085, 0.4), (0.17, 0.17, 0.165, 1.0))),
     # Also the honed bands of the hall floor (#14): tile to tile +/-8 %, a soft sheen like the slabs.
@@ -240,16 +243,29 @@ def sample(g, spec, vec):
         height = a.get("height", 0.5)
         return ratio, rough, height, nmap
     if spec.get("minerals"):                              # crystalline stone: one mineral per cell
-        cell = g.voronoi(vec, spec["grain"], output="Color")
-        small = g.voronoi(vec, spec["grain"] * 2.8, output="Color")
-        pick = g.lerp(g.split(cell)[0], g.split(small)[0], g.smooth(0.45, 0.55, g.noise(vec, spec["grain"] * 0.6)))
-        colour, lower = (0.0, 0.0, 0.0), 0.0
+        s = spec["grain"]
+        warp = g.noise(vec, s * 0.35, detail=2.0, colour=True)            # irregular crystal outlines
+        wv = g.vadd(vec, g.vscale(warp, 0.5 / s))
+        cell = g.voronoi(wv, s, output="Color")
+        small = g.voronoi(wv, s * spec["grain_small"], output="Color")
+        pick = g.lerp(g.split(cell)[0], g.split(small)[0], g.smooth(0.48, 0.54, g.noise(vec, s * 0.4)))
+        if spec["clusters"]:                               # dark minerals gather in clusters
+            pick = g.madd(g.sub(g.noise(vec, s * 0.12, detail=2.0), 0.5), spec["clusters"], pick)
+            pick = g.math('MINIMUM', g.math('MAXIMUM', pick, 0.0), 0.999)
+        colour, lower, mean = (0.0, 0.0, 0.0), 0.0, [0.0, 0.0, 0.0]
         for r, gg, b, upper in spec["minerals"]:
             inside = g.mul(g.math('GREATER_THAN', pick, lower - 1e-4), g.math('LESS_THAN', pick, upper))
             colour = g.vadd(colour, g.vscale((r, gg, b), inside))
+            mean = [m + c * (min(upper, 1.0) - lower) for m, c in zip(mean, (r, gg, b))]
             lower = upper
-        colour = g.vscale(colour, g.madd(g.split(cell)[1], 0.4, 0.8))
+        colour = g.vscale(colour, g.madd(g.split(cell)[1], 0.3, 0.85))
+        if spec["soften"]:                                 # polished but seen through a little dust
+            colour = g.vlerp(colour, tuple(mean), spec["soften"])
         rough = g.mul(g.sub(g.split(small)[2], 0.5), 0.12)
+        if spec["dull"]:                                   # broad dull patches on the polish
+            dull = g.smooth(0.42, 0.72, g.noise(vec, 1.3, detail=3.0))
+            rough = g.madd(dull, spec["dull"], rough)
+            colour = g.vlerp(colour, (0.30, 0.28, 0.25), g.mul(dull, 0.06))
         return colour, rough, g.split(cell)[2], None
     fine = g.noise(vec, spec["grain"], detail=6.0, rough=0.6)
     broad = g.noise(vec, spec["grain"] * 0.08, detail=3.0)
