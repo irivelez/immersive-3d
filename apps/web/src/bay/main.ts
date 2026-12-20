@@ -81,15 +81,21 @@ async function start() {
   const residents: Resident[] = models
   function draw() {
     reflection.render(scene, camera)
+    const detailed = residents.filter(item => item.uniform.value !== item.coarse)
     const lightBytes = residents.reduce((sum, item) => sum + item.coarse.image.data!.byteLength +
       (item.uniform.value === item.coarse ? 0 : item.uniform.value.image.data!.byteLength), 0)
     window.__bay = {
       exposure: bake.exposure, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes,
       firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
-      refined: residents.filter(item => item.uniform.value !== item.coarse).length,
+      residentAssetBytes: detailed.reduce((sum, item) => sum + bake.assets[item.page.light]!.bytes, loadedBytes),
+      refined: detailed.length, ready: tier !== 'auto',
     }
   }
+  const refresh = tier === 'auto' ? stream(bake.assets, residents, draw, mobile, decode, () => {
+    window.__bay!.failed = residents.filter(item => item.failed).length
+    window.__bay!.ready = true
+  }) : undefined
   function resize() {
     const width = canvas.clientWidth, height = canvas.clientHeight
     const scale = capture ? 1 : Math.min(devicePixelRatio, Math.sqrt(2073600 / (width * height)))
@@ -99,6 +105,7 @@ async function start() {
     camera.fov = 360 / Math.PI * Math.atan(18 / (lens.focal * Math.max(camera.aspect, 1.25)))
     camera.updateProjectionMatrix()
     draw()
+    if (refresh) requestAnimationFrame(() => refresh(-camera.position.z))
   }
   resize()
   status.hidden = true
@@ -107,8 +114,6 @@ async function start() {
     const step = attachWalk(camera, canvas)
     window.addEventListener('resize', resize)
     canvas.addEventListener('webglcontextrestored', resize)
-    const refresh = tier === 'auto' ? stream(bake.assets, residents, draw, mobile) : undefined
-    requestAnimationFrame(() => refresh?.(-camera.position.z))
     let previous = performance.now()
     function update(now: number) {
       if (step((now - previous) / 1000)) {

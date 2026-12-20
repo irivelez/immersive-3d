@@ -64,12 +64,15 @@ test('load nearest first, retain previews, evict distant light and limit mobile 
   const pages = [resident(1), resident(0), resident(2), resident(3)]
   const order: string[] = []
   const request = async (asset: Asset) => { order.push(asset.file); return new DataTexture() }
-  const refresh = stream(assets, pages, () => {}, true, request)
+  const completed: number[] = []
+  const refresh = stream(assets, pages, () => {}, true, request, () => completed.push(order.length))
   const first = pages[1]!
   expect(distanceTo(first.page, 4)).toBe(0)
   refresh(4)
+  expect(completed).toEqual([])
   await settle()
   expect(order).toEqual(['0.exr', '1.exr'])
+  expect(completed).toEqual([2])
   let freed = false
   first.uniform.value.addEventListener('dispose', () => { freed = true })
   refresh(21)
@@ -118,8 +121,11 @@ if (process.env.BAY_ASSETS) {
       await page.keyboard.down('w')
       await page.waitForFunction(initial => (window.__bay!.position as number[])[2]! < initial, z)
       await page.keyboard.up('w')
+      await page.waitForFunction(() => window.__bay?.ready, null, { timeout: 60_000 })
       const end = await page.evaluate(() => window.__bay!)
       expect((end.position as number[])[0]).toBeCloseTo(x)
+      expect(end.failed).toEqual(0)
+      expect(end.residentAssetBytes).toBeGreaterThanOrEqual(Number(start.firstFrameAssetBytes))
       const manifest = await page.evaluate(async () => (await fetch('./bake/bay.json')).json())
       if (manifest.pages?.some((section: Resident['page']) => section.preview && distanceTo(section, -z) < 10)) {
         await page.waitForFunction(() => Number(window.__bay?.refined) > 0)

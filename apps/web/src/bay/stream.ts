@@ -34,7 +34,7 @@ export async function loadPages<T>(pages: Page[], mobile: boolean, load: (page: 
 }
 
 export async function decode(asset: Asset) {
-  const response = await fetch('./bake/' + asset.file)
+  const response = await fetch('./bake/' + asset.file, { signal: AbortSignal.timeout(90_000) })
   if (!response.ok) throw new Error('Could not load ' + asset.file)
   const encoded = await response.arrayBuffer()
   if (encoded.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)
@@ -61,7 +61,8 @@ export function distanceTo(page: Page, y: number) {
   return Math.max(0, page.start - y, y - page.end)
 }
 
-export function stream(assets: Record<string, Asset>, pages: Resident[], redraw: () => void, mobile: boolean, load = decode) {
+export function stream(assets: Record<string, Asset>, pages: Resident[], redraw: () => void, mobile: boolean,
+                       load = decode, onIdle?: () => void) {
   const bay = dimensions.hall.bay
   let busy = false
   let desired = new Set<Resident>()
@@ -99,7 +100,10 @@ export function stream(assets: Record<string, Asset>, pages: Resident[], redraw:
   function pump() {
     if (busy) return
     const next = [...desired].find(item => !item.failed && item.uniform.value === item.coarse)
-    if (!next) return
+    if (!next) {
+      onIdle?.()
+      return
+    }
     busy = true
     load(assets[next.page.light]!).then(texture => {
       if (!desired.has(next)) texture.dispose()

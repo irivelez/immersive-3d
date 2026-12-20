@@ -48,7 +48,7 @@ async function capture(page, url) {
   const response = await page.goto(url.href, { waitUntil: 'domcontentloaded' })
   if (!response?.ok()) throw new Error(`Could not load bay.html (HTTP ${response?.status()})`)
   try {
-    await page.waitForFunction(() => window.__bay, null, { timeout: 120_000 })
+    await page.waitForFunction(() => window.__bay?.ready, null, { timeout: 120_000 })
   } catch (error) {
     throw new Error(`Bay did not render. ${errors.join('\n')} ${await page.locator('body').innerText()}`, { cause: error })
   }
@@ -57,6 +57,7 @@ async function capture(page, url) {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     const gl = document.querySelector('canvas')?.getContext('webgl2')
     if (!gl || gl.isContextLost()) throw new Error('No active WebGL 2 context')
+    if (window.__bay.failed) throw new Error('One or more lightmap refinements failed')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     return {
       bay: window.__bay,
