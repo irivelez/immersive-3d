@@ -6,6 +6,8 @@ import tempfile
 
 import bpy
 
+from . import finish
+
 BASE = (3840, 2160)
 
 
@@ -49,7 +51,7 @@ def apply(ctx, out):
     cycles.diffuse_bounces = preset.bounces
     cycles.glossy_bounces = min(6, preset.bounces)
     cycles.transmission_bounces = 8
-    cycles.volume_bounces = 2 if preset.scale >= 1.0 else 1
+    cycles.volume_bounces = shot.get("volume_bounces", 1)
     cycles.transparent_max_bounces = 16
     cycles.sample_clamp_indirect = 10.0
     cycles.caustics_reflective = False
@@ -82,7 +84,13 @@ def apply(ctx, out):
     else:
         view.exposure = float(exposure)
     print(f"[render] exposure {view.exposure:+.2f} EV")
-    output(out)
+    ctx.final_out = str(out)
+    ctx.linear_out = None
+    if not ctx.clay and finish.settings(shot) is not None and pathlib.Path(out).suffix.lower() != ".exr":
+        ctx.linear_out = str(out) + ".linear.exr"
+        output(ctx.linear_out)
+    else:
+        output(out)
 
 
 def output(out):
@@ -100,7 +108,7 @@ def output(out):
     elif suffix == ".exr":
         image.file_format = 'OPEN_EXR'
         image.color_mode = 'RGB'
-        image.color_depth = '16'
+        image.color_depth = '32'  # the sun and its reflections overflow half floats
     else:
         image.file_format = 'PNG'
         image.color_mode = 'RGB'
