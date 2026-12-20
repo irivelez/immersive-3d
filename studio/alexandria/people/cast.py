@@ -6,9 +6,10 @@ The figures are generated, posed, dressed by cloth simulation and baked to stati
 studio/.cache/people/, checks its SHA-256, appends the figures and places them per shot from
 the tables below. If anything fails, the people are skipped with one printed warning.
 
-Placement: (figure, x, y, z, heading) in the hall frame, metres. `heading` is the direction
-the figure faces, in degrees clockwise from +Y seen from above: 0 faces down the nave, 90
-faces +X, 180 faces the entrance.
+Placement: (figure, x, y, z, heading[, recolour]) in the hall frame, metres. `heading` is the
+direction the figure faces, in degrees clockwise from +Y seen from above: 0 faces down the
+nave, 90 faces +X, 180 faces the entrance. `recolour` maps material names for that one
+placement, e.g. {"wool_blue": "wool_ochre"}, so an instance of a figure can wear other wool.
 """
 import hashlib
 import math
@@ -31,6 +32,7 @@ LIBRARY = {
 FLOOR, GROUND = 0.0, -2.4          # hall floor; forecourt and walk (D.approach.podium_height below)
 G1, G2 = 7.2, 14.2                 # gallery floors (D.hall.aisle.gallery_levels)
 BAL = 14.75                        # |x| just inside the gallery balustrades (aisle face 16.5 - depth 2.2 + 0.45)
+PARAPET = 14.55                    # |x| standing at the gallery parapet, where the nave can see them
 NEAR_LIMIT = {"S5_reveal": 18.0, "S6_looking_up": 18.0, "S8_reading_floor": 18.0}
 LOW_DETAIL_BEYOND = 35.0           # metres from the camera; farther figures use the decimated mesh
 
@@ -63,6 +65,29 @@ HALL = [
     ("priest", BAL, 131.0, G2, 262),
 ]
 
+# The reveal, after the director's paintover and Astra's scale test: a few people, each a scale
+# cue, three of them in the light. Camera at (1.4, 4, 1.6) looking down +Y.
+REVEAL = [
+    ("reader", 6.25, 26.7, FLOOR, 250, {"wool_blue": "wool_ochre"}),
+    #   23 m: reading beside the plinth (2.75 m square) of the right-row column at (8, 27)
+    ("looker", 3.5, 39.3, FLOOR, 330),           # 35 m: three-quarter back at the far edge of the pool
+                                                 # at y 38, head turned to his left
+    ("woman", 3.0, 74.2, FLOOR, 350),            # 70 m: the lapis reader walking from shade into the
+                                                 # pool at y 75.8
+    ("talker_b", 4.6, 76.2, FLOOR, 205),         # 72 m: standing in that pool
+    ("walker", -2.6, 104.0, FLOOR, 178),         # the far hall
+    ("priest", -3.0, 128.0, FLOOR, 20),
+    ("talker_a", PARAPET, 92.0, G1, 268),        # at the gallery parapets
+    ("reader", -PARAPET, 108.0, G2, 95, {"wool_blue": "linen"}),
+]
+
+# Looking up: tiny people at the left upper gallery's parapet give the vault its height.
+# (Camera at (1.5, 58, 1.6) toward (-4.5, 76, 30); the lower gallery is below the frame there.)
+LOOKING_UP = [
+    ("reader", -PARAPET, 66.0, G2, 95, {"wool_blue": "linen"}),
+    ("talker_a", -PARAPET, 72.5, G2, 70),
+]
+
 # Every figure 18 m from the reveal camera (x 1.4, y 4), for judging them as the frames will:
 #   studio/farm/try S5_reveal draft -- --scale 0.5 --set people_table=lineup
 LINEUP = [(fid, -5.0 + 1.2 * i, 22.0, FLOOR, heading) for i, (fid, heading) in enumerate((
@@ -88,10 +113,10 @@ SHOTS = {
     ],
     "S4_threshold": [
         ("walker", -0.95, 7.6, FLOOR, 8),        # two silhouettes inside the door
-        ("looker", 1.35, 10.8, FLOOR, 356),
-    ] + HALL,
-    "S5_reveal": HALL,
-    "S6_looking_up": HALL,
+        ("talker_b", 1.35, 10.8, FLOOR, 356),
+    ] + REVEAL,
+    "S5_reveal": REVEAL,
+    "S6_looking_up": LOOKING_UP,
     "S7_stacks": [
         ("reacher", 15.9, 74.0, FLOOR, 88),      # bay 13 cupboards (y 71.1-74.7, face x 16.5): 9.4 m
                                                  # from the camera, seen three-quarter back
@@ -179,6 +204,8 @@ def load(path):
         if obj is None:
             continue
         mesh = obj.data
+        mesh["slots"] = "|".join(m.name[4:].split(".")[0] if m and m.name.startswith("FIG_") else ""
+                                 for m in mesh.materials)  # library material name per slot
         tone = {"skin": obj.get("skin_tone", (1.0, 1.0, 1.0)), "hair": obj.get("hair_tone", (1.0, 1.0, 1.0))}
         for i, mat in enumerate(mesh.materials):
             if mat and mat.name.startswith("FIG_"):
@@ -210,7 +237,7 @@ def build(ctx):
     cam = Vector(ctx.shot.camera.pos)
     near = ctx.shot.get("people_near", NEAR_LIMIT.get(ctx.name, 0.0))  # --set people_near=0 for close inspections
     placed, skipped = 0, set()
-    for n, (fid, x, y, z, heading) in enumerate(table):
+    for n, (fid, x, y, z, heading, *more) in enumerate(table):
         if fid not in meshes:
             skipped.add(fid)
             continue
@@ -224,6 +251,11 @@ def build(ctx):
         obj = lib.add(f"person_{n:02d}_{fid}", mesh or meshes[fid], coll, loc=(x, y, z),
                       rot=(0.0, 0.0, math.radians(180.0 - heading)))
         obj.color = (*tones[fid][:3], 1.0)  # the skin tone multiplier, also kept on the object
+        recolour = more[0] if more else {}
+        for i, name in enumerate(obj.data.get("slots", "").split("|")):
+            if name in recolour and i < len(obj.material_slots):
+                obj.material_slots[i].link = 'OBJECT'
+                obj.material_slots[i].material = materials.get(recolour[name])
         placed += 1
     note = f"; not in the library yet: {', '.join(sorted(skipped))}" if skipped else ""
     print(f"[people] {placed} figures from {LIBRARY['file']}{note}")
