@@ -994,6 +994,9 @@ def merge(parts):
     have = set()
     for part in parts:
         path = PARTS / f"{part}.blend"
+        if not path.exists():
+            log("missing part", path.name)
+            continue
         with bpy.data.libraries.load(str(path), link=False) as (src, dst):
             dst.objects = [n for n in src.objects if n.startswith("fig_") and n not in have]
         have |= {o.name for o in dst.objects if o is not None}

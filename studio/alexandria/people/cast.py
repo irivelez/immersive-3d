@@ -229,7 +229,8 @@ def build(ctx):
     try:
         if not LIBRARY["sha256"]:
             raise ValueError("no library pinned yet")
-        meshes, tones = load(library())
+        local = ctx.shot.get("people_library")  # --set people_library=PATH: a fresh bake, unpinned
+        meshes, tones = load(pathlib.Path(local) if local else library())
     except Exception as error:
         warn(f"could not load the cast library ({error})")
         return
