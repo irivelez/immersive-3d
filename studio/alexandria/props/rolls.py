@@ -96,7 +96,7 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
     seam = spec.get("seam", 0.014)
     phase0 = spec.get("phase", 0.0)
     body_mat = spec.get("body", BODY_NEW)
-    end_mat = spec.get("end", end_mat)
+    end_mat = spec.get("end", END)
 
     def P(x, r, theta):
         return (ox + x, oy + fy * r * math.cos(theta), oz + fz * r * math.sin(theta))
