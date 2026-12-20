@@ -269,17 +269,27 @@ def lid_mesh(detail, radius=0.157):
 
 
 def basket_mesh(detail, radius=0.21, height=0.19):
-    """Wicker basket, slightly flared, with ribs suggested by a scalloped rim."""
+    """A coiled basket, the Egyptian kind: coils of grass stacked up a slightly flared wall,
+    each standing a little proud, a thicker coil at the rim, a plain inside."""
     bm = bmesh.new()
-    segs = 24 if detail > 0 else 10
+    segs = 40 if detail > 0 else 12
+    coils = max(3, round(height / 0.0135)) if detail > 0 else 3
+    pitch = height / coils
+    profile = [(radius * 0.80, 0.0, 0.0)]
+    for c in range(coils):
+        t = (c + 0.5) / coils
+        rc = radius * (0.82 + 0.18 * t ** 0.8) * (1.0 + 0.004 * math.sin(c * 2.3))
+        for f in ((0.12, 0.5, 0.88) if detail > 0 else (0.5,)):
+            profile.append((rc + 0.0032 * math.sin(math.pi * f), c * pitch + f * pitch, 1.0))
+    rim = radius + 0.004
+    profile += [(rim + 0.006, height + 0.003, 1.0), (rim + 0.002, height + 0.011, 1.0),
+                (rim - 0.011, height + 0.007, 1.0), (radius * 0.93, height * 0.5, 0.0), (radius * 0.77, 0.012, 0.0)]
     rings = []
-    for r, z in ((radius * 0.82, 0.0), (radius * 0.9, 0.03), (radius * 0.97, height * 0.5), (radius, height),
-                 (radius + 0.012, height + 0.01), (radius - 0.012, height + 0.01), (radius * 0.95, height * 0.5),
-                 (radius * 0.8, 0.02)):
+    for r, z, hand in profile:
         ring = []
         for i in range(segs):
             a = 2 * math.pi * i / segs
-            wob = 1.0 + 0.012 * math.sin(7 * a) + 0.006 * math.sin(13 * a + 1.0)
+            wob = 1.0 + hand * (0.012 * math.sin(3 * a + 0.7 + z * 9.0) + 0.006 * math.sin(7 * a + 1.0))
             ring.append(bm.verts.new((r * wob * math.cos(a), r * wob * math.sin(a), z)))
         rings.append(ring)
     for low, high in zip(rings, rings[1:]):
@@ -492,18 +502,25 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
             count += 1 + _basket(coll, kit, rng, f"tbasket_{tag}_{k}", _local(top, yaw, x, 0.0), size=0.7)
             taken.append((x - 0.16, x + 0.16))
             continue
-        base = _local(top, yaw, x, rng.uniform(-0.03, 0.03))
-        z = H
-        heading = yaw + rng.uniform(-0.2, 0.2)
-        for j in range(rng.choice((1, 2, 3, 3, 4))):
-            r = _roll_lying(coll, kit, rng, f"stack_{tag}_{k}{j}",
-                            (base[0] + rng.uniform(-0.015, 0.015), base[1] + rng.uniform(-0.015, 0.015)),
-                            heading + rng.uniform(-0.12, 0.12), z)
-            z += 2 * r * 0.86
-            count += 1
+        # a little pyramid of closed rolls: each row resting in the hollows of the one below
+        heading = yaw + rng.uniform(-0.15, 0.15)
+        across = (-math.sin(heading), math.cos(heading))
+        r = rng.uniform(0.024, 0.031)
+        width = rng.choice((1, 2, 2, 3, 3))
+        y0 = rng.uniform(-0.02, 0.02)
+        for row in range(width):
+            for j in range(width - row):
+                if row and row == width - 1 and rng.random() < 0.25:
+                    continue            # the top roll taken away
+                off = (j - (width - row - 1) / 2) * (2 * r + 0.002)
+                at = _local(top, yaw, x, y0)
+                at = (at[0] + across[0] * off + rng.uniform(-0.01, 0.01), at[1] + across[1] * off)
+                _roll_lying(coll, kit, rng, f"stack_{tag}_{k}{row}{j}", at, heading + rng.uniform(-0.06, 0.06),
+                            H + row * r * 1.72, radius=r * rng.uniform(0.96, 1.0))
+                count += 1
     if lamp:            # off a corner, clear of the stools and of the table ends
-        lx = (lamp_end or rng.choice((-1, 1))) * (L / 2 + rng.uniform(0.2, 0.3))
-        ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.5, 0.65))
+        lx = (lamp_end or rng.choice((-1, 1))) * (L / 2 + rng.uniform(0.12, 0.22))
+        ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.3, 0.42))
         count += _lamp(coll, kit, f"lamp_{tag}", _local(centre, yaw, lx, ly), lit=(lamp == "lit"), rng=rng)
     return count
 
