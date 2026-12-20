@@ -1,15 +1,17 @@
+uniform bool reflectionEnabled;
+uniform sampler2D dfgLUT;
+uniform float roughness;
+uniform vec3 halfCell;
+
 #ifdef PAVING
 uniform sampler2D reflected;
-uniform bool reflectionEnabled;
 uniform vec2 viewport;
 uniform float mirrorFocal;
-uniform float roughness;
 
 // A tilted microfacet fans out the reflected ray vertically. At grazing
 // angles its horizontal footprint contracts with the view's normal component.
 // Use mips for the minor axis and integrate along the long axis in linear HDR.
-vec3 honed(vec3 diffuse, float cosine) {
-  if (!reflectionEnabled) return diffuse;
+vec4 honed(float cosine) {
   vec2 uv = gl_FragCoord.xy / viewport;
   uv.y = 1. - uv.y;
   float spread = roughness * roughness;
@@ -23,10 +25,24 @@ vec3 honed(vec3 diffuse, float cosine) {
     float weight = 1. / pow(1. + .5 * x * x, 1.5);
     sum += weight * textureLod(reflected, coord, lod);
   }
-  vec3 reflection = sum.rgb / max(.001, sum.a);
-  float fresnel = .04 + .96 * pow(1. - cosine, 5.);
-  // Smith masking at grazing angles, using GGX alpha = roughness squared.
-  float mask = 2. * cosine / max(.001, cosine + sqrt(mix(cosine*cosine, 1., spread*spread)));
-  return mix(diffuse, reflection, fresnel * mask);
+  return sum;
 }
 #endif
+
+vec3 stoneResponse(vec3 diffuse, vec3 p, vec3 ray, vec3 n) {
+  if (!reflectionEnabled) return diffuse;
+  float cosine = clamp(dot(n, -ray), 0., 1.);
+  // Split-sum GGX. All five blockout materials have IOR 1.5 and zero
+  // metalness. Reflect only the energy removed from the underlying diffuse.
+  vec2 dfg = texture(dfgLUT, vec2(roughness, cosine)).rg;
+  float fresnel = .04 * dfg.x + dfg.y;
+  vec3 uvw = (p - minimum) / (maximum - minimum) + halfCell * n;
+  vec3 glossy = incident(uvw, reflect(ray, n) * (1. - roughness * roughness));
+  #ifdef PAVING
+    if (abs(p.z - planeHeight) < .02 && n.z > .99) {
+      vec4 sampleSum = honed(cosine);
+      if (sampleSum.a > .001) glossy = sampleSum.rgb / sampleSum.a;
+    }
+  #endif
+  return mix(diffuse, glossy, fresnel);
+}

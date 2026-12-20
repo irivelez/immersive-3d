@@ -54,6 +54,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     map.needsUpdate = true
   }
   const shared = {
+    halfCell: { value: [.5 / nx, .5 / ny, .5 / nz] },
     probeDepth: { value: volume.bands ? nz : 0 },
     ...reflection.uniforms,
     agx: { value: agx }, ambient: { value: ambient }, sky: { value: sky }, shadowHeight: { value: shadowHeight },
@@ -65,6 +66,9 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     extinction: { value: new Vector3(...haze.colour).multiplyScalar(haze.density) },
     g: { value: haze.anisotropy }, airEnabled: { value: airEnabled },
   }
+  // WebGLRenderer r187 supplies the same 16² RG16F integral used by its
+  // physical materials whenever it sees a uniform named dfgLUT.
+  const dfgLUT = { value: null }
 
   const environment = new Mesh(new BoxGeometry(2, 2, 2), new ShaderMaterial({
     side: BackSide, depthWrite: false, uniforms: shared,
@@ -99,19 +103,23 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
   function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
     return new ShaderMaterial({
       name, defines: floor ? { USE_UV1: 1, PAVING: 1 } : { USE_UV1: 1 },
-      uniforms: { ...shared, albedo: { value: colour }, roughness: { value: roughness }, irradiance },
+      uniforms: { ...shared, dfgLUT, albedo: { value: colour }, roughness: { value: roughness }, irradiance },
       vertexShader: `
         varying vec3 point;
+        varying vec3 outward;
         varying vec2 chart;
         void main() {
           vec4 world = modelMatrix * vec4(position, 1.);
           point = world.xyz;
+          // Scale is already applied to the exported world-space receivers.
+          outward = mat3(modelMatrix) * normal;
           // glTF UVs start at top left, EXRLoader starts at bottom left.
           chart = vec2(uv1.x, 1. - uv1.y);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: lighting + stone + `
         varying vec3 point;
+        varying vec3 outward;
         varying vec2 chart;
         uniform vec3 albedo;
         uniform sampler2D irradiance;
@@ -120,14 +128,13 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
           vec3 path = studio(point - cameraPosition);
           // DIFFUSE without Color is irradiance/pi, already including the sun.
           vec3 lit = albedo * texture(irradiance, chart).rgb;
-          #ifdef PAVING
-            if (abs(point.y - planeHeight) < .02) lit = honed(lit, max(0., -normalize(path).z));
-          #endif
+          lit = stoneResponse(lit, studio(point), normalize(path), studio(normalize(outward)));
           vec3 radiance = aerial(lit, studio(cameraPosition), normalize(path), length(path));
           gl_FragColor = vec4(display(radiance), 1.);
         }`,
     })
   }
   const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
+    + 16 * 16 * 4
   return { environment, surface, textureBytes }
 }

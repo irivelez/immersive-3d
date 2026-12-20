@@ -43,11 +43,11 @@ vec3 background(vec3 viewRay) {
   return colour;
 }
 
-// HG's first moment is g. Project the RGB probe lobes into the view
-// direction, clamping latitude to the centres of the outer volume cells.
-vec3 incident(vec3 uvw, vec3 ray) {
+// Integrate a broad lobe against the first angular moments of each colour.
+// Clamp each depth slice to its own centres before trilinear filtering.
+vec3 incident(vec3 uvw, vec3 moment) {
   if (probeDepth == 0.) return textureLod(ambient, uvw, 0.).rgb;
-  vec4 kernel = vec4(1., ray * g);
+  vec4 kernel = vec4(1., moment);
   float edge = .5 / probeDepth;
   float z = clamp(uvw.z, edge, 1. - edge);
   vec3 incoming;
@@ -76,7 +76,7 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   vec3 segmentT = exp(-extinction * (path / float(intervals)));
   for (int i = 0; i < intervals; ++i) {
     vec3 p = start + ray * (path * (float(i) + .5) / float(intervals));
-    vec3 incoming = incident((p - minimum) / (maximum - minimum), ray);
+    vec3 incoming = incident((p - minimum) / (maximum - minimum), ray * g);
     result += trans * (1. - segmentT) * incoming;
     trans *= segmentT;
   }
@@ -91,6 +91,10 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   vec2 slope = sun.xy / sun.z;
   vec2 sheet = (start.xy - start.z * slope - low) / span;
   vec2 delta = (ray.xy - ray.z * slope) / span;
+  vec3 lightRay = mix(sun, vec3(1e-7), lessThan(abs(sun), vec3(1e-7)));
+  vec3 boundary = mix(minimum, maximum, greaterThan(lightRay, vec3(0.)));
+  vec3 firstExit = (boundary - start) / lightRay;
+  vec3 exitSlope = ray / lightRay;
   vec3 energy = vec3(0.);
   for (int i = 0; i < 96; ++i) {
     if (i >= steps) break;
@@ -98,7 +102,8 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
     float z = start.z + t * ray.z;
     float blocker = textureLod(shadowHeight, sheet + delta * t, 0.).r;
     if (z > blocker) {
-      float fromSun = (maximum.z - z) / sun.z;
+      vec3 toExit = firstExit - exitSlope * t;
+      float fromSun = min(min(toExit.x, toExit.y), toExit.z);
       energy += exp(-extinction * (t + fromSun));
     }
   }
