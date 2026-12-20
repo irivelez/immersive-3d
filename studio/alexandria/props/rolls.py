@@ -233,8 +233,8 @@ def variant_specs(seed):
                 spec["sleeve"] = kind
                 spec["sleeve_start"] = rng.uniform(0.006, 0.02)
             if tagged:
-                spec["tag"] = (math.radians(rng.uniform(-150, -30)), rng.uniform(0.018, 0.026),
-                               rng.uniform(0.034, 0.055), math.radians(rng.uniform(4, 16)))
+                spec["tag"] = (math.radians(rng.uniform(-150, -30)), rng.uniform(0.013, 0.019),
+                               rng.uniform(0.024, 0.04), math.radians(rng.uniform(3, 12)))
             specs.append(spec)
 
     for kind, plain, tagged in (("plain", 5, 3), ("flat", 2, 1), ("loose", 2, 1),
@@ -320,7 +320,7 @@ def pile_meshes(specs, piles, seed):
     for i, circles in enumerate(piles):
         b = Builder()
         for y, z, r in circles:
-            spec = rng.choice(tagged if (z - r > 0.06 and rng.random() < 0.35) else plain)
+            spec = rng.choice(tagged if (z - r > 0.06 and rng.random() < 0.16) else plain)
             p = _protrusion(rng)
             roll_into(b, spec, "lo", at=(p, y, z), radius=r, end_only=0.16)
         meshes.append(_mesh(f"pile_lo_{i:03d}", b.verts, b.faces, b.mats, smooth=50.0))
@@ -330,11 +330,11 @@ def pile_meshes(specs, piles, seed):
 def _protrusion(rng):
     """How far back from the shelf front a roll's end sits (negative: it sticks out)."""
     roll = rng.random()
-    if roll < 0.08:
-        return rng.uniform(-0.035, -0.005)
-    if roll < 0.85:
-        return rng.uniform(0.004, 0.05)
-    return rng.uniform(0.05, 0.2)
+    if roll < 0.05:
+        return rng.uniform(-0.022, -0.004)
+    if roll < 0.88:
+        return rng.uniform(0.006, 0.034)
+    return rng.uniform(0.034, 0.13)
 
 
 def protrusion(rng):

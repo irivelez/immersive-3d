@@ -25,7 +25,7 @@ LOD = {
     2: {"reach": 1e9, "hi": 13.0, "mid": 32.0},
 }
 EMPTY_CELL = 0.035          # share of pigeonholes left empty
-TAGGED = 0.42               # share of rolls (with room below) that carry a title tag
+TAGGED = 0.17               # share of rolls (with room below) that carry a title tag
 
 
 def build(ctx):
@@ -152,7 +152,7 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain):
             for q in rolls_out:
                 qp, qy, qz, qr = q[0], q[1], q[2], q[3]
                 if qz < z and qy + qr > ty0 and qy - qr < ty1 and qz + qr > tz0 and qz - qr < tz1:
-                    limit = min(limit, qp - 0.016)
+                    limit = min(limit, qp - 0.012)
             if limit < -0.05:
                 variant = rng.choice(plain)
                 spin = rng.uniform(0.0, 2 * math.pi)
@@ -171,7 +171,7 @@ def _ladders(ctx, coll, rng):
     floors = [0.0] + list(D.hall.aisle.gallery_levels)
 
     # (side, bay, level, offset along y, reach: top as a share of the two tiers, lean, tilt, yaw)
-    plan = [(1, 13, 0, -0.55, 0.9, 75.5, 1.2, 0.0),
+    plan = [(1, 13, 0, 0.6, 0.9, 75.5, 1.2, 0.0),
             (1, 4, 0, 0.7, 0.55, 74.0, -2.0, 1.5),
             (-1, 9, 0, -0.4, 0.88, 76.0, 0.8, 0.0),
             (-1, 17, 0, 0.9, 0.6, 73.0, 2.6, -2.0),
