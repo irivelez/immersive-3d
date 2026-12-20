@@ -185,19 +185,13 @@ def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phas
     return pts
 
 
-def drum_joints(z0, z1, drums, seed):
-    """Joint heights between z0 and z1 for `drums` drums of slightly varied height (invention)."""
-    weights = []
-    x = seed * 7919 + 17
-    for i in range(drums):
-        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
-        weights.append(1.0 + 0.06 * ((x / 0x7FFFFFFF) - 0.5) * 2.0)
-    total = sum(weights)
-    joints, acc = [], z0
-    for w in weights[:-1]:
-        acc += (z1 - z0) * w / total
-        joints.append(acc)
-    return joints
+def drum_joints(z0, z1, drums):
+    """Joint heights for `drums` equal drums between z0 and z1.
+
+    Equal on purpose: the material library tones each drum on the same spacing,
+    (height - base - capital) / drums from the top of the base, so tone and joint agree.
+    """
+    return [z0 + (z1 - z0) * i / drums for i in range(1, drums)]
 
 
 def shaft(g, rows_spec, nfl, fillet, k, depth, closed_top=True, mat=0, bevel=0.0):
@@ -655,10 +649,15 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
         t = i / apo
         rows.append((za0 + (za1 - za0) * (1.0 - math.cos(t * math.pi / 2)),
                      r0 + 0.075 * sb * (1.0 - math.sin(t * math.pi / 2)), 1.0, 0.0, 0.0))
-    joints = drum_joints(base_h, z_neck, drums, seed)
+    joints = drum_joints(base_h, z_cap, drums)
     rows += shaft_rows(z_fl0, z_fl1, r0, r1, 0.022 * sb, joints, flute_half, detail)
     zt0 = z_fl1 + 0.04 * u
     zt1 = z_neck - 0.04 * u
+    if detail >= 1 and z_fl1 + 0.004 < z_cap < zt0 - 0.004:
+        # the joint between the top drum and the capital block
+        w, d = 0.0035, 0.0022
+        rr = taper(z_cap, z_fl0, z_fl1, r0, r1, 0.022 * sb)
+        rows += [(z_cap - w / 2, rr, 1.0, 0.0, 0.0), (z_cap, rr, 1.0, 0.0, d), (z_cap + w / 2, rr, 1.0, 0.0, 0.0)]
     rows.append((zt0, r1, 1.0, 0.0, 0.0))
     for i in range(1, apo + 1):
         t = i / apo
@@ -684,7 +683,7 @@ def doric_column(height, d0, d1, flutes, drums, cap_h, detail, seed=5):
     z_ann0 = z_cap
     flute_half = math.pi / nfl * r1
     neck = [(z_cap - 0.42 * u - 0.03 * i * u, 0.009 * u, 0.006 * u) for i in range(3)]
-    joints = drum_joints(0.0, z_cap, drums, seed)
+    joints = drum_joints(0.0, z_cap, drums)
     rows = shaft_rows(0.0, z_ann0, r0, r1, 0.012 * (d0 / 1.5), joints, flute_half * 0.8, detail,
                       bottom_stop=False, top_stop=True, extra=neck if detail >= 1 else ())
     shaft(g, rows, nfl, 0.0, k, depth, closed_top=True)
