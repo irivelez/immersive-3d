@@ -103,18 +103,23 @@ function frame() {
   return { p, floor }
 }
 
-let last = performance.now(), shown = 0
+let last = performance.now(), shown = -Infinity
+let unread:ReturnType<typeof frame> | undefined
 function tick(now:number) {
   const dt = Math.min(.1, Math.max(0, (now - last) / 1000))
   last = now
   if (walker.advance(controls.sample(dt, now), dt) > 0) dirty = true
   if (dirty) {
     dirty = false
-    const { p, floor } = frame()
-    if (now - shown > 250) {
-      shown = now
-      readout.textContent = `x ${p.x.toFixed(1)} m · y ${p.y.toFixed(1)} m · floor ${floor.toFixed(2)} m · eye ${visitor.eye_height.toFixed(2)} m above it`
-    }
+    unread = frame()
+  }
+  // The readout trails the view by at most a quarter second and settles
+  // on the place where the visitor stopped.
+  if (unread && now - shown > 250) {
+    shown = now
+    const { p, floor } = unread
+    unread = undefined
+    readout.textContent = `x ${p.x.toFixed(1)} m · y ${p.y.toFixed(1)} m · floor ${floor.toFixed(2)} m · eye ${visitor.eye_height.toFixed(2)} m above it`
   }
   requestAnimationFrame(tick)
 }
@@ -152,6 +157,13 @@ const hooks = {
   pose() {
     const p = planFromWeb(pose)
     return { x:p.x, y:p.y, eye:world.floorAt(p.x, p.y) + visitor.eye_height, yaw:pose.yaw, pitch:pose.pitch }
+  },
+  // What a steady frame costs: draw calls and triangles, without the shadow
+  // pass, which runs only when the sun moves between zones.
+  cost() {
+    frame(); frame()
+    const { render, memory } = renderer.info
+    return { calls:render.calls, triangles:render.triangles, geometries:memory.geometries, textures:memory.textures }
   },
   // Draw a fixed view and return the drawing buffer's pixels, bottom row first.
   view(v:View) {
