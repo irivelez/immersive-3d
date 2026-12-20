@@ -53,6 +53,7 @@ PALETTE = {
     "papyrus":          ((0.45, 0.35, 0.22), 0.80, 0.0),
     "papyrus_aged":     ((0.35, 0.25, 0.14), 0.86, 0.0),
     "parchment":        ((0.55, 0.45, 0.32), 0.70, 0.0),   # title tags (sillyboi)
+    "ink":              ((0.022, 0.02, 0.018), 0.45, 0.0), # carbon ink on papyrus: black, a faint sheen
     "leather_red":      ((0.25, 0.06, 0.04), 0.55, 0.0),
     "linen":            ((0.55, 0.50, 0.42), 0.90, 0.0),
     "wool_blue":        ((0.07, 0.12, 0.26), 0.95, 0.0),
