@@ -63,6 +63,11 @@ The field has two parts.
    keeping the explicit beam out of the probes. Extend the indoor aisle field over
    the roof before filtering to avoid bright outdoor probes bleeding through it.
    Probe interpolation is intentionally broader than the sun visibility field.
+   For incident radiance `A + B · ω`, a cosine-weighted face measures
+   `A + ⅔ B · n`. The mean of six faces gives A. Three opposed differences
+   times ¾ give B. Pack the four coefficients in RGBA16F for each colour.
+   The first moment of Henyey–Greenstein is g, so scattering toward the eye
+   samples `A + g B · ray` where the ray points away from the eye.
 
 A separate disc-free Cycles panorama supplies the sky seen through the openings.
 A second camera integrates the tiny disc in 32-bit scene linear values, subtracting
@@ -76,13 +81,46 @@ values. Do not add another output transfer function.
 
 The planar pass draws the static hall without its paving at one third of each screen
 dimension from a reflected camera. Store linear RGBA16F, blur the short axis with
-mips, integrate the long axis with thirteen weighted taps and vary the blend by
-Fresnel and masking. The floor's roughness comes from the GLB. Under-wall sky misses
+mips and integrate the long axis with thirteen weighted taps. The floor's roughness
+comes from the GLB. Under-wall sky misses
 are excluded using the footprint. Air starts at the floor crossing for a mirror ray.
 The real camera then integrates its own path to the paving.
 
-This costs another geometry pass whenever the camera or lighting changes. It keeps
+Three r187 binds its 16 × 16 half-float GGX lookup to the `dfgLUT` uniform.
+Use its roughness and view-angle response for the specular share of each blockout
+dielectric. This approximates the lower-layer attenuation in the
+[Cycles Principled closure](https://github.com/blender/blender/blob/main/intern/cycles/kernel/svm/closure.h#L413-L440).
+Off the floor, sample the probe field half a cell away from the surface using
+the reflected direction. Damping the first moment by roughness squared broadens
+the lobe. This cannot reproduce distinct reflected windows on curved shafts.
+
+The mirror costs another geometry pass whenever the camera or lighting changes. It keeps
 the far opening and columns registered during a walk, including when the reflecting
 objects leave the main frame. It needs no per-bay cubemap downloads. The filter
 approximates roughness and cannot resolve arbitrary relief or general glossy materials.
 A device without float colour targets keeps diffuse lighting and air.
+
+## Streaming
+
+The blockout loads every mesh, the shared sky and fields, and a coarse lightmap
+for each page that has one. The short entrance slab has only its original map.
+Keep at most two page decoders active, or one on coarse pointers. After the
+first frame, refine the nearest page, then others within two bays, one at a time.
+Drop detailed maps more than three bays away. A nearer map can also evict a
+farther one when space is tight. A network failure during refinement leaves the
+preview visible. The explicit `full` capture tier skips previews and these limits.
+
+Automatic mode budgets **additional** RGBA16F texture storage of 96 MiB on desktop
+and 32 MiB on coarse pointers. The latter also skips an individual upgrade over
+12 MB on disk. These are provisional limits, applied before requesting the EXR.
+They exclude the base scene, decode buffers and retained CPU data. Test both
+memory pressure and image stability at page edges on real devices.
+
+The dense version will also need geometric levels of detail. Keep a continuous
+low-detail silhouette and the end window loaded. Prefetch detailed architecture
+one page ahead, swap its mesh and lightmap as a pair and evict both behind the
+visitor. Preserve unique charts for the major columns. Bake shelves as receivers
+and use instanced rolls with shared geometry and materials, per-instance transforms
+and tint, the local irradiance field and a sun visibility lookup. Shelving needs
+denser probes and occlusion checks before that will work inside dark niches.
+The current page contains no runtime rolls, figures or moving shadows.

@@ -15,7 +15,13 @@ studio/farm/run '"$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P st
 ```
 
 The small bake is a smoke test. Keep its results together under `studio/out/`.
-Use the higher quality settings from the [evidence](README.md) to reproduce a comparison.
+The detailed bake uses these settings. Allow for a queue and a longer timeout on
+a shared GPU. In a managed clone the bridge supplies its own timeout.
+
+```sh
+FARM_TIMEOUT=4500 studio/farm/run '"$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$OUT" --focus 1 --focus-size 1536 --size 3072 --page-bays 8 --margin 6 --samples 1536'
+```
+
 A full bake rebuilds the same modules as the review shot, including its portals, sky disc,
 haze and exposure meter. The reference need not be rebaked after viewer-only changes.
 If the material library needs scans, run its studio fetch step for the review preset on the
@@ -58,6 +64,7 @@ plinths. The square clearance is conservative near the round blockout bases.
 These switches leave lighting already integrated by Cycles on the surfaces intact.
 `?capture=1` locks the camera, sets DPR 1, skips the touch overlay and selects full maps
 unless a tier was requested. The diagnostic `window.__bay` object is set after drawing.
+Use `?view=up` to check the shafts from the S6 pose under the original S5 light.
 
 For a static folder use `npm exec -- vite build --config apps/web/vite.bay.config.mjs`.
 Serve `studio/out/web-bay` over HTTP. When there is no manifest the command builds only
@@ -74,12 +81,22 @@ python3 -m unittest studio.bake.test_atlas studio.bake.test_partition
 npm run check
 ```
 
-The capture builds and serves a temporary production folder. To compare a served production folder, replace
-`auto` with the full URL ending in `/bay.html`. Either accepts diagnostic query parameters.
+The capture builds and serves a temporary production folder. To test an existing
+server, replace `auto` with its full URL ending in `/bay.html`. Either accepts query parameters.
 The script checks for a live WebGL 2 context and a 1920 × 1080 drawing buffer, rejects
 browser errors, and saves the browser PNG, exact absolute difference PNG, labelled JPEG
 and metrics JSON. Only the small JPEG belongs in Git. With `BAY_ASSETS` set the test
 suite also walks the actual export and checks progressive refinement.
+
+For the second comparison, change only the pose and lens. An ordinary S6 review
+would meter again and could build a different module set. The exposure below
+holds the measured S5 blockout value to five decimal places. After a lighting or
+geometry change, use the new value in `bay.json`.
+
+```sh
+studio/farm/try S5_reveal review -- --set 'camera.pos=[1.5,58.0,1.6]' --set 'camera.look_at=[-4.5,76.0,30.0]' --set camera.focal=18 --set exposure=-0.62668
+node studio/bake/compare.mjs 'auto?view=up' "$PWD/studio/out/farm/UP_JOB/S5_reveal.jpg" studio/out/clerestory
+```
 
 If local Chromium cannot launch, these lines run inside a farm job. Replace the two IDs
 with jobs still present on that pod. The runner uses temporary project files, verifies
@@ -87,6 +104,7 @@ two pinned Linux archives and never installs system packages.
 
 ```sh
 studio/farm/run 'bash studio/bake/compare-farm.sh /workspace/out/BAKE_JOB /workspace/out/REFERENCE_JOB/S5_reveal.jpg'
+studio/farm/run 'bash studio/bake/compare-farm.sh /workspace/out/BAKE_JOB /workspace/out/UP_JOB/S5_reveal.jpg "?view=up"'
 studio/farm/run 'BAY_ASSETS=/workspace/out/BAKE_JOB bash studio/bake/compare-farm.sh --check'
 ```
 
