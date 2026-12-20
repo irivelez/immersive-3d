@@ -466,8 +466,9 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
     top = (centre[0], centre[1], H)
     taken = []
     for k, (x, side, pulled) in enumerate(seats):
-        if pulled or rng.random() > 0.62:
-            continue
+        last = k == len(seats) - 1
+        if pulled or (rng.random() > 0.8 and not (lamp and last and not taken)):
+            continue            # at a lamp, someone has been reading: at least one roll lies open
         mesh, span, height = rng.choice(kit.open_rolls)
         y = side * (W / 2 - height / 2 - rng.uniform(0.03, 0.07))
         x += rng.uniform(-0.05, 0.05)
