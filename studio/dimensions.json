@@ -76,8 +76,19 @@
     "podium_height": 2.4,
     "step_rise": 0.15,
     "step_tread": 0.42,
-    "porch_columns": 8,
-    "forecourt": { "width": 64.0, "depth": 48.0 }
+    "porch_columns": 6,
+    "_porch_columns_note": "Changed from 8 by the approach session (the brief asked it to choose): a hexastyle eustyle front, side bays 6.4 m on axis and an 8.4 m middle bay that clears the 6.2 m door (Vitruvius 3.3.6 after Hermogenes; analogy). Eight columns across 37.8 m leave 4.3 m bays and a middle bay twice as wide.",
+    "porch": { "_label": "Our design; spacing and pediment after Vitruvius (analogy).", "corner_axis": 17.0, "middle_bay": 8.4, "return_bay": 6.4, "pediment_ratio": 0.1111 },
+    "plinth": { "_label": "Invention: the two plinths that flank the flight, red granite on a limestone base.", "width": 4.4, "front": 0.3, "top": 1.9 },
+    "forecourt": { "width": 64.0, "depth": 48.0 },
+    "court": {
+      "_label": "Invention: a low Doric colonnade round the court; the sun-side one is open on both faces (Middle Stoa, Athenian Agora, c. 180 BCE; analogy). width above is between the enclosing wall faces.",
+      "east_side": "open double colonnade",
+      "_east_side_label": "Our design: the east (left, sun-side) court stoa has no back wall; its outer row stands stoa_depth outside the inner row, on the line of the enclosing wall, under one roof.",
+      "stoa_depth": 6.0, "bay": 3.6, "stylobate": 0.3, "fall": 0.003,
+      "column": { "order": "doric", "height": 7.2, "lower_diameter": 0.95, "upper_diameter": 0.76, "flutes": 20, "drums": 5, "base_height": 0.0, "capital_height": 0.45 },
+      "entablature": { "architrave": 0.62, "frieze": 0.68, "cornice": 0.5 }
+    }
   },
 
   "walk": {
@@ -87,7 +98,14 @@
     "bay": 3.6,
     "column": { "order": "doric", "height": 10.4, "lower_diameter": 1.5, "upper_diameter": 1.17, "flutes": 20, "drums": 9, "base_height": 0.0, "capital_height": 0.62 },
     "entablature": { "architrave": 1.0, "frieze": 1.1, "cornice": 1.0 },
-    "ceiling_height": 12.6
+    "ceiling_height": 12.6,
+    "stoa_depth": 7.2,
+    "stylobate": 0.3,
+    "cross_fall": 0.01,
+    "_stoa_note": "Added by the approach session (our design). Each stoa is 7.2 m deep from column axis to back wall; the stoa floors stand two 0.15 m steps above the open middle, which falls 1 in 100 to a central drain.",
+    "east_side": "open double colonnade",
+    "east_outer_row_offset": 7.2,
+    "_east_side_label": "Our design (director's decision; Middle Stoa of the Athenian Agora, open on both faces, is the analogy). The east (left, sun-side) stoa has no back wall: an outer row of the same order and bay stands east_outer_row_offset outside the inner row, under one roof over both rows, so the 14 degree morning sun rakes through both rows and lays column shadows across the walk. The west stoa keeps its back wall with doors."
   },
 
   "kit": {
