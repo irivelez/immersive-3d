@@ -37,7 +37,7 @@ vec3 stoneResponse(vec3 diffuse, vec3 p, vec3 ray, vec3 n) {
   vec2 dfg = texture(dfgLUT, vec2(roughness, cosine)).rg;
   float fresnel = .04 * dfg.x + dfg.y;
   vec3 uvw = (p - minimum) / (maximum - minimum) + halfCell * n;
-  vec3 glossy = incident(uvw, reflect(ray, n) * (1. - roughness * roughness));
+  vec3 glossy = incident(uvw, reflect(ray, n) * (1. - roughness * roughness), false);
   #ifdef PAVING
     if (abs(p.z - planeHeight) < .02 && n.z > .99) {
       vec4 sampleSum = honed(cosine);

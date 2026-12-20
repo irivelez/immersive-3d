@@ -43,18 +43,31 @@ vec3 background(vec3 viewRay) {
   return colour;
 }
 
+// A linear lobe can become negative looking away from a bright opening.
+// Fit a positive Henyey–Greenstein lobe with the measured mean and first
+// moment. For radiance A + B.w the mean direction is B / (3 A). Convolving
+// two HG lobes multiplies their moments, without changing total energy.
+float scatterProbe(vec4 field, vec3 ray) {
+  vec3 moment = field.yzw / max(3. * field.x, 1e-5);
+  moment *= inversesqrt(max(1., dot(moment, moment)));
+  vec3 axis = moment * g;
+  float h2 = dot(axis, axis);
+  float d = 1. + h2 - 2. * dot(axis, ray);
+  return field.x * (1. - h2) * inversesqrt(d) / d;
+}
+
 // Integrate a broad lobe against the first angular moments of each colour.
 // Clamp each depth slice to its own centres before trilinear filtering.
-vec3 incident(vec3 uvw, vec3 moment) {
+vec3 incident(vec3 uvw, vec3 direction, bool scatter) {
   if (probeDepth == 0.) return textureLod(ambient, uvw, 0.).rgb;
-  vec4 kernel = vec4(1., moment);
   float edge = .5 / probeDepth;
   float z = clamp(uvw.z, edge, 1. - edge);
-  vec3 incoming;
-  incoming.r = dot(textureLod(ambient, vec3(uvw.xy, z / 3.), 0.), kernel);
-  incoming.g = dot(textureLod(ambient, vec3(uvw.xy, (z + 1.) / 3.), 0.), kernel);
-  incoming.b = dot(textureLod(ambient, vec3(uvw.xy, (z + 2.) / 3.), 0.), kernel);
-  return max(vec3(0.), incoming);
+  vec4 red = textureLod(ambient, vec3(uvw.xy, z / 3.), 0.);
+  vec4 green = textureLod(ambient, vec3(uvw.xy, (z + 1.) / 3.), 0.);
+  vec4 blue = textureLod(ambient, vec3(uvw.xy, (z + 2.) / 3.), 0.);
+  if (scatter) return vec3(scatterProbe(red, direction), scatterProbe(green, direction), scatterProbe(blue, direction));
+  vec4 kernel = vec4(1., direction);
+  return max(vec3(0.), vec3(dot(red, kernel), dot(green, kernel), dot(blue, kernel)));
 }
 
 // Clip the march to the studio's haze box even when the ray ends on sky.
@@ -76,7 +89,7 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   vec3 segmentT = exp(-extinction * (path / float(intervals)));
   for (int i = 0; i < intervals; ++i) {
     vec3 p = start + ray * (path * (float(i) + .5) / float(intervals));
-    vec3 incoming = incident((p - minimum) / (maximum - minimum), ray * g);
+    vec3 incoming = incident((p - minimum) / (maximum - minimum), ray, true);
     result += trans * (1. - segmentT) * incoming;
     trans *= segmentT;
   }

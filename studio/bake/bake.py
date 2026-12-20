@@ -195,9 +195,16 @@ def bake(args, sc, obj, size, suffix, sources=()):
     settings.color_depth = '16'
     settings.exr_codec = 'ZIP'
     image.save_render(str(args.out / f"light{suffix}.exr"), scene=sc)
+    divisor = preview(sc, image, pixels, args.out / f"preview{suffix}.exr", args.margin)
+    bpy.data.images.remove(image)
+    return divisor
+
+
+def preview(sc, image, pixels, path, margin):
     # Keep a full texel of gutter after the box reduction. No full mip chain
-    # is sampled, so distant bays can never pick up an adjacent island.
-    divisor = min(4, args.margin, max(1, size // 512))
+    # is sampled. Small maps cost less to send once than to request twice.
+    size = image.size[0]
+    divisor = min(4, margin, size // 256) if size >= 1024 else 1
     while size % divisor:
         divisor -= 1
     if divisor > 1:
@@ -206,8 +213,7 @@ def bake(args, sc, obj, size, suffix, sources=()):
         image.scale(small, small)
         image.pixels.foreach_set(coarse.ravel())
         image.update()
-        image.save_render(str(args.out / f"preview{suffix}.exr"), scene=sc)
-    bpy.data.images.remove(image)
+        image.save_render(str(path), scene=sc)
     return divisor
 
 
