@@ -1,6 +1,6 @@
 # Alejandría · Creative brief for the cinematic build
 
-Owner's brief, recorded 2026-12-20. This is the explicit creative brief that [AGENTS.md](../../AGENTS.md) waits for. Where [DIRECTION.md](DIRECTION.md), [autonomous-production.md](autonomous-production.md), [CONTRACT.md](CONTRACT.md) or [cinematography.md](cinematography.md) conflict with it, this brief wins. Their engineering detail (navigation, input, accessibility, sound clocks, evidence policy) still applies unless a section below replaces it.
+Owner's brief, recorded 2026-12-20. Where [DIRECTION.md](DIRECTION.md), [CONTRACT.md](CONTRACT.md) or [cinematography.md](cinematography.md) conflict with it, this brief wins. Their engineering detail (navigation, input, accessibility, sound clocks, evidence policy) still applies unless a section below replaces it.
 
 ## The outcome
 
