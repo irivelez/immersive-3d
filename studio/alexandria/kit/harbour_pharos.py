@@ -249,9 +249,10 @@ def build(ctx, coll, base):
     _islet(coll, base, sea_drop, detail, ctx.seed + 3)
 
     # proportions as fractions of the height (Thiersch in outline; our invention in detail)
-    podium = 0.055 * height                          # about 6 m
-    lower = 0.50 * height                            # about 55 m
-    middle = 0.245 * height                          # about 27 m
+    # the podium ends on a course line, so every setback above meets a bed joint of the stone
+    podium = round((base[2] + 0.055 * height) / COURSE) * COURSE - base[2]   # about 6 m
+    lower = round(0.50 * height / BAND) * BAND       # about 55 m in bands of four courses
+    middle = round(0.245 * height / BAND) * BAND     # about 27 m
     z = podium
 
     # the walled platform
@@ -269,7 +270,7 @@ def build(ctx, coll, base):
     trim = Mesher()
     door_band = 4
     top, w_top = _lower_tier(walls, z, lower, half, half * 0.88, 2, door_band, rng, detail)
-    door_z = z + (door_band) * (lower / max(1, round(lower / BAND)))
+    door_z = z + door_band * BAND
     # cornice and terrace of the first tier
     trim.prism(4, w_top + 0.75, w_top + 0.75, top, top + 0.55, rot=0.0)
     trim.prism(4, w_top + 0.35, w_top + 0.75, top - 0.45, top, rot=0.0, caps=False)
@@ -348,6 +349,6 @@ def build(ctx, coll, base):
                    cy=0.6 * math.sin(a), rot=a, flat=False)
     lib.add("pharos_fire", fire.mesh("pharos_fire", materials.get("flame")), coll, loc=base, rot=(0.0, 0.0, YAW))
 
-    _ramp(coll, base, door_z, (-1.0, 0.0, 0.0), half - (half - w_top) * door_band / 22.0, 78.0, detail)
+    _ramp(coll, base, door_z, (-1.0, 0.0, 0.0), half - (half - w_top) * door_band / max(1, round(lower / BAND) - 1), 78.0, detail)
     print(f"[harbour] Pharos: {height:.0f} m to the statue's head; podium {podium:.1f}, square tier "
           f"{lower:.1f}, octagon {middle:.1f}, lantern top {base[2] + z:.1f} m")
