@@ -11,7 +11,7 @@ import { Box3, DataUtils, LoadingManager, Vector3 } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { default as dimensions } from '../dimensions.json' with { type: 'json' }
+import dimensions from '../dimensions.json' with { type: 'json' }
 
 const { hall } = dimensions
 const warnings = [], errors = []
@@ -59,6 +59,9 @@ function verifyTexture(key, buffer, bake) {
 }
 
 async function verifyGeometry(buffer, expected) {
+  const header = new DataView(buffer)
+  requireValid(header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 &&
+    header.getUint32(8, true) === buffer.byteLength, 'Expected a complete glTF 2.0 binary')
   const manager = new LoadingManager().setURLModifier(() => { throw new Error('Expected a self-contained GLB') })
   const gltf = await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, '')
   const primitives = gltf.parser.json.meshes.flatMap(m => m.primitives)
@@ -146,7 +149,10 @@ async function verifyGeometry(buffer, expected) {
   if (extent.x < clearWidth - .05 || extent.z < hall.length - .05) warnings.push('Check floor coverage of the walkable hall')
   return {
     materials, triangles, collapsed, inverted, collapsedUV, uvMin, uvMax, maxBoundsError,
-    floorMetres: { width: extent.x, length: extent.z, clearWidth, clearLength: hall.length },
+    floorMetres: {
+      width: extent.x, length: extent.z, clearWidth, clearLength: hall.length,
+      outerWidth: clearWidth + 2 * hall.wall_thickness, outerLength: hall.length + 2 * hall.wall_thickness,
+    },
     bytes: [...buffers].reduce((sum, attr) => sum + attr.array.byteLength, 0),
   }
 }
@@ -156,10 +162,14 @@ async function verify(dir) {
   const manifest = await readFile(join(dir, 'bay.json'))
   const bake = JSON.parse(manifest)
   requireValid(bake.schema === 1 && bake.assets.mesh && bake.assets.light, 'Unknown or incomplete bay manifest')
+  for (const key of ['sky', 'lut', 'ambient', 'visibility']) {
+    if (!bake.assets[key]) warnings.push(`Missing ${key} asset required by the full viewer`)
+  }
   let downloadBytes = manifest.byteLength, geometry
   const textures = {}
   for (const [key, asset] of Object.entries(bake.assets)) {
     requireValid(/^[a-z0-9-]+\.(glb|exr|bin)$/.test(asset.file), `${key}: invalid file name`)
+    requireValid(asset.source && asset.license, `${key}: missing asset source or license`)
     const bytes = await readFile(join(dir, asset.file))
     requireValid(bytes.byteLength === asset.bytes, `${asset.file}: byte count mismatch`)
     requireValid(createHash('sha256').update(bytes).digest('hex') === asset.sha256, `${asset.file}: SHA-256 mismatch`)

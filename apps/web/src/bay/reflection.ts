@@ -14,11 +14,14 @@ export function reflectionPass(renderer: WebGLRenderer, enabled: boolean) {
   }) : null
   const floors: Mesh[] = []
   const mirror = new PerspectiveCamera()
-  const level = dimensions.hall.floor_level
+  const { hall } = dimensions
+  const level = hall.floor_level
+  const width = hall.nave_width / 2 + hall.aisle_width
   const flip = new Matrix4().makeScale(1, -1, 1)
   const reflect = flip.clone().setPosition(0, 2 * level, 0)
   const screen = new Vector2()
   const uniforms = {
+    floorMin: { value: [-width, 0] }, floorMax: { value: [width, hall.length] },
     mirrored: { value: false }, planeHeight: { value: level },
     reflectionEnabled: { value: !!target }, reflected: { value: target?.texture ?? null },
     viewport: { value: screen }, mirrorFocal: { value: 0 },

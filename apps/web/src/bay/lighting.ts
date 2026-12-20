@@ -74,9 +74,19 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
       }`,
     fragmentShader: lighting + `
       varying vec3 direction;
+      uniform vec2 floorMin;
+      uniform vec2 floorMax;
       void main() {
         vec3 ray = studio(normalize(direction));
-        if (mirrored && ray.z <= 0.) discard;
+        if (mirrored) {
+          vec3 eye = studio(cameraPosition);
+          // The reflected camera sits below the slab. Its rays can miss the
+          // base of a wall and see exterior sky through the removed floor.
+          // Leave those samples transparent so the gloss filter ignores them.
+          if (ray.z <= 0.) discard;
+          vec2 hit = eye.xy + ray.xy * ((planeHeight - eye.z) / ray.z);
+          if (any(lessThan(hit, floorMin)) || any(greaterThan(hit, floorMax))) discard;
+        }
         gl_FragColor = vec4(display(aerial(background(ray), studio(cameraPosition), ray, 500.)), 1.);
       }`,
   }))
