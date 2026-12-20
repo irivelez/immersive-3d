@@ -1040,9 +1040,9 @@ def main():
         lib_coll.objects.link(lo)
         lo_tris = sum(len(p.vertices) - 2 for p in lo.data.polygons)
         summary.append(f"{fid}: {tris} tris (lo {lo_tris}), clipping {report}")
-        studio_render(fig, OUT / f"close_{fid}.jpg")
-        # hide the library objects from later sims and renders
+        # hide the library objects from the close render (only its three views) and later ones
         fig.hide_render = lo.hide_render = True
+        studio_render(fig, OUT / f"close_{fid}.jpg")
     for fig in lib_coll.objects:
         fig.hide_render = False
     (OUT / "summary.txt").write_text("\n".join(summary) + "\n")
