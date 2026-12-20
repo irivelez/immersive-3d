@@ -39,7 +39,7 @@
     "sun": "hall",
     "haze": 0.003,
     "haze_anisotropy": 0.35,
-    "camera": { "pos": [1.4, 4.0, 1.6], "look_at": [1.4, 95.0, 1.6], "focal": 21.0, "shift_y": 0.13 },
+    "camera": { "pos": [1.4, 4.0, 1.6], "look_at": [1.4, 95.0, 1.6], "focal": 24.0, "shift_y": 0.13 },
     "exposure_bias": -1.0
   },
   "S6_looking_up": {
