@@ -48,7 +48,7 @@ def coffer(wx, wy, depth, rib, detail):
             part.face([a[j], b[j], b[k], a[k]], "cedar")
     part.face(built[-1][::-1], "cedar")
     if detail >= 2:
-        rosette(part, depth, min(hx, hy) - r - 0.36)
+        rosette(part, depth, min(0.42, min(hx, hy) - r - 0.36))
     return part.mesh(name)
 
 

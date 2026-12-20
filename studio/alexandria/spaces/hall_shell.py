@@ -258,7 +258,11 @@ def aisle_wall(ctx, coll, g, side):
     # gallery decks, edge beams and joists; a plinth course at the foot of each gallery storey
     for level in g.levels:
         part.box(face, face + 0.05, 0.0, g.L, level - 0.004, level + 0.22, "marble_white")
-        part.box(face, face + g.deep - 0.15, 0.0, g.L, level - DECK, level, "cedar", skip="x")
+        boards = ctx.detail >= 1
+        part.box(face, face + g.deep - 0.15, 0.0, g.L, level - DECK, level - (0.006 if boards else 0.0), "cedar",
+                 skip="x")
+        if boards:
+            deck_boards(part, face, face + g.deep - 0.30, 0.0, g.L, level, key=int(level))
         part.box(face + g.deep - 0.30, face + g.deep, 0.0, g.L, level - DECK - BEAM, level + 0.10, "cedar")
         if ctx.detail >= 1:
             for k in range(g.bays):
@@ -288,6 +292,28 @@ def aisle_wall(ctx, coll, g, side):
         for z0, z1 in spans:
             mesh = niche_frame(y1 - y0, z1 - z0, z0 > g.sill + 1e-3, ctx.detail)
             lib.add(f"niche_frame_{name[-1]}_{b:02d}_{z0:.1f}", mesh, coll, loc=(x, (y0 + y1) / 2, z0), rot=rot)
+
+
+def deck_boards(part, x0, x1, y0, y1, z, key=0):
+    """Cedar planks along the gallery, about 0.24 m wide and 3 to 5 m long with staggered
+    butt joints, each a chamfered tile so the joints are real."""
+    xy = frame((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    n = max(1, round((x1 - x0) / 0.24))
+    width = (x1 - x0) / n
+    for i in range(n):
+        a0, a1 = x0 + i * width, x0 + (i + 1) * width
+        y = y0 - masonry.jitter(i, key, 5) * 4.0
+        j = 0
+        while y < y1:
+            length = 3.0 + 2.0 * masonry.jitter(i, j, key, 6)
+            b0, b1 = max(y, y0), min(y + length, y1)
+            if b1 - b0 > 0.3:
+                part.current_rand = masonry.jitter(i, j, key, 7)
+                part.tile(xy, min(a0, a1), max(a0, a1), b0, b1, 0.004, "cedar",
+                          lift=0.0015 * part.current_rand)
+            y += length
+            j += 1
+    part.current_rand = 0.0
 
 
 def pilaster(height, detail):
@@ -395,7 +421,17 @@ def balustrade_panel(length, detail):
     part = Part(name)
     h = BALUSTRADE
     part.box(-0.07, 0.07, -0.07, 0.07, 0.0, h + 0.04, "wood_dark")            # post
-    part.box(-0.075, 0.075, 0.07, length - 0.07, h - 0.10, h, "wood_dark")    # hand rail
+    if detail:
+        part.box(-0.085, 0.085, -0.085, 0.085, h + 0.04, h + 0.075, "wood_dark")   # cap
+        part.box(-0.05, 0.05, -0.05, 0.05, h + 0.075, h + 0.10, "wood_dark")
+        # hand rail: a rounded section, swept along the panel
+        yz = frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))       # normal -y: e = -y
+        rail = [(-0.06, h - 0.10), (0.06, h - 0.10), (0.06, h - 0.07), (0.075, h - 0.055), (0.075, h - 0.03),
+                (0.055, h - 0.006), (0.0, h + 0.004), (-0.055, h - 0.006), (-0.075, h - 0.03),
+                (-0.075, h - 0.055), (-0.06, h - 0.07)]
+        part.prism(yz, rail, -(length - 0.07), -0.07 + 0.0, "wood_dark", smooth=True)
+    else:
+        part.box(-0.075, 0.075, 0.07, length - 0.07, h - 0.10, h, "wood_dark")    # hand rail
     part.box(-0.05, 0.05, 0.07, length - 0.07, 0.0, 0.08, "wood_dark")        # bottom rail
     y0, y1, z0, z1 = 0.07, length - 0.07, 0.08, h - 0.10
     spacing = 0.27 if detail else 0.42
@@ -505,10 +541,10 @@ def stair_mesh(g, detail):
     part.box(b0, a1, up_y0, up_y1, second - 0.16, second, "cedar")
     part.box(b0, a1, up_y1 - 0.2, up_y1, second - 0.46, second - 0.16, "cedar")   # bridge beam
     # posts down to the floor
-    for y in (0.12, land_lo - 0.1):
-        part.box(b0, b0 + 0.18, y - 0.09, y + 0.09, -0.004, first - 0.16, "wood_dark")
+    for y in (0.14, land_lo - 0.14):
+        part.box(b0, b0 + 0.24, y - 0.12, y + 0.12, -0.004, first - 0.16, "wood_dark")
     for y in (up_y0 + 0.1, up_y1 - 0.1):           # outside the second flight's footprint
-        part.box(b0 - 0.18, b0, y - 0.09, y + 0.09, -0.004, second - 0.16, "wood_dark")
+        part.box(b0 - 0.24, b0, y - 0.12, y + 0.12, -0.004, second - 0.16, "wood_dark")
     # rails on the open sides
     rail = 0.95
     part.bar((b0 + 0.05, land_lo, first + rail), (b0 + 0.05, up_y0, second + rail), 0.07, 0.09,
