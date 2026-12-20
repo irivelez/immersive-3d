@@ -4,6 +4,7 @@ uniform highp sampler3D ambient;
 uniform sampler2D shadowHeight;
 uniform sampler2D sky;
 uniform float exposure;
+uniform float probeDepth;
 uniform vec3 lutRange;
 uniform vec3 sun;
 uniform vec3 solarIrradiance;
@@ -42,6 +43,20 @@ vec3 background(vec3 viewRay) {
   return colour;
 }
 
+// HG's first moment is g. Project the RGB probe lobes into the view
+// direction, clamping latitude to the centres of the outer volume cells.
+vec3 incident(vec3 uvw, vec3 ray) {
+  if (probeDepth == 0.) return textureLod(ambient, uvw, 0.).rgb;
+  vec4 kernel = vec4(1., ray * g);
+  float edge = .5 / probeDepth;
+  float z = clamp(uvw.z, edge, 1. - edge);
+  vec3 incoming;
+  incoming.r = dot(textureLod(ambient, vec3(uvw.xy, z / 3.), 0.), kernel);
+  incoming.g = dot(textureLod(ambient, vec3(uvw.xy, (z + 1.) / 3.), 0.), kernel);
+  incoming.b = dot(textureLod(ambient, vec3(uvw.xy, (z + 2.) / 3.), 0.), kernel);
+  return max(vec3(0.), incoming);
+}
+
 // Clip the march to the studio's haze box even when the ray ends on sky.
 vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   if (!airEnabled) return surface;
@@ -55,13 +70,13 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   vec3 start = origin + ray * a;
   vec3 result = surface * exp(-extinction * path);
 
-  // Omnidirectional sky and indirect bounce, sampled at a lower frequency.
+  // Broad sky and indirect bounce, sampled at a lower frequency.
   const int intervals = 8;
   vec3 trans = vec3(1.);
   vec3 segmentT = exp(-extinction * (path / float(intervals)));
   for (int i = 0; i < intervals; ++i) {
     vec3 p = start + ray * (path * (float(i) + .5) / float(intervals));
-    vec3 incoming = textureLod(ambient, (p - minimum) / (maximum - minimum), 0.).rgb;
+    vec3 incoming = incident((p - minimum) / (maximum - minimum), ray);
     result += trans * (1. - segmentT) * incoming;
     trans *= segmentT;
   }

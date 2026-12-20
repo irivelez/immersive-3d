@@ -50,7 +50,8 @@ function verifyTexture(key, buffer, bake, atlas) {
     const ambient = key === 'ambient'
     const size = ambient ? bake.volume.gridSize : bake.volume.shadowSize
     const stride = ambient ? 4 : 1
-    requireValid(bytes === size.reduce((a, b) => a * b) * stride * 2, `${key}: grid size mismatch`)
+    const bands = ambient ? bake.volume.bands ?? 1 : 1
+    requireValid(bytes === size.reduce((a, b) => a * b) * stride * 2 * bands, `${key}: grid size mismatch`)
     const peak = halfFloatPeak(new Uint16Array(buffer), stride)
     if (ambient) requireValid(peak > 0, 'Black ambient field')
   } else {

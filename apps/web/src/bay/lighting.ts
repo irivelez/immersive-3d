@@ -20,7 +20,7 @@ export interface Bake {
   solar: { irradiance: XYZ, angularDiameter: number }
   volume: {
     minimum: XYZ, maximum: XYZ, low: [number, number], span: [number, number],
-    shadowSize: [number, number], gridSize: XYZ,
+    shadowSize: [number, number], gridSize: XYZ, bands?: 3,
   }
   haze: { density: number, anisotropy: number, colour: XYZ }
   pages?: Page[]
@@ -42,7 +42,8 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     data(assets.lut), data(assets.visibility), data(assets.ambient),
   ])
   const agx = new Data3DTexture(new Uint8Array(table), lut.size, lut.size, lut.size)
-  const ambient = new Data3DTexture(new Uint16Array(probes), ...volume.gridSize)
+  const [nx, ny, nz] = volume.gridSize
+  const ambient = new Data3DTexture(new Uint16Array(probes), nx, ny, nz * (volume.bands ?? 1))
   ambient.type = HalfFloatType
   const shadowHeight = new DataTexture(new Uint16Array(shadow), ...volume.shadowSize, RedFormat, HalfFloatType)
   shadowHeight.needsUpdate = true
@@ -53,6 +54,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     map.needsUpdate = true
   }
   const shared = {
+    probeDepth: { value: volume.bands ? nz : 0 },
     ...reflection.uniforms,
     agx: { value: agx }, ambient: { value: ambient }, sky: { value: sky }, shadowHeight: { value: shadowHeight },
     exposure: { value: 2 ** bake.exposure }, lutRange: { value: [lut.low, lut.high, lut.size] },

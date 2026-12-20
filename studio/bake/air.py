@@ -98,7 +98,7 @@ def ambient(sc, bounds, out):
     sky = next(n for n in sc.world.node_tree.nodes if n.type == 'TEX_SKY')
     saved = sc.cycles.samples, sky.sun_disc
     sc.cycles.samples = max(128, min(sc.cycles.samples, 512))
-    field = np.zeros((count[2], count[1], count[0], 3), dtype=np.float32)
+    field = np.zeros((count[2], count[1], count[0], 6, 3), dtype=np.float32)
     try:
         for component in ("INDIRECT", "DIRECT"):
             sky.sun_disc = component == "INDIRECT" and saved[1]
@@ -106,7 +106,7 @@ def ambient(sc, bounds, out):
                                 margin=0, use_clear=True, use_selected_to_active=False)
             rgba = np.empty(int(count.prod() * 6 * 4), dtype=np.float32)
             image.pixels.foreach_get(rgba)
-            field += rgba.reshape(*field.shape[:3], 6, 4)[..., :3].mean(axis=3)
+            field += rgba.reshape(*field.shape[:3], 6, 4)[..., :3]
     finally:
         sc.cycles.samples, sky.sun_disc = saved
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -126,8 +126,16 @@ def ambient(sc, bounds, out):
         before = np.maximum(np.arange(field.shape[axis]) - 1, 0)
         after = np.minimum(np.arange(field.shape[axis]) + 1, field.shape[axis] - 1)
         field = .5 * field + .25 * (field.take(before, axis) + field.take(after, axis))
-    volume = np.ones((*field.shape[:3], 4), dtype='<f2')
-    volume[..., :3] = field
+    # Correct the first angular moment of the cosine-weighted probe faces.
+    # For L(w) = A + B.w, the irradiance/pi on a face n is A + 2/3 B.n.
+    # Face order is lib.Boxes, -Z +Z -Y +X +Y -X. Pack one RGBA volume
+    # per colour, with (A, B.x, B.y, B.z) in each texel.
+    mean = field.mean(axis=3)
+    moments = [mean]
+    for plus, minus in ((3, 5), (4, 2), (1, 0)):
+        moments.append(.75 * (field[..., plus, :] - field[..., minus, :]))
+    volume = np.stack(moments, axis=-1).transpose(3, 0, 1, 2, 4).astype('<f2')
     volume.tofile(out / "ambient.bin")
-    print(f"[air] {count} probes, radiance percentiles {np.percentile(field, [10, 50, 90])}", flush=True)
+    print(f"[air] {count} probes, radiance percentiles {np.percentile(mean, [10, 50, 90])}", flush=True)
     bounds["gridSize"] = count.tolist()
+    bounds["bands"] = 3
