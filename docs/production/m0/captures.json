@@ -1,12 +1,12 @@
 {
-  "commit": "6d0d94b",
+  "commit": "26599a7",
   "browser": "Chromium 160.0.8195.19 (Playwright headless shell, SwiftShader software GL)",
   "viewport": {
     "width": 1920,
     "height": 1080
   },
   "deviceScaleFactor": 1,
-  "date": "2026-12-20T22:40:05.572Z",
+  "date": "2026-12-20T22:48:29.315Z",
   "records": [
     {
       "file": "1-quay.png",
@@ -28,7 +28,7 @@
         "yaw": 0,
         "pitch": 0.037302523758612274
       },
-      "ms": 784
+      "ms": 891
     },
     {
       "file": "2-walk.png",
@@ -50,7 +50,7 @@
         "yaw": -0.010256050641667055,
         "pitch": 0.03075790936019048
       },
-      "ms": 893
+      "ms": 917
     },
     {
       "file": "3-forecourt.png",
@@ -72,14 +72,14 @@
         "yaw": 0.21627485588125916,
         "pitch": 0.21724075736335127
       },
-      "ms": 707
+      "ms": 672
     },
     {
       "file": "4-threshold.png",
       "station": "threshold",
       "title": "Threshold, looking into the hall",
       "fov": 60,
-      "bytes": 143466,
+      "bytes": 143440,
       "grey": true,
       "levels": 256,
       "buffer": [
@@ -94,7 +94,7 @@
         "yaw": -0.0072991404436972005,
         "pitch": 0.07963446089028012
       },
-      "ms": 801
+      "ms": 724
     },
     {
       "file": "5-mid-hall.png",
@@ -116,7 +116,7 @@
         "yaw": 0,
         "pitch": 0.08945200370051458
       },
-      "ms": 850
+      "ms": 662
     }
   ]
 }
