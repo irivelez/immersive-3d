@@ -71,6 +71,17 @@ def porch_axes():
     return sorted([-x for x in xs] + xs)
 
 
+def reach(mesh, spec, width):
+    """(half width across the run, height) of an entablature mesh from the orders kit, so
+    the pediment and the roofs sit on whatever cornice that kit draws. Falls back to the
+    spec when the mesh is empty."""
+    xs = [abs(v.co.x) for v in mesh.vertices]
+    zs = [v.co.z for v in mesh.vertices]
+    if not xs:
+        return width / 2 + 0.45, spec.architrave + spec.frieze + spec.cornice
+    return max(xs), max(zs)
+
+
 def porch_edge(at):
     """y of the front edge of the porch floor (the top riser)."""
     ap = D.approach
@@ -180,15 +191,20 @@ def porch(ctx, coll, at):
     lib.add("porch_antae", b.mesh(), coll)
 
     # pediment: tympanum, raking cornices with their sima, acroterion bases
-    half = corner + w / 2 + 0.45                 # end of the horizontal cornice
+    cornice, height = reach(front, ent, w)
+    half = corner + cornice                      # end of the horizontal cornice
     rise = 2 * half * p.pediment_ratio
     slope = rise / half
-    zb = ent.top
-    yf = y0 - w / 2 - 0.6                        # front of the raking cornice
+    zb = top + height
+    yf = y0 - cornice - 0.15                     # front of the raking sima; its corona aligns with the cornice
     face = y0 - w / 2 + 0.3                      # tympanum, set back behind the frieze
     t = 1.15                                     # raking cornice, vertical depth
     ped = Builder("porch_pediment", seed=12).use(MARBLE)
     ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, zb + rise - 0.2 * slope)], "y", face, wall)
+    # the straight runs leave the front corners of the cornice open: close them
+    for s in (-1, 1):
+        ped.block().box(s * (corner + w / 2), s * half, y0 - cornice, y0 + w / 2,
+                        top + ent.architrave + ent.frieze, zb)
 
     def under(x):  # underside of the raking cornice
         return zb + (half - abs(x)) * slope
@@ -387,7 +403,8 @@ def forecourt(ctx, coll, at):
         lib.add(f"court_entablature_{tag}", run_ent, coll, loc=(x, y_n, z_sty + col.height))
 
     e = court.entablature
-    eave = z_sty + col.height + e.architrave + e.frieze + e.cornice
+    cornice, height = reach(run_ent, e, w)
+    eave = z_sty + col.height + height
     st = Builder("forecourt_stoas", seed=32)
     for s in (-1, 1):
         st.use(ASHLAR)
@@ -424,7 +441,7 @@ def forecourt(ctx, coll, at):
     # roofs, ceilings and antefixes
     st.use("terracotta")
     pitch = 15.0
-    over = w / 2 + 0.45 + 0.3
+    over = cornice + 0.3
     for x0, x1 in ((axis - over, half + 1.2), (-axis + over, -half - over)):
         gable(st, x0, x1, y_n - 0.9, y_s, eave + 0.02, pitch)
     st.use(ASHLAR)
@@ -577,13 +594,14 @@ def walk(ctx, coll, at):
     col = W.column
     e = W.entablature
     w = col.upper_diameter * 1.1
-    eave = z_sty + col.height + e.architrave + e.frieze + e.cornice
     rng = random.Random(ctx.seed * 17 + 9)
 
     doric = orders.column_mesh(col, "doric", detail)
     n = round(W.length / W.bay)
     ys = [y_n + (k + 0.5) * W.bay for k in range(n)]
     run_ent = orders.entablature_mesh(W.length, e, width=w, style="doric", detail=detail)
+    cornice, height = reach(run_ent, e, w)
+    eave = z_sty + col.height + height
     for tag, x in (("L", -ax), ("R", ax), ("O", -outer)):
         for k, y in enumerate(ys):
             lib.add(f"walk_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
@@ -664,7 +682,7 @@ def walk(ctx, coll, at):
 
     # roofs, ceilings, end walls, antefixes
     pitch = 15.0
-    over = w / 2 + 0.45 + 0.3
+    over = cornice + 0.3
     spans = ((ax - over, outer + 1.2), (-ax + over, -outer - over))
     st.use("terracotta")
     for x0, x1 in spans:
