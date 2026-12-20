@@ -48,6 +48,7 @@ def build(ctx):
     for side in (-1, 1):
         aisle_wall(ctx, coll, g, side)
     galleries(ctx, coll, g)
+    stairs(ctx, coll, g)
     nave_ceiling(ctx, coll, g)
     aisle_ceilings(ctx, coll, g)
     end_walls(ctx, coll, g)
@@ -280,6 +281,11 @@ def aisle_wall(ctx, coll, g, side):
         for k in range(1, g.bays):
             lib.add(f"console_{name[-1]}_{level:.0f}_{k:02d}", console_mesh, coll,
                     loc=(x, k * g.bay, level - DECK - BEAM), rot=rot)
+    # a moulded frame round every storey of recesses: jambs and a sill nosing
+    for b, (y0, y1, spans) in enumerate(layout):
+        for z0, z1 in spans:
+            mesh = niche_frame(y1 - y0, z1 - z0, z0 > g.sill + 1e-3, ctx.detail)
+            lib.add(f"niche_frame_{name[-1]}_{b:02d}_{z0:.1f}", mesh, coll, loc=(x, (y0 + y1) / 2, z0), rot=rot)
 
 
 def pilaster(height, detail):
@@ -298,6 +304,25 @@ def pilaster(height, detail):
         part.box(0.0, 0.135, -w - 0.015, w + 0.015, height - 0.42, height - 0.36, "marble_white", skip="x")
     part.box(0.0, 0.15, -w - 0.03, w + 0.03, height - 0.34, height - 0.16, "marble_white", skip="x")
     part.box(0.0, 0.20, -w - 0.08, w + 0.08, height - 0.16, height, "marble_white", skip="x")
+    return part.mesh(name)
+
+
+def niche_frame(width, height, sill, detail):
+    """The frame of one storey of roll cupboards, against a wall face at x = 0, projecting +x,
+    centred on y = 0, from the recess sill (z = 0) to its head: a fascia and a bead on each
+    jamb, and on the upper storeys a sill nosing (the ground storey sits on the dado crown)."""
+    name = f"AX_niche_frame_{width:.2f}_{height:.2f}_{int(sill)}_d{detail}"
+    mesh = bpy.data.meshes.get(name)
+    if mesh is not None:
+        return mesh
+    part = Part(name)
+    half = width / 2
+    for s in (-1, 1):
+        part.box(0.0, 0.035, s * half, s * (half + 0.17), 0.0, height, "marble_white", skip="x")
+        if detail:
+            part.box(0.0, 0.06, s * half, s * (half + 0.045), 0.0, height, "marble_white", skip="x")
+    if sill:
+        part.box(0.0, 0.07, -half - 0.20, half + 0.20, -0.10, 0.0, "marble_white", skip="x")
     return part.mesh(name)
 
 
@@ -334,9 +359,12 @@ def galleries(ctx, coll, g):
     post = balustrade_post()
     count = round(g.L / panel_len)
     edge = g.inner - g.deep + 0.15
+    gaps = stair_gaps(g, panel_len, count)
     for side in (-1, 1):
         for level in g.levels:
             for i in range(count):
+                if (level, i) in gaps:
+                    continue
                 lib.add(f"balustrade_{side:+d}_{level:.0f}_{i:03d}", panel, coll,
                         loc=(side * edge, i * panel_len, level + 0.10))
             lib.add(f"balustrade_post_{side:+d}_{level:.0f}", post, coll, loc=(side * edge, g.L, level + 0.10))
@@ -398,6 +426,99 @@ def balustrade_panel(length, detail):
                 pb = (0.0, ya + (yb - ya) * hi, za + (zb - za) * hi)
                 part.bar(pa, pb, width, width, (1.0, 0.0, 0.0), "bronze")
             c += step
+    return part.mesh(name)
+
+
+# --------------------------------------------------------------------------------------
+# Stairs: a timber stair tower at each end of each aisle
+# --------------------------------------------------------------------------------------
+STAIR_WIDTH = 1.30
+STAIR_TREAD = 0.25
+
+
+def stair_gaps(g, panel_len, count):
+    """(gallery level, balustrade panel) left open where a stair lands, at both ends."""
+    first, second = g.levels
+    low = 0                                     # the landing of the first flight
+    high = round(stair_reach(g) / panel_len)    # the bridge onto the upper gallery
+    return {(first, low), (first, count - 1 - low), (second, high), (second, count - 1 - high)}
+
+
+def stair_reach(g):
+    """y of the upper landing's near edge: the second flight's run past the lower landing."""
+    panel = g.bay / 4
+    run = (g.levels[1] - g.levels[0]) / 0.206 * STAIR_TREAD
+    return panel * math.ceil((panel + run) / panel) - panel
+
+
+def stairs(ctx, coll, g):
+    """Two straight flights side by side in the end bay of each aisle: floor to the first
+    gallery along the gallery edge, then the first gallery to the second beside it, landing on
+    a bridge back to the upper gallery. Built for the right aisle at the door end (local x
+    from -2.7 to 0 at the gallery edge, y from the end wall) and mirrored. Our design, after
+    the timber stairs that served the upper storeys of Hellenistic stoas (analogy)."""
+    mesh = stair_mesh(g, ctx.detail)
+    edge = g.inner - g.deep
+    for sx in (-1, 1):
+        for sy in (1, -1):
+            lib.add(f"stair_{sx:+d}_{sy:+d}", mesh, coll, loc=(sx * edge, 0.0 if sy > 0 else g.L, 0.0),
+                    scale=(sx, sy, 1.0))
+
+
+def stair_mesh(g, detail):
+    name = f"AX_stairs_d{detail}"
+    mesh = bpy.data.meshes.get(name)
+    if mesh is not None:
+        return mesh
+    part = Part(name)
+    panel = g.bay / 4
+    first, second = g.levels
+    w = STAIR_WIDTH
+    a0, a1 = -w, 0.0                    # first flight, along the gallery edge
+    b0, b1 = -2 * w - 0.1, -w - 0.1     # second flight, beside it
+    land_lo = panel                     # the lower landing: y 0 .. one balustrade panel
+    up_y0 = stair_reach(g)              # the bridge onto the upper gallery
+    up_y1 = up_y0 + panel
+
+    def flight(x0, x1, y_start, z_start, y_end, z_end):
+        n = max(2, round(abs(z_end - z_start) / 0.205))
+        rise = (z_end - z_start) / n
+        run = (y_end - y_start) / (n - 1)
+        for i in range(1, n):
+            z = z_start + i * rise
+            ya = y_start + (i - 1) * run
+            part.box(x0 + 0.06, x1 - 0.06, ya, ya + run * 1.15, z - 0.05, z, "cedar")
+        for xs in (x0, x1 - 0.07):
+            p0 = (xs + 0.035, y_start - run * 0.5, z_start - 0.12 + rise * 0.5)
+            p1 = (xs + 0.035, y_end + run * 0.6, z_end - 0.12)
+            part.bar(p0, p1, 0.07, 0.34, (1.0, 0.0, 0.0), "cedar")
+
+    # flight 1: floor to the first gallery, climbing towards the end wall
+    run1 = (first / 0.2) * STAIR_TREAD
+    flight(a0, a1, land_lo + run1, 0.0, land_lo, first)
+    # flight 2: first gallery to the second, climbing away from the end wall
+    flight(b0, b1, land_lo, first, up_y0, second)
+    # landings
+    part.box(b0, a1, 0.0, land_lo, first - 0.16, first, "cedar")
+    part.box(b0, a1, up_y0, up_y1, second - 0.16, second, "cedar")
+    part.box(b0, a1, up_y1 - 0.2, up_y1, second - 0.46, second - 0.16, "cedar")   # bridge beam
+    # posts down to the floor
+    for y in (0.12, land_lo - 0.1):
+        part.box(b0, b0 + 0.18, y - 0.09, y + 0.09, -0.004, first - 0.16, "wood_dark")
+    for y in (up_y0 + 0.1, up_y1 - 0.1):           # outside the second flight's footprint
+        part.box(b0 - 0.18, b0, y - 0.09, y + 0.09, -0.004, second - 0.16, "wood_dark")
+    # rails on the open sides
+    rail = 0.95
+    part.bar((b0 + 0.05, land_lo, first + rail), (b0 + 0.05, up_y0, second + rail), 0.07, 0.09,
+             (1.0, 0.0, 0.0), "wood_dark")
+    for y, z0 in ((land_lo, first), (up_y0, second)):
+        part.box(b0, b0 + 0.1, y - 0.05, y + 0.05, z0, z0 + rail + 0.05, "wood_dark")
+    part.box(b0, b0 + 0.08, 0.0, land_lo, first + rail - 0.08, first + rail, "wood_dark")
+    part.box(b0, b0 + 0.08, up_y0, up_y1, second + rail - 0.08, second + rail, "wood_dark")
+    part.box(b0, a1, up_y1 - 0.08, up_y1, second + rail - 0.08, second + rail, "wood_dark")
+    part.box(b1 + 0.05, a1, up_y0, up_y0 + 0.08, second + rail - 0.08, second + rail, "wood_dark")
+    for x in (b0 + 0.05, a1 - 0.05):
+        part.box(x - 0.05, x + 0.05, up_y1 - 0.1, up_y1, second, second + rail, "wood_dark")
     return part.mesh(name)
 
 
