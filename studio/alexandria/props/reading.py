@@ -62,72 +62,96 @@ def _finish(bm, name, material_names, smooth=35.0, face_mats=None):
 # Furniture meshes
 
 def table_mesh(seed, detail):
+    """Greek rectangular table: a moulded top on an apron, four legs (turned on odd seeds,
+    square and tapering on even ones) joined low by an H of stretchers."""
     rng = random.Random(seed)
     spec = D.kit.table
     L, W, H = spec.length, spec.width, spec.height
+    turned = seed % 2 == 1
+    segs = 12 if detail > 0 else 6
     bm = bmesh.new()
-    top = 0.055
+    top = 0.042
     box(bm, -L / 2, L / 2, -W / 2, W / 2, H - top, H)
-    # apron under the top
-    inset = 0.11
+    box(bm, -L / 2 + 0.018, L / 2 - 0.018, -W / 2 + 0.018, W / 2 - 0.018, H - top - 0.014, H - top)
+    inset, apron = 0.15, 0.085
     for s in (-1, 1):
-        box(bm, -L / 2 + inset, L / 2 - inset, s * (W / 2 - inset) - 0.015, s * (W / 2 - inset) + 0.015,
-            H - top - 0.1, H - top)
-        box(bm, s * (L / 2 - inset) - 0.015, s * (L / 2 - inset) + 0.015, -W / 2 + inset, W / 2 - inset,
-            H - top - 0.1, H - top)
-    # legs, tapering to the floor, and low stretchers
-    leg = 0.075
+        box(bm, -L / 2 + inset, L / 2 - inset, s * (W / 2 - inset) - 0.017, s * (W / 2 - inset) + 0.017,
+            H - top - apron, H - top - 0.014)
+        box(bm, s * (L / 2 - inset) - 0.017, s * (L / 2 - inset) + 0.017, -W / 2 + inset, W / 2 - inset,
+            H - top - apron, H - top - 0.014)
+    knee = H - top - apron - 0.035
     for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy = sx * (L / 2 - inset), sy * (W / 2 - inset)
-            box(bm, cx - leg * 0.36, cx + leg * 0.36, cy - leg * 0.36, cy + leg * 0.36, 0.0, H - top,
-                taper=(1.39, 1.39))
+            if turned:
+                box(bm, cx - 0.042, cx + 0.042, cy - 0.042, cy + 0.042, knee, H - top - 0.014)
+                profile = [(0.03, 0.0), (0.037, 0.018), (0.031, 0.045), (0.022, 0.09), (0.025, 0.19),
+                           (0.039, 0.29), (0.034, 0.35), (0.022, 0.41), (0.023, 0.5), (0.031, 0.54),
+                           (0.036, knee - 0.012), (0.04, knee)]
+                _lathe_into(bm, profile, segs, at=(cx, cy, 0.0))
+            else:
+                box(bm, cx - 0.027, cx + 0.027, cy - 0.027, cy + 0.027, 0.0, H - top - 0.014,
+                    taper=(1.55, 1.55))
         box(bm, sx * (L / 2 - inset) - 0.016, sx * (L / 2 - inset) + 0.016, -W / 2 + inset, W / 2 - inset,
-            0.14, 0.19)
-    box(bm, -L / 2 + inset, L / 2 - inset, -0.016, 0.016, 0.16, 0.2)
+            0.13, 0.175)
+    box(bm, -L / 2 + inset, L / 2 - inset, -0.017, 0.017, 0.14, 0.18)
     if detail > 0:
-        bevelled(bm, 0.004)
-    # a little wind in the top
-    for v in bm.verts:
+        bevelled(bm, 0.0035)
+    for v in bm.verts:              # a little wind in the top
         if v.co.z > H - top - 0.001:
-            v.co.z += 0.004 * (v.co.x / L) * (v.co.y / W) * rng.uniform(-2, 2)
+            v.co.z += 0.003 * (v.co.x / L) * (v.co.y / W) * rng.uniform(-2, 2)
     return lib.finish(bm, f"table_{seed}", materials.get("wood_oak"), smooth_angle=35.0)
 
 
 def stool_mesh(seed, detail, cushion=None):
-    """Diphros: a square seat on four turned legs with stretchers; sometimes a cushion."""
+    """Diphros: four turned legs, a seat frame with a woven cord seat; sometimes a cushion."""
     rng = random.Random(seed)
     bm = bmesh.new()
     sw, sd, sh = 0.46, 0.38, 0.45
-    box(bm, -sw / 2, sw / 2, -sd / 2, sd / 2, sh - 0.035, sh)
+    rail, t = 0.04, 0.034
+    for s in (-1, 1):
+        box(bm, -sw / 2, sw / 2, s * (sd / 2 - t / 2) - t / 2, s * (sd / 2 - t / 2) + t / 2, sh - rail, sh)
+        box(bm, s * (sw / 2 - t / 2) - t / 2, s * (sw / 2 - t / 2) + t / 2, -sd / 2 + t, sd / 2 - t, sh - rail, sh)
     segs = 10 if detail > 0 else 6
-    profile = [(0.016, 0.0), (0.019, 0.03), (0.017, 0.1), (0.022, 0.18), (0.015, 0.26),
-               (0.02, 0.32), (0.023, 0.36), (0.02, sh - 0.035)]
+    profile = [(0.016, 0.0), (0.02, 0.025), (0.016, 0.09), (0.023, 0.17), (0.015, 0.25),
+               (0.02, 0.31), (0.024, 0.35), (0.02, sh - rail)]
     for sx in (-1, 1):
         for sy in (-1, 1):
-            _lathe_into(bm, profile, segs, at=(sx * (sw / 2 - 0.035), sy * (sd / 2 - 0.035), 0.0))
-        cylinder(bm, (sx * (sw / 2 - 0.035), -sd / 2 + 0.035, 0.17), (sx * (sw / 2 - 0.035), sd / 2 - 0.035, 0.17),
+            _lathe_into(bm, profile, segs, at=(sx * (sw / 2 - t / 2), sy * (sd / 2 - t / 2), 0.0))
+        cylinder(bm, (sx * (sw / 2 - t / 2), -sd / 2 + t / 2, 0.17), (sx * (sw / 2 - t / 2), sd / 2 - t / 2, 0.17),
                  0.011, segs=6)
     for sy in (-1, 1):
-        cylinder(bm, (-sw / 2 + 0.035, sy * (sd / 2 - 0.035), 0.2), (sw / 2 - 0.035, sy * (sd / 2 - 0.035), 0.2),
+        cylinder(bm, (-sw / 2 + t / 2, sy * (sd / 2 - t / 2), 0.2), (sw / 2 - t / 2, sy * (sd / 2 - t / 2), 0.2),
                  0.011, segs=6)
     if detail > 0:
         bevelled(bm, 0.003)
+    wood = len(bm.faces)
+    # woven seat: a sagging cord surface inside the frame
+    nx, ny = 8, 6
+    grid = []
+    for i in range(nx + 1):
+        row = []
+        for j in range(ny + 1):
+            u, v = i / nx, j / ny
+            x = -sw / 2 + t + (sw - 2 * t) * u
+            y = -sd / 2 + t + (sd - 2 * t) * v
+            sag = 0.018 * math.sin(math.pi * u) * math.sin(math.pi * v) + rng.uniform(0, 0.002)
+            row.append(bm.verts.new((x, y, sh - 0.012 - sag)))
+        grid.append(row)
+    for i in range(nx):
+        for j in range(ny):
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    woven = len(bm.faces)
     if cushion:
-        verts = box(bm, -sw / 2 + 0.01, sw / 2 - 0.01, -sd / 2 + 0.01, sd / 2 - 0.01, sh + 0.0005, sh + 0.05,
+        verts = box(bm, -sw / 2 + 0.012, sw / 2 - 0.012, -sd / 2 + 0.012, sd / 2 - 0.012, sh + 0.0005, sh + 0.055,
                     taper=(0.94, 0.92))
         edges = list({e for v in verts for e in v.link_edges})
         try:
-            bmesh.ops.bevel(bm, geom=edges, offset=0.014, segments=2, affect="EDGES", clamp_overlap=True)
+            bmesh.ops.bevel(bm, geom=edges, offset=0.016, segments=2, affect="EDGES", clamp_overlap=True)
         except Exception as error:  # pragma: no cover
             print(f"[props] cushion bevel skipped: {error}")
-    bm.faces.ensure_lookup_table()
-    mats = [0] * len(bm.faces)
-    if cushion:
-        for i, f in enumerate(bm.faces):
-            if f.calc_center_median().z > sh + 0.002:
-                mats[i] = 1
-    names = [materials.get("wood_oak")] + ([materials.get(cushion)] if cushion else [])
+    mats = [0] * wood + [1] * (woven - wood) + [2] * (len(bm.faces) - woven)
+    names = [materials.get("wood_oak"), materials.get("rope")] + ([materials.get(cushion)] if cushion else [])
     return _finish(bm, f"stool_{seed}", names, face_mats=mats)
 
 
@@ -344,59 +368,67 @@ def _roll_lying(coll, kit, rng, name, at, yaw, z_bottom, radius=None):
     return r
 
 
-def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, ends_clear=True):
-    """A table at `centre` with its length along `yaw`, stools along both long sides and
-    things on the top."""
+def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None):
+    """A table at `centre` with its length along `yaw`, stools along both long sides, an open
+    roll in front of most seats, closed rolls stacked down the middle."""
     H = D.kit.table.height
     L, W = D.kit.table.length, D.kit.table.width
-    count = 0
+    count = 1
     _place(coll, f"table_{tag}", rng.choice(kit.tables), (centre[0], centre[1], 0.0), yaw)
-    count += 1
-    # stools: two or three a side, one pulled out askew now and then
+    seats = []
     for side in (-1, 1):
         n = rng.choice((1, 2, 2, 3))
         for i in range(n):
             u = (i + 0.5) / n - 0.5
-            x = u * (L - 0.5) + rng.uniform(-0.08, 0.08)
-            y = side * (W / 2 + rng.uniform(0.18, 0.3))
+            x = u * (L - 0.55) + rng.uniform(-0.07, 0.07)
+            y = side * (W / 2 + rng.uniform(0.16, 0.28))
             turn = rng.uniform(-0.08, 0.08)
-            if rng.random() < 0.18:
+            pulled = rng.random() < 0.18
+            if pulled:
                 y += side * rng.uniform(0.25, 0.55)
                 turn = rng.uniform(-0.7, 0.7)
-            _place(coll, f"stool_{tag}_{side}{i}", rng.choice(kit.stools),
-                   _local(centre, yaw, x, y), yaw + turn)
+            _place(coll, f"stool_{tag}_{side}{i}", rng.choice(kit.stools), _local(centre, yaw, x, y), yaw + turn)
+            seats.append((x, side, pulled))
             count += 1
-    # on the table: open rolls, a stack of closed ones, an ink pot and pens, maybe a box
     top = (centre[0], centre[1], H)
-    spots = sorted(rng.sample(range(4), rng.choice((1, 2, 2, 3))))
-    for k in spots:
-        x = -L / 2 + (k + 0.5) * L / 4 + rng.uniform(-0.08, 0.08)
-        kind = rng.random()
-        if kind < 0.55:
-            mesh, span, height = rng.choice(kit.open_rolls)
-            y = rng.uniform(-0.12, 0.12)
-            _place(coll, f"open_{tag}_{k}", mesh, _local(top, yaw, x, y), yaw + rng.uniform(-0.25, 0.25))
-            ix = x + rng.choice((-1, 1)) * (span / 2 + 0.08)
-            if abs(ix) < L / 2 - 0.05:
-                iy = rng.choice((-1, 1)) * rng.uniform(0.18, 0.3)
+    taken = []
+    for k, (x, side, pulled) in enumerate(seats):
+        if pulled or rng.random() > 0.62:
+            continue
+        mesh, span, height = rng.choice(kit.open_rolls)
+        y = side * (W / 2 - height / 2 - rng.uniform(0.03, 0.07))
+        x += rng.uniform(-0.05, 0.05)
+        _place(coll, f"open_{tag}_{k}", mesh, _local(top, yaw, x, y),
+               yaw + (math.pi if side > 0 else 0.0) + rng.uniform(-0.12, 0.12))
+        taken.append((x - span / 2 - 0.05, x + span / 2 + 0.05))
+        count += 1
+        if rng.random() < 0.55:
+            ix = x + rng.choice((-1, 1)) * (span / 2 + rng.uniform(0.05, 0.09))
+            if abs(ix) < L / 2 - 0.06:
+                iy = side * (W / 2 - rng.uniform(0.07, 0.12))
                 _place(coll, f"ink_{tag}_{k}", kit.ink, _local(top, yaw, ix, iy), rng.uniform(0, 6.28))
                 for p in range(rng.choice((1, 1, 2))):
-                    _place(coll, f"pen_{tag}_{k}{p}", kit.pen, _local(top, yaw, ix + 0.04, iy + 0.03 * p, 0.0035),
-                           yaw + rng.uniform(-0.6, 0.6))
-            count += 2
-        elif kind < 0.85:
-            # a stack of closed rolls, crossing a little
-            base = _local(top, yaw, x, rng.uniform(-0.2, 0.2))
-            z = H
-            heading = yaw + rng.uniform(-0.3, 0.3)
-            for j in range(rng.choice((2, 3, 4, 5))):
-                r = _roll_lying(coll, kit, rng, f"stack_{tag}_{k}{j}",
-                                (base[0] + rng.uniform(-0.02, 0.02), base[1] + rng.uniform(-0.02, 0.02)),
-                                heading + rng.uniform(-0.15, 0.15) + (math.pi / 2 if j % 3 == 2 else 0.0), z)
-                z += 2 * r * 0.82
-                count += 1
-        else:
-            _boxed_rolls(coll, kit, rng, f"tbox_{tag}_{k}", _local(top, yaw, x, rng.uniform(-0.2, 0.2)), small=True)
+                    _place(coll, f"pen_{tag}_{k}{p}", kit.pen,
+                           _local(top, yaw, ix + rng.uniform(0.03, 0.06), iy - side * (0.03 + 0.02 * p), 0.0035),
+                           yaw + rng.uniform(-0.5, 0.5))
+                count += 2
+    # down the middle: stacks of closed rolls, now and then a small roll box
+    for k in range(rng.choice((1, 2, 2, 3))):
+        x = rng.uniform(-L / 2 + 0.25, L / 2 - 0.25)
+        clear = all(not (a - 0.16 < x < b + 0.16) for a, b in taken)
+        if clear and rng.random() < 0.3:
+            _boxed_rolls(coll, kit, rng, f"tbox_{tag}_{k}", _local(top, yaw, x, rng.uniform(-0.03, 0.03)), small=True)
+            taken.append((x - 0.15, x + 0.15))
+            count += 1
+            continue
+        base = _local(top, yaw, x, rng.uniform(-0.03, 0.03))
+        z = H
+        heading = yaw + rng.uniform(-0.2, 0.2)
+        for j in range(rng.choice((1, 2, 3, 3, 4))):
+            r = _roll_lying(coll, kit, rng, f"stack_{tag}_{k}{j}",
+                            (base[0] + rng.uniform(-0.015, 0.015), base[1] + rng.uniform(-0.015, 0.015)),
+                            heading + rng.uniform(-0.12, 0.12), z)
+            z += 2 * r * 0.86
             count += 1
     if lamp:
         lx = rng.choice((-1, 1)) * (L / 2 + 0.35)
@@ -479,10 +511,14 @@ def build(ctx, coll, rng, roll_meshes):
             if (centre - camera).length > reach:
                 continue
             lamp = "lit" if (side, b) in lit_bays else ("unlit" if rng.random() < 0.3 else None)
-            if (side, b) == LADDER_CLEAR:
+            across = rng.random() < 0.35
+            if across:      # length across the aisle, from just clear of the column plinth
+                centre.x = side * (hall.nave_width / 2 + hall.column.plinth_side / 2 + 0.35 + D.kit.table.length / 2)
+                centre.y = yc + rng.choice((-1, 1)) * rng.uniform(0.0, 0.3)
+            if (side, b) == LADDER_CLEAR and not across:
                 centre.x = side * (hall.nave_width / 2 + 2.6)     # keep 1 m+ clear of the ladder foot
             if rng.random() < 0.8 or lamp == "lit":
-                yaw = math.pi / 2 + rng.uniform(-0.04, 0.04)
+                yaw = (0.0 if across else math.pi / 2) + rng.uniform(-0.04, 0.04)
                 objects += _table_set(coll, kit, rng, f"{'LR'[side > 0]}{b:02d}", centre, yaw, lamp)
                 tables += 1
             else:
