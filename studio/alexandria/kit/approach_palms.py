@@ -52,7 +52,7 @@ def trunk(b, rng, detail, height):
 
 
 def crown(b, rng, detail, top):
-    fronds = 24 if detail else 12
+    fronds = 32 if detail else 14
     # the bud: a tight boss of leaf bases where the fronds spring
     b.use("wood_dark").block().lathe([(0.30, -0.6), (0.48, -0.2), (0.42, 0.25), (0.15, 0.6), (0.02, 0.75)],
                                      10 if detail else 6, centre=tuple(top))
@@ -61,7 +61,7 @@ def crown(b, rng, detail, top):
         azimuth = k * GOLDEN + rng.uniform(-0.2, 0.2)
         rise = math.radians(70 - 95 * age + rng.uniform(-10, 10))
         length = rng.uniform(3.8, 5.2) * (0.75 if age < 0.12 else 1.0)
-        bend = (0.16 + 0.42 * age) * rng.uniform(0.75, 1.25)  # how fast it arches over, per metre
+        bend = (0.12 + 0.36 * age) * rng.uniform(0.8, 1.2)    # how fast it arches over, per metre
         frond(b, rng, detail, top + Vector((0, 0, rng.uniform(-0.2, 0.3))), azimuth, rise, length, bend, "foliage")
     for k in range(7 if detail else 4):                    # the dead skirt
         azimuth = rng.uniform(0, 2 * math.pi)
@@ -73,7 +73,7 @@ def frond(b, rng, detail, base, azimuth, rise, length, bend, material):
     """A rachis that arches under its own weight, with leaflets in a V along its outer
     three quarters, longest at the middle of the frond."""
     b.use(material).block()
-    step = 0.13 if detail else 0.32
+    step = 0.085 if detail else 0.3
     n = max(6, int(length / step))
     ds = length / n
     heading = Vector((math.cos(azimuth), math.sin(azimuth), 0.0))
@@ -106,13 +106,13 @@ def frond(b, rng, detail, base, azimuth, rise, length, bend, material):
         if up.z < 0:
             up = -up
         for s in (-1.0, 1.0):
-            if rng.random() < 0.16:                         # torn and missing leaflets
+            if rng.random() < 0.05:                         # a few torn leaflets
                 continue
             blade = (0.85 * math.sin(math.pi * (0.15 + 0.85 * t)) ** 0.7 + 0.12) * rng.uniform(0.8, 1.15)
-            lift = 0.55 + rng.choice((-0.45, 0.0, 0.35)) + rng.uniform(-0.12, 0.12)   # leaflets in several ranks
+            lift = 0.55 + rng.choice((-0.3, 0.0, 0.25)) + rng.uniform(-0.08, 0.08)    # leaflets in several ranks
             out = (side * s * math.cos(lift) + up * math.sin(lift)).normalized()
             tip = q + out * blade + d * (0.3 * blade) - Vector((0, 0, rng.uniform(0.15, 0.35) * blade))
-            width = 0.028 if detail else 0.06
+            width = 0.04 if detail else 0.08
             a = q - d * width
             c = q + d * width
             e = tip + d * width * 0.3
