@@ -28,16 +28,11 @@ def denoise(rgb, blender):
         api("SetDeviceInt", None, pointer, string, c.c_int)(device, b"numThreads", 6)
         api("CommitDevice", None, pointer)(device)
         check()
-        new_filter = api("NewFilter", pointer, pointer, string)
-        filt = new_filter(device, b"RTLightmap")
-        if not filt:
-            # Blender can be compiled with just the beauty-pass network.
-            check_error = string()
-            error(device, c.byref(check_error))
-            print("[bay] RTLightmap unavailable, using RT HDR:", check_error.value)
-            filt = new_filter(device, b"RT")
-            check()
-            api("SetFilterBool", None, pointer, string, c.c_bool)(filt, b"hdr", True)
+        # The pinned Blender build omits the RTLightmap weights. Its RT HDR
+        # network is also used for the review frames. Keep the atlas linear.
+        filt = api("NewFilter", pointer, pointer, string)(device, b"RT")
+        check()
+        api("SetFilterBool", None, pointer, string, c.c_bool)(filt, b"hdr", True)
         set_image = api("SetSharedFilterImage", None, pointer, string, pointer, c.c_int,
                         size, size, size, size, size)
         source = np.ascontiguousarray(rgb, dtype=np.float32)

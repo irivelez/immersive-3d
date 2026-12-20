@@ -1,0 +1,126 @@
+"""Bake static visibility separately from the broad sky and indirect light field."""
+import math
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+from alexandria import lib
+from alexandria.config import D
+
+
+def sunlight(obj, out, sun):
+    """Parallel ray height field. Shear world XY to the sun's footprint at z=0.
+
+    Each texel holds the topmost hit height. This also resolves slanted rays
+    through deep window reveals and behind shafts, without intersecting any
+    hand-authored window shapes at runtime.
+    """
+    if sun.z <= .05:
+        raise ValueError("The S5 height-field parameterization requires elevated sun")
+    hall = D.hall
+    reach = hall.nave_width / 2 + hall.aisle_width + hall.wall_thickness * .5
+    end = hall.wall_thickness * .5
+    top = hall.ceiling.clear_height + hall.ceiling.beam_depth + .2
+    minimum = [-reach, -end, 0.]
+    maximum = [reach, hall.length + end, top]
+    offset = [sun[axis] * top / sun.z for axis in range(2)]
+    low = [minimum[i] - max(0, offset[i]) for i in range(2)]
+    span = [maximum[i] - minimum[i] + abs(offset[i]) for i in range(2)]
+    width, height = [math.ceil(d * 8) for d in span]  # 12.5 cm in sun space
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    tree = BVHTree.FromPolygons([v.co[:] for v in mesh.vertices],
+                                [tri.vertices[:] for tri in mesh.loop_triangles], all_triangles=True)
+    z = max(top, max(v.co.z for v in mesh.vertices)) + 1.
+    direction = -sun
+    origin = Vector((0, 0, z))
+    heights = np.empty((height, width), dtype='<f2')
+    xs = [low[0] + (i + .5) * span[0] / width + sun.x * z / sun.z for i in range(width)]
+    for j in range(height):
+        origin.y = low[1] + (j + .5) * span[1] / height + sun.y * z / sun.z
+        for i, x in enumerate(xs):
+            origin.x = x
+            hit = tree.ray_cast(origin, direction)[0]
+            heights[j, i] = hit.z if hit is not None else -1.
+    heights.tofile(out / "visibility.bin")
+    print(f"[air] {width} x {height} shadow field, {heights.nbytes} bytes", flush=True)
+    return dict(minimum=minimum, maximum=maximum, low=low, span=span, shadowSize=[width, height])
+
+
+def probe_mesh(bounds):
+    """One cube per grid cell. Each face covers exactly one texel in a packed image."""
+    lower = np.array(bounds["minimum"])
+    upper = np.array(bounds["maximum"])
+    count = np.ceil((upper - lower) / 2.7).astype(int)
+    # Use a rectangular texture with whole cubes across each scanline.
+    width, height = int(count[0] * 6), int(count[1] * count[2])
+    mesh = lib.Boxes()
+    for z in range(count[2]):
+        for y in range(count[1]):
+            for x in range(count[0]):
+                a, b, c = lower + (upper - lower) * (np.array([x, y, z]) + .5) / count
+                mesh.add(a-.004, a+.004, b-.004, b+.004, c-.004, c+.004)
+    material = bpy.data.materials.new("Probe")
+    tree = material.node_tree
+    tree.nodes.clear()
+    output = tree.nodes.new("ShaderNodeOutputMaterial")
+    diffuse = tree.nodes.new("ShaderNodeBsdfDiffuse")
+    diffuse.inputs["Color"].default_value = (1., 1., 1., 1.)
+    tree.links.new(diffuse.outputs[0], output.inputs["Surface"])
+    target = tree.nodes.new("ShaderNodeTexImage")
+    image = bpy.data.images.new("Probes", width, height, alpha=False, float_buffer=True)
+    image.colorspace_settings.name = 'Non-Color'
+    target.image = image
+    tree.nodes.active = target
+    data = mesh.mesh("Probes", material)
+    layer = data.uv_layers.new(name="Probes")
+    coords = np.arange(width * height)
+    pixels = np.column_stack((coords % width, coords // width))[:, None, :]
+    uv = (pixels + np.array([(0, 0), (1, 0), (1, 1), (0, 1)])) / [width, height]
+    layer.uv.foreach_set("vector", uv.astype(np.float32).ravel())
+    obj = lib.add("Probes", data, "bake")
+    obj.visible_shadow = obj.visible_diffuse = obj.visible_glossy = False
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.context.view_layer.update()
+    return obj, image, count
+
+
+def ambient(sc, bounds, out):
+    """Low-frequency incident radiance, omitting only the unscattered disc.
+
+    Capture all bounce light from the original world. Then switch off the disc
+    just for direct sky. Otherwise the anisotropic sun term would be counted
+    twice and a single bright probe would light a whole stack of shelves.
+    """
+    obj, image, count = probe_mesh(bounds)
+    sky = next(n for n in sc.world.node_tree.nodes if n.type == 'TEX_SKY')
+    saved = sc.cycles.samples, sky.sun_disc
+    sc.cycles.samples = max(128, min(sc.cycles.samples, 512))
+    field = np.zeros((count[2], count[1], count[0], 3), dtype=np.float32)
+    try:
+        for component in ("INDIRECT", "DIRECT"):
+            sky.sun_disc = component == "INDIRECT" and saved[1]
+            bpy.ops.object.bake(type="DIFFUSE", pass_filter={component}, uv_layer="Probes",
+                                margin=0, use_clear=True, use_selected_to_active=False)
+            rgba = np.empty(int(count.prod() * 6 * 4), dtype=np.float32)
+            image.pixels.foreach_get(rgba)
+            field += rgba.reshape(*field.shape[:3], 6, 4)[..., :3].mean(axis=3)
+    finally:
+        sc.cycles.samples, sky.sun_disc = saved
+        bpy.data.objects.remove(obj, do_unlink=True)
+    if not np.isfinite(field).all() or field.max() <= 0.:
+        raise ValueError("Invalid incident radiance field")
+    # Blur across a single cell to suppress Monte Carlo noise in the broad term.
+    for axis in range(3):
+        before = np.maximum(np.arange(field.shape[axis]) - 1, 0)
+        after = np.minimum(np.arange(field.shape[axis]) + 1, field.shape[axis] - 1)
+        field = .5 * field + .25 * (field.take(before, axis) + field.take(after, axis))
+    volume = np.ones((*field.shape[:3], 4), dtype='<f2')
+    volume[..., :3] = field
+    volume.tofile(out / "ambient.bin")
+    print(f"[air] {count} probes, radiance percentiles {np.percentile(field, [10, 50, 90])}", flush=True)
+    bounds["gridSize"] = count.tolist()
