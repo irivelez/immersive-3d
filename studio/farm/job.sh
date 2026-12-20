@@ -1,30 +1,50 @@
 #!/usr/bin/env bash
-# One render job on a pod: check out a commit, build a shot, render it.
+# One render job on a pod: check out a commit into its own tree, build a shot, render it.
 #   job.sh NAME REF SHOT PRESET [build.py arguments]     REF: a branch or a full commit hash
-# Results land in /workspace/out/NAME/: SHOT.png, log.txt and, at the end, a file `exit`
-# holding the exit code. Jobs queue on a lock, so the GPU renders one frame at a time.
+# Results land in /workspace/out/NAME/: SHOT.jpg (SHOT.png for the final preset), log.txt
+# and, at the end, a file `exit` holding the exit code. FARM_SLOTS jobs (default 3) run at
+# once; the rest queue. Downloads are shared between jobs in /workspace/cache.
 set -uo pipefail
 name="$1"; ref="$2"; shot="$3"; preset="$4"; shift 4
 out="/workspace/out/$name"
-mkdir -p "$out"
+tree="/workspace/trees/$name"
+slots="${FARM_SLOTS:-3}"
+ext=jpg; [[ "$preset" == final ]] && ext=png
+mkdir -p "$out" /workspace/trees /workspace/cache /workspace/jobs
 rm -f "$out/exit"
-exec 9>/workspace/jobs/lock
 echo "queued $(date -u +%FT%TZ)" >"$out/log.txt"
-flock 9
+
+while true; do                                   # take one of the render slots
+  for i in $(seq 1 "$slots"); do
+    exec 9>"/workspace/jobs/slot$i"
+    flock -n 9 && break 2
+  done
+  sleep 1
+done
 touch /workspace/jobs/.activity
 {
   echo "job $name: $shot at $preset from $ref, $(date -u +%FT%TZ)"
-  cd /workspace/repo && git fetch -q --depth 1 origin "$ref" && git checkout -q --detach FETCH_HEAD && git log -1 --oneline
-  code=$?
-  if (( code == 0 )) && [[ -f studio/scripts/fetch_assets.py ]]; then
-    python3 studio/scripts/fetch_assets.py --preset "$preset"; code=$?
+  code=0
+  (                                              # one git operation at a time on the shared clone
+    flock 8
+    cd /workspace/repo && git fetch -q --depth 1 origin "$ref" && sha="$(git rev-parse FETCH_HEAD)" || exit 1
+    git worktree remove --force "$tree" 2>/dev/null; rm -rf "$tree"; git worktree prune
+    git worktree add -q --detach "$tree" "$sha"
+  ) 8>/workspace/jobs/git.lock || code=$?
+  if (( code == 0 )); then
+    cd "$tree" && git log -1 --oneline
+    rm -rf studio/.cache && ln -s /workspace/cache studio/.cache
+    if [[ -f studio/scripts/fetch_assets.py ]]; then
+      ( flock 7; python3 studio/scripts/fetch_assets.py --preset "$preset" ) 7>/workspace/jobs/fetch.lock || code=$?
+    fi
   fi
   if (( code == 0 )); then
     /opt/blender/blender --background --factory-startup --python-exit-code 1 \
-      --python studio/scripts/build.py -- --shot "$shot" --preset "$preset" --out "$out/$shot.png" "$@"
+      --python studio/scripts/build.py -- --shot "$shot" --preset "$preset" --out "$out/$shot.$ext" "$@"
     code=$?
   fi
   echo "exit $code $(date -u +%FT%TZ)"
 } >>"$out/log.txt" 2>&1
 echo "$code" >"$out/exit"
+cd / && git -C /workspace/repo worktree remove --force "$tree" 2>/dev/null
 touch /workspace/jobs/.activity

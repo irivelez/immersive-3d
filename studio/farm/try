@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Render the current commit on the farm and bring the image back.
+#   studio/farm/try SHOT [PRESET] [-- build.py arguments]
+#   studio/farm/try S5_reveal draft -- --clay --detail 2
+# Needs FARM_POD (a pod id from `runpod.py up`) and the RunPod key (see runpod.py).
+# It pushes the current branch first: the pod fetches the commit from GitHub, so
+# uncommitted changes are not rendered. The image lands in studio/out/farm/JOB/ (or
+# $FARM_OUT/JOB/) and its path is printed on the last line.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+shot="${1:?usage: try SHOT [PRESET] [-- build.py arguments]}"
+preset="${2:-draft}"
+shift; [[ $# -gt 0 ]] && shift
+[[ "${1:-}" == "--" ]] && shift
+pod="${FARM_POD:?set FARM_POD to a pod id}"
+
+if ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "warning: uncommitted changes are not rendered" >&2
+fi
+git push -q origin HEAD
+ref="$(git rev-parse HEAD)"
+name="${FARM_JOB_PREFIX:-job}-$(date +%H%M%S)-$RANDOM"
+ext=jpg; [[ "$preset" == final ]] && ext=png
+python3 "$here/runpod.py" job "$pod" "$name" "$ref" "$shot" "$preset" -- "$@" >&2
+code=0
+python3 "$here/runpod.py" wait "$pod" "$name" --timeout "${FARM_TIMEOUT:-1800}" --lines "${FARM_LOG_LINES:-30}" || code=$?
+if (( code == 0 )); then
+  python3 "$here/runpod.py" fetch "$pod" "$name/$shot.$ext" "${FARM_OUT:-$here/../out/farm}/$name/$shot.$ext"
+fi
+exit "$code"

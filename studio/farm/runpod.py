@@ -134,29 +134,50 @@ def cmd_job(args):
     print(shell(args.pod, script).get("stdout", "").strip(), proxy(args.pod, args.name + "/"))
 
 
+def http_get(url, timeout=60):
+    """GET through the pod's HTTP proxy. Returns (status, body)."""
+    stamp = ("&" if "?" in url else "?") + f"t={time.time():.3f}"
+    request = urllib.request.Request(url + stamp, headers={"User-Agent": "immersive-3d-farm"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, b""
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return 0, b""
+
+
 def cmd_wait(args):
+    """Poll the pod's file server, not the API, so many waiters do not hit rate limits."""
     deadline = time.time() + args.timeout
+    code = 124
     while time.time() < deadline:
-        result = shell(args.pod, f"cat /workspace/out/{shlex.quote(args.name)}/exit 2>/dev/null; "
-                                 f"tail -n {args.lines} /workspace/out/{shlex.quote(args.name)}/log.txt")
-        out = result.get("stdout", "")
-        first = out.split("\n", 1)[0].strip()
-        if first.lstrip("-").isdigit():
-            print(out.split("\n", 1)[1] if "\n" in out else "")
-            sys.exit(int(first))
+        status, body = http_get(proxy(args.pod, args.name + "/exit"))
+        text = body.decode(errors="replace").strip()
+        if status == 200 and text.lstrip("-").isdigit():
+            code = int(text)
+            break
         time.sleep(args.every)
-    print(out)
-    sys.exit(124)
+    log = http_get(proxy(args.pod, args.name + "/log.txt"))[1].decode(errors="replace")
+    print("\n".join(log.splitlines()[-args.lines:]))
+    sys.exit(code)
 
 
 def cmd_fetch(args):
-    request = urllib.request.Request(proxy(args.pod, args.path), headers={"User-Agent": "immersive-3d-farm"})
     dest = pathlib.Path(args.dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(request, timeout=300) as response, open(dest, "wb") as handle:
-        while chunk := response.read(1 << 20):
-            handle.write(chunk)
-    print(dest, dest.stat().st_size)
+    for attempt in range(4):
+        try:
+            request = urllib.request.Request(proxy(args.pod, args.path), headers={"User-Agent": "immersive-3d-farm"})
+            with urllib.request.urlopen(request, timeout=300) as response, open(dest, "wb") as handle:
+                while chunk := response.read(1 << 20):
+                    handle.write(chunk)
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if attempt == 3:
+                raise SystemExit(f"fetch {args.path}: {error}")
+            time.sleep(3)
+    print(dest)
 
 
 def cmd_down(args):
@@ -197,8 +218,8 @@ def main():
     wait.add_argument("pod")
     wait.add_argument("name")
     wait.add_argument("--timeout", type=int, default=900)
-    wait.add_argument("--every", type=int, default=10)
-    wait.add_argument("--lines", type=int, default=25)
+    wait.add_argument("--every", type=int, default=4)
+    wait.add_argument("--lines", type=int, default=30)
     wait.set_defaults(func=cmd_wait)
     fetch = sub.add_parser("fetch")
     for name in ("pod", "path", "dest"):
