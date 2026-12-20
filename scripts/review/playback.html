@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6efe1">
+<link rel="icon" href="data:,">
+<title>Footsteps in the hall · Alejandría</title>
+<style>
+@font-face{font-family:Meridian;src:url(data:font/woff;base64,@FACE@) format("woff");font-display:swap}
+:root{--paper:#f6efe1;--ink:#231e17;--quiet:#625546;--red:#9d4325;--blue:#183e70;--sea:#114e54;--line:#af9c7c;--edge:clamp(19px,4.4vw,86px);background:var(--paper);color:var(--ink);font:16px/1.48 Arial,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{max-width:1680px;margin:auto;padding:0 var(--edge) 44px}
+h1,p,figure{margin:0}
+a{color:var(--sea);text-underline-offset:4px}
+a:hover,button:hover,summary:hover{color:var(--red)}
+button,summary{cursor:pointer}
+button{font:inherit;background:none;color:inherit;border:none;padding:0;min-height:44px;line-height:1.15}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+header,#mast,nav,.readings,.byline,.counter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{min-height:75px;gap:8px 18px;font-size:.92rem;border-bottom:1px solid var(--line)}
+header a:first-child,.small{text-transform:uppercase;letter-spacing:.145em;font-weight:bold;font-size:.72rem}
+header a:first-child{display:flex;align-items:center;gap:13px;text-decoration:none;color:var(--ink)}
+header a:first-child:hover{color:var(--red)}
+header svg{width:34px;color:var(--red)}
+#mast{gap:16px 22px;padding:clamp(26px,4.4vh,60px) 0}
+h1{font:normal clamp(43px,5.2vw,86px)/1 Meridian,Georgia,serif;letter-spacing:-.033em;text-wrap:balance;margin-left:-.03em}
+.switch{display:flex;font-size:.94rem;border:1px solid #756b58}
+.switch button{padding:0 21px;flex-grow:1}
+.switch button[aria-pressed=true]{background:#193f40;color:var(--paper)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) clamp(208px,20vw,347px);grid-template-rows:auto 1fr;gap:18px clamp(28px,3.8vw,72px)}
+.screen{grid-area:1/1}
+video{background:#1b1915;width:100%;height:auto;display:block;box-shadow:0 14px 30px -18px #48271673;aspect-ratio:16/9;max-height:66svh;object-fit:contain}
+#Visit{aspect-ratio:8/5}
+.byline{font-size:.92rem;gap:4px 13px;margin-top:14px;color:var(--quiet)}
+.byline p{max-width:67ch;text-wrap:pretty}
+#map{grid-area:1/2/3/3;position:relative;min-height:498px}
+#plan{height:100%;width:100%;position:absolute;inset:0;overflow:visible}
+#trails[hidden]{display:none}
+.annotation{font:bold .53px Arial,sans-serif;letter-spacing:.045px;text-anchor:middle;fill:#5b4b39}
+nav{justify-content:flex-start;gap:0 16px;border-bottom:1px solid var(--line);align-items:stretch}
+#chapters{display:flex;flex-wrap:wrap;gap:0 22px;margin-right:auto}
+#chapters button,#captions{font-size:.94rem;border-bottom:2px solid transparent;min-height:49px}
+#chapters button[aria-current],#captions[aria-pressed=true]{color:var(--red);border-color:currentColor}
+#chapters span{color:var(--quiet);font-size:.78rem;margin-right:7px;font-variant-numeric:tabular-nums}
+#captions{display:flex;align-items:center;gap:7px}
+#captions b{font-size:.72rem;letter-spacing:.07em;border:1.5px solid currentColor;padding:.18em .28em;border-radius:3px}
+#captions[aria-pressed=true] b{color:var(--paper);background:var(--red)}
+.instrument{grid-area:2/1}
+.readings{justify-content:flex-start;gap:8px clamp(12px,4vw,57px)}
+.counter{font-size:.95rem;gap:9px;color:#493e31}
+.counter svg{flex-shrink:0;width:1.26rem}
+.counter strong{font:normal 2.2rem/1.22 Meridian,Georgia,serif;min-width:1em;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.counter span{margin-top:.33em}
+.visitor,.visitor strong{color:var(--red)}
+.reader,.reader strong{color:var(--blue)}
+#note{margin-top:9px;color:var(--quiet);font-size:.94rem;min-height:1.48em}
+details{margin-top:2rem;border-top:1px solid var(--line);padding-top:5px}
+summary{line-height:1.5;padding:14px 0;color:var(--sea);width:fit-content}
+details p{max-width:82ch;margin-bottom:1em;font-size:.98rem}
+@media(min-width:1600px){.stage{grid-template-columns:minmax(0,1fr) 330px}}
+@media(max-width:1000px){
+  .stage{column-gap:21px}
+  #chapters{gap:0 15px}
+  .counter{gap:6px}
+  .counter strong{font-size:1.85rem}
+  .counter,.byline,#chapters button,#captions{font-size:.88rem}
+  .readings{gap:5px 19px}
+}
+@media(max-width:820px){
+  .stage{display:flex;flex-direction:column;gap:14px}
+  .annotation{font-size:.84px}
+  #map{order:2;width:100%;max-width:635px;min-height:auto;aspect-ratio:36.4/14.4;align-self:center}
+  .instrument{order:3}
+  video{max-height:none}
+  header{min-height:60px}
+  #mast{padding:23px 0}
+  #note{text-align:center}
+  .readings{justify-content:space-evenly}
+  #chapters span{display:none}
+  #chapters{gap:0 17px}
+  .byline{margin-top:6px}
+  .counter{flex-direction:column;gap:0;text-align:center}
+  .counter strong{line-height:1.12}
+  .counter span{margin-top:0}
+  .counter svg{width:1.08rem}
+  .switch button{padding-inline:13px}
+}
+@media(max-width:500px){
+  #mast{padding:19px 0 15px;gap:14px}
+  h1{font-size:clamp(34px,9.4vw,46px)}
+  .switch{width:100%;font-size:.9rem}
+  .switch button{flex:1 1 0%;padding:2px 4px}
+  .stage{gap:9px}
+  .screen{margin-inline:calc(-1 * var(--edge))}
+  nav,.byline{margin-inline:var(--edge)}
+  nav{gap:0 10px}
+  .counter,.byline,#note{font-size:.8rem}
+  .counter svg{width:1rem}
+  .readings{gap:4px}
+  #chapters{gap:0 11px}
+  #chapters button,#captions{min-height:44px;font-size:.83rem}
+  #captions{padding:0 6px}
+  #captions span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .annotation{font-size:1.08px;letter-spacing:0}
+  #map{width:calc(100% + 14px)}
+  header{font-size:.83rem;gap:6px;min-height:54px}
+  header a:first-child{gap:8px;letter-spacing:.1em}
+  header svg{width:26px}
+  details{margin-top:19px}
+}
+
+@media(max-width:389px){
+  #chapters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1;gap:0 6px}
+  #captions{align-self:end}
+}
+</style>
+<header>
+  <a href="Start.html"><svg aria-hidden="true" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.4">
+    <path d="M1 24h38m-33 4h28m-23 4h18M20 0v8M6 6l6 6M34 6l-6 6M1 17l8 2M39 17l-8 2M12 2l3 7m13-7-3 7M2 11l7 4m29-4-7 4"/>
+    <path d="M11 22a9 9 0 0 1 18 0Z" fill="currentColor"/></svg>Alejandría</a>
+  <a href="Alejandria.html">Enter the library</a>
+</header>
+<main>
+  <div id="mast">
+    <h1>Footsteps in the hall</h1>
+    <div class="switch" role="group" aria-label="Choose a film">
+      <button id="chooseGuide" aria-pressed="true">Guided walk</button>
+      <button id="chooseVisit" aria-pressed="false">Live visit</button>
+      <!--Detour--><button id="chooseDetour" aria-pressed="false">Harbour</button><!--End-->
+    </div>
+  </div>
+  <div class="stage">
+    <section class="screen" aria-label="Film and chapters">
+      <video id="Guide" aria-label="Cinematic study of the guided walk" controls playsinline preload="metadata" poster="Views/choice.jpg">
+        <source src="Guide.mp4" type="video/mp4">
+        <track kind="captions" srclang="en" label="English" src="data:text/vtt;base64,@GUIDE@">
+      </video>
+      <video id="Visit" hidden aria-label="Uncut interactive visit" controls playsinline preload="metadata" poster="Views/portico.jpg">
+        <source src="Visit.mp4" type="video/mp4">
+        <track kind="captions" srclang="en" label="English" src="data:text/vtt;base64,@VISIT@">
+      </video>
+      <!--Detour--><video id="Detour" hidden aria-label="Choreographed free walk to the harbour" controls playsinline preload="metadata" poster="Views/harbour.jpg">
+        <source src="Detour.mp4" type="video/mp4">
+        <track kind="captions" srclang="en" label="English" src="data:text/vtt;base64,@DETOUR@">
+      </video><!--End-->
+      <nav aria-label="Playback">
+        <div id="chapters" role="group" aria-label="Seek to chapter"></div>
+        <button id="captions" aria-pressed="false"><b aria-hidden="true">CC</b><span>Captions</span></button>
+      </nav>
+      <div class="byline"><p id="description"></p><a id="download" href="Guide.mp4">Open film</a></div>
+    </section>
+    <figure id="map">
+      <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="-7 -30 14 35" role="img" aria-labelledby="floorTitle floorDesc">
+        <title id="floorTitle">Two paths through Meridian Hall</title>
+        <desc id="floorDesc">A rust arrow follows the visitor and points in the direction of view. A blue circle follows the reader from the doorway to the shelves on the opposite side from the sea.</desc>
+        <defs>
+@PATTERNS@
+          <pattern id="waves" width="1.2" height=".37" patternUnits="userSpaceOnUse">
+            <path d="M0 .18q.3 -.21 .6 0t.6 0" fill="none" stroke="#7aaba5" stroke-width=".035"/>
+          </pattern>
+          <clipPath id="extent"><rect x="-5.2" y="-28.08" width="10.76" height="32.58"/></clipPath>
+        </defs>
+        <g id="transform">
+          <path d="M-6.77 -28.08h1.65v26.47h-1.65Z" fill="#d4e5de"/>
+          <path d="M-6.77 -28.08h1.65v26.47h-1.65Z" fill="url(#waves)"/>
+          <rect id="quay" x="-6.7" y="-18.25" width="1.4" height="6.4" fill="#d4e5de"/>
+          <g class="annotation">
+            <text transform="translate(-5.72 -15.04) rotate(-90)" style="fill:var(--sea)">HARBOUR</text>
+            <text transform="translate(6.52 @TAG_Z@) rotate(-90)">TAGS</text>
+            <text transform="translate(6.52 @BRONZE@) rotate(-90)">BRONZE</text>
+            <text id="door" y="4.91">ENTRANCE</text>
+            <text id="garden" y="-28.91">COURTYARD</text>
+          </g>
+          <g stroke-width=".045" clip-path="url(#extent)">
+@FLOOR@
+          </g>
+          <g transform="translate(@TAG_X@ @TAG_Z@)" id="tagPoint">
+            <path d="M.12 0H1" stroke="#664122" stroke-width=".046"/>
+            <circle r=".38" fill="#f8d18a" stroke="#704b17" stroke-width=".07"/>
+            <path d="M-.12 -.1h.24v.31h-.24z" fill="#785321"/>
+          </g>
+          <g id="trails" hidden stroke-linejoin="round" stroke-linecap="round">
+            <path id="readerTrail" fill="none" stroke="#224887" stroke-width=".126" stroke-dasharray=".33 .18"/>
+            <path id="visitorTrail" fill="none" stroke="#9d4325" stroke-width=".12"/>
+            <g id="readerPin" fill="#194481" stroke="#fff9eb" stroke-width=".105">
+              <circle r=".42"/>
+              <circle r=".142" fill="#fff9eb" stroke="none"/>
+            </g>
+            <g id="visitorPin" fill="#a83918" stroke="#fff9eb" stroke-width=".09">
+              <path d="M0 -.79L.47 .39 0 .19 -.47 .39Z"/>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </figure>
+    <section class="instrument" aria-label="Contacts heard so far">
+      <div class="readings">
+        <div class="counter visitor">
+          <svg viewBox="-12 -14 24 24" fill="currentColor" aria-hidden="true"><path d="M0 -14L10 9 0 5 -10 9Z"/></svg>
+          <strong id="visitorCount">0</strong><span>Visitor steps</span>
+        </div>
+        <div class="counter reader">
+          <svg viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="6.2" aria-hidden="true"><circle r="7.5"/></svg>
+          <strong id="readerCount">0</strong><span>Reader steps</span>
+        </div>
+        <div class="counter">
+          <svg viewBox="-12 -12 24 24" fill="#f8d18a" stroke="#704b17" stroke-width="1.6" aria-hidden="true"><circle r="9.5"/><path d="M-3 -2H3V6H-3Z" fill="#785321"/></svg>
+          <strong id="tagCount">0</strong><span>Tag touches</span>
+        </div>
+      </div>
+      <p id="note"></p>
+    </section>
+  </div>
+  <details>
+    <summary>How to read the plan</summary>
+    <p>The arrow points where the visitor is looking. The dotted line follows the woman in blue. Watch the doorway in <em>Live visit</em> with the sound on. The visitor stands still while her sandals carry on towards the shelves. When both reach the tags, compare their paths.</p>
+    <p>The plan uses the floor and furniture that limit each walk. During a close look at an object the arrow stays where the visitor stood. Gaps between draws hold the last known position. Each counter follows the time of a sound in the recording, including the two strokes of papyrus.</p>
+    <p>In a cinematic study each dot comes from the scene rendered for that frame. In the live visit the camera and the reader’s shadow give their positions as each frame goes to the graphics system. The map can move a little ahead of the browser image, especially on this software renderer.</p>
+    <p><a href="Evidence/Visit/plan.svg">Printable route</a> &nbsp;·&nbsp; <a href="Fieldnotes.html">Visitor’s guide</a> &nbsp;·&nbsp; <a href="Report.html">How we tested the visit</a></p>
+  </details>
+  <noscript>The moving plan needs JavaScript. <a href="Visit.mp4">Open the free visit</a> or <a href="Guide.mp4">watch the guided walk</a>.<!--Detour--> <a href="Detour.mp4">Follow the water.</a><!--End--></noscript>
+</main>
+<script>
+'use strict'
+const edition=@DATA@
+const get=id=>document.getElementById(id)
+const small=matchMedia('(max-width:820px)')
+function orient(){
+  const left=small.matches
+  get('plan').setAttribute('viewBox',left?'-5.9 -7.2 36.4 14.4':'-7 -29.9 14 35')
+  get('door').setAttribute('y',left?'5.6':'4.91')
+  get('garden').setAttribute('y',left?'-29':'-28.91')
+  get('transform').setAttribute('transform',left?'rotate(90)':'')
+}
+small.addEventListener('change',orient)
+orient()
+
+// Return a count using inclusive start times. All updates depend on media
+// time, including paused seeks, reverse jumps and the last contact.
+function passed(a,t,field){
+  let lo=0,hi=a.length
+  while(lo<hi){
+    const i=(lo+hi)>>1
+    if((field===undefined?a[i]:a[i][field])<=t)lo=i+1
+    else hi=i
+  }
+  return lo
+}
+let film,video,data,showVisitor,showReader,chapterButtons,frame=-2,chapter=-2,timer=0,cc=false
+// Build both trails once per selection. Each visible path is a prefix of
+// a measured trajectory. No changes to the SVG when a person stands still.
+function trail(id,offset){
+  const path=get(id)
+  let d='',x,z,previous=-1
+  const stop=data.frames.map(p=>{
+    if(p[offset]!==x||p[offset+1]!==z){
+      x=p[offset]
+      z=p[offset+1]
+      d+=(d?'L':'M')+x+' '+z
+    }
+    return d.length
+  })
+  return index=>{
+    const limit=stop[index]
+    if(limit!==previous)path.setAttribute('d',d.slice(0,limit))
+    previous=limit
+  }
+}
+function draw(){
+  const t=video.currentTime
+  const at=passed(data.frames,t,0)-1
+  const on=passed(data.chapters,t,'begin')-1
+  if(on!==chapter){
+    chapter=on
+    chapterButtons.forEach((b,i)=>{
+      if(i===chapter)b.setAttribute('aria-current','step')
+      else b.removeAttribute('aria-current')
+    })
+  }
+  for(const person of ['reader','visitor','tag']){
+    const n=String(passed(data.events[person],t))
+    const count=get(person+'Count')
+    if(count.textContent!==n)count.textContent=n
+  }
+  if(at===frame)return
+  frame=at
+  get('trails').toggleAttribute('hidden',frame<0)
+  if(frame<0){
+    get('note').textContent='The first live frame will bring both walkers into view.'
+    return
+  }
+  const [,x,z,yaw,rx,rz,scene]=data.frames[at]
+  get('visitorPin').setAttribute('transform','translate('+x+' '+z+') rotate('+yaw+')')
+  get('readerPin').setAttribute('transform','translate('+rx+' '+rz+')')
+  showVisitor(at)
+  showReader(at)
+  const message=scene?scene+' close-up. The arrow stays at the viewing spot.':
+    'The arrow follows the visitor’s gaze. The blue circle follows the reader.'
+  if(get('note').textContent!==message)get('note').textContent=message
+}
+function tick(){
+  cancelAnimationFrame(timer)
+  draw()
+  if(!video.paused&&!video.ended)timer=requestAnimationFrame(tick)
+}
+function mode(){
+  get('captions').setAttribute('aria-pressed',String(cc))
+  video.textTracks[0].mode=cc?'showing':'disabled'
+}
+function select(name){
+  if(film===name)return
+  video?.pause()
+  film=name
+  video=get(name)
+  data=edition[name]
+  showVisitor=trail('visitorTrail',1)
+  showReader=trail('readerTrail',4)
+  const guide=film==='Guide'
+  for(const n in edition){
+    get(n).hidden=n!==name
+    get('choose'+n).setAttribute('aria-pressed',String(n===name))
+  }
+  get('description').textContent=guide?
+    'Cinematic study. One fixed time step per frame.':
+    film==='Detour'?'Choreographed free walk. The camera turns to the sea and circles the bronze.':
+    'Uncut visit. The software renderer’s pauses are visible.'
+  get('download').href=name+'.mp4'
+  chapterButtons=data.chapters.map(({begin,label})=>{
+    const b=document.createElement('button')
+    const time=document.createElement('span')
+    const stamp=Math.floor(begin/60)+':'+String(Math.floor(begin%60)).padStart(2,'0')
+    time.textContent=stamp
+    b.setAttribute('aria-label','Seek to '+label+', '+stamp)
+    b.append(time,label)
+    b.onclick=()=>{video.currentTime=begin;tick()}
+    return b
+  })
+  get('chapters').replaceChildren(...chapterButtons)
+  frame=chapter=-2
+  mode()
+  tick()
+}
+get('captions').onclick=()=>{cc=!cc;mode()}
+for(const n in edition){
+  const v=get(n)
+  get('choose'+n).onclick=()=>{
+    select(n)
+    history.replaceState(null,'','#'+n.toLowerCase())
+  }
+  for(const event of ['loadedmetadata','seeking','seeked','playing','timeupdate','pause','ended']){
+    v.addEventListener(event,()=>{if(video===v)tick()})
+  }
+  v.addEventListener('play',()=>{if(video!==v)v.pause()})
+  v.textTracks.onchange=()=>{
+    if(v===video){
+      cc=v.textTracks[0].mode==='showing'
+      get('captions').setAttribute('aria-pressed',String(cc))
+    }
+  }
+}
+function chooseHash(){
+  const id=location.hash.slice(1).toLowerCase()
+  select(Object.keys(edition).find(n=>n.toLowerCase()===id)??'Guide')
+}
+window.addEventListener('hashchange',chooseHash)
+chooseHash()
+</script>
+</html>
