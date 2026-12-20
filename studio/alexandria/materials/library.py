@@ -36,7 +36,7 @@ DEFAULTS = dict(
 RECIPES = {
     # stone
     # columns: fine white marble, faint grey veins, honed rather than polished, drum to drum tone
-    "marble_white": dict(target=(0.585, 0.55, 0.50), rough=0.41, rough_var=0.07, asset="marble021",
+    "marble_white": dict(target=(0.58, 0.535, 0.475), rough=0.41, rough_var=0.07, asset="marble021",
                          tile=3.2, chroma=0.4, contrast=0.7, relief=0.0004, joints="drums", grime=0.65,
                          grime_dist=0.5, grime_tint=(0.30, 0.27, 0.23), floor_grime=0.14, dust=0.55,
                          sss=0.08, objvar=0.035, macro=0.05, blockvar=0.06, blockhue=0.02, normal=0.0,
