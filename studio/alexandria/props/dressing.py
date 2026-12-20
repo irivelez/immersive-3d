@@ -110,10 +110,11 @@ def build(ctx):
                 counts["rolls_lo"] += len(piles[k])
                 continue
             mirror = rng.random() < 0.5
-            placed = _pile(rng, piles[k], mirror, layout_w, specs, tagged, plain)
-            if heights[k] < 0.8 * layout_h:
+            low_pile = heights[k] < 0.8 * layout_h
+            placed = _pile(rng, piles[k], mirror, layout_w, specs, tagged, plain,
+                           front_max=0.06 if low_pile else None)
+            if low_pile:
                 # a low pile in front: a second, taller row of rolls shows behind it
-                placed = [(min(e[0], 0.06), *e[1:4], min(e[4], 0.3), *e[5:]) for e in placed]
                 back = rng.choice(high)
                 placed += _pile(rng, piles[back], rng.random() < 0.5, layout_w, specs, tagged, plain,
                                 tags=False, depth=(0.37, 0.41))
@@ -152,9 +153,10 @@ def _tris(mesh):
     return len(mesh.loop_triangles)
 
 
-def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=None):
+def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=None, front_max=None):
     """Turn a layout into rolls: variant, how far each end sits back, a little twist.
-    `depth` (lo, hi) sets how far back the ends sit instead (a back row, without tags).
+    `depth` (lo, hi) sets how far back the ends sit instead (a back row, without tags);
+    `front_max` keeps a front row short and forward, to leave room for a back row.
     Returns tuples (p, y, z, r, length, spin, pitch, turn, variant)."""
     rolls_out = []
     order = sorted(range(len(circles)), key=lambda i: circles[i][1])
@@ -167,6 +169,8 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=No
         spin = rng.uniform(-0.25, 0.25) if has_tag else rng.uniform(0.0, 2 * math.pi)
         p = rolls.protrusion(rng) if depth is None else rng.uniform(*depth)
         length = min(0.33, max(0.21, rng.gauss(rolls.L0, 0.022)))
+        if front_max is not None:
+            p, length = min(p, front_max), min(length, 0.3)
         p = min(p, casework.CELL_DEPTH - length - 0.01)
         if has_tag:
             foot = rolls.tag_footprint(specs[variant], r, spin)
