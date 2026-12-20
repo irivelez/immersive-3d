@@ -78,6 +78,15 @@ def apply(ctx, out):
         except Exception as error:
             print(f"[render] could not set {prop}: {error}")
 
+    # White balance: the colour temperature that should look white. Above 6500 K warms the
+    # frame, as a photographer neutralizes the blue skylight that fills an interior.
+    kelvin = shot.get("white_balance")
+    if kelvin and hasattr(view, "use_white_balance"):
+        view.use_white_balance = True
+        view.white_balance_temperature = float(kelvin)
+        view.white_balance_tint = float(shot.get("white_balance_tint", 0.0))
+        print(f"[render] white balance {float(kelvin):.0f} K")
+
     exposure = shot.get("exposure", "auto")
     if exposure == "auto":
         view.exposure = meter(ctx) + shot.get("exposure_bias", 0.0)
