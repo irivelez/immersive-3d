@@ -100,7 +100,8 @@ def build(ctx):
             for p, y, z, r, length, spin, pitch, turn, v in placed:
                 pos.append(world(p, shift + y, z0 + z))
                 rot.append((spin, pitch, yaw + turn))
-                scl.append((length / rolls.L0, r / rolls.R0, r / rolls.R0))
+                oval = rng.uniform(-0.035, 0.05)
+                scl.append((length / rolls.L0, r / rolls.R0 * (1 + oval), r / rolls.R0 * (1 - oval)))
                 var.append(v)
             counts[f"rolls_{lod}"] += len(placed)
 
@@ -159,6 +160,17 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain):
             else:
                 p = limit
         rolls_out.append((p, y, z, r, length, spin, rng.gauss(0.0, 0.012), rng.gauss(0.0, 0.02), variant))
+    # now and then a roll put back crosswise on top of a pile that has room above it
+    top = max((z + r for _, _, z, r, *_ in rolls_out), default=0.0)
+    if rolls_out and top < casework.CELL_H - 0.08 and rng.random() < 0.12:
+        r = min(0.032, max(0.022, rng.gauss(rolls.R0, 0.003)))
+        length = rng.uniform(0.24, 0.3)
+        y_mid = rng.uniform(length / 2 + 0.02, width - length / 2 - 0.02)
+        y_left = y_mid - length / 2
+        support = max((z + rr for _, yy, z, rr, *_ in rolls_out if y_left - rr < yy < y_left + length + rr),
+                      default=0.0)
+        rolls_out.append((rng.uniform(0.04, 0.12), y_left, support + r, r, length, rng.uniform(0, 6.28),
+                          0.0, math.pi / 2 + rng.uniform(-0.08, 0.08), rng.choice(plain)))
     return rolls_out
 
 

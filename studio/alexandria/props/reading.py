@@ -430,9 +430,9 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None):
                             heading + rng.uniform(-0.12, 0.12), z)
             z += 2 * r * 0.86
             count += 1
-    if lamp:
-        lx = rng.choice((-1, 1)) * (L / 2 + 0.35)
-        ly = rng.choice((-1, 1)) * (W / 2 + 0.25)
+    if lamp:            # off a corner, clear of the stools and of the table ends
+        lx = rng.choice((-1, 1)) * (L / 2 + rng.uniform(0.2, 0.3))
+        ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.5, 0.65))
         count += _lamp(coll, kit, f"lamp_{tag}", _local(centre, yaw, lx, ly), lit=(lamp == "lit"), rng=rng)
     return count
 
