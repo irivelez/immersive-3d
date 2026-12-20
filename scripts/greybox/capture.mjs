@@ -4,7 +4,9 @@
 //   node scripts/greybox/capture.mjs            # SwiftShader, writes docs/production/m0/
 //   node scripts/greybox/capture.mjs --gpu      # the machine's GPU instead
 //   node scripts/greybox/capture.mjs --out DIR  # somewhere else (no README update)
+//   node scripts/greybox/capture.mjs --only=quay,mid-hall  # some views (no README update)
 //
+// Run it from a clean checkout so the README names the commit it rendered.
 // The page is built in memory with apps/web/vite.monumental.mjs and served
 // through Playwright's router, as tests/visit.spec.ts does: no server, no dist.
 // Each PNG is encoded here from the drawing buffer. The greybox is neutral
@@ -150,7 +152,7 @@ for (const v of views) {
   const pose = await page.evaluate(() => window.greybox.pose())
   const { png, grey, levels } = save(shot)
   writeFileSync(join(out, v.file), png)
-  records.push({ ...v, bytes:png.length, grey, levels, buffer:[shot.width, shot.height], renderer:shot.renderer, pose, ms:Date.now() - started })
+  records.push({ ...v, fov:shot.fov, bytes:png.length, grey, levels, buffer:[shot.width, shot.height], renderer:shot.renderer, pose, ms:Date.now() - started })
   console.log(`${v.file}  ${shot.width}x${shot.height}  ${(png.length / 1000).toFixed(0)} kB  ${grey ? 'grey' : 'rgb'} ${levels} levels  ${Date.now() - started} ms`)
 }
 const browserName = `Chromium ${browser.version()} (Playwright headless shell, ${gpu ? 'GPU' : 'SwiftShader software GL'})`
@@ -158,4 +160,40 @@ await browser.close()
 if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1 }
 const record = { commit:commit(), browser:browserName, viewport, deviceScaleFactor:1, date:new Date().toISOString(), records }
 writeFileSync(join(out, 'captures.json'), JSON.stringify(record, null, 2) + '\n')
+if (outArg < 0 && !only) writeFileSync(join(out, 'README.md'), readme(record))
 console.log(JSON.stringify({ commit:record.commit, browser:browserName }))
+
+// The record a reviewer reads next to the pictures.
+function readme({ commit, browser, viewport, deviceScaleFactor, date, records }) {
+  const deg = r => (r * 180 / Math.PI).toFixed(1)
+  const renderers = [...new Set(records.map(r => r.renderer))]
+  return `# M0 greybox captures
+
+Five views of the walkable greybox, \`apps/web/monumental.html\`, at the visitor's eye
+height of 1.60 m. They are for one question: standing on the route, does a person
+feel small? Neutral grey, flat 1.68 m figures, no textures; the joints on floors
+and walls are drawn from the \`kit\` block of \`studio/dimensions.json\`.
+
+Regenerate from the repository root after \`./scripts/setup\`, on a clean checkout:
+
+    fnm exec --using=24.23.0 node scripts/greybox/capture.mjs
+
+The script builds the page in memory, opens it in Playwright's Chromium, jumps to
+each station, reads the drawing buffer back and writes the PNGs, \`captures.json\`
+and this file. \`--gpu\` uses the machine's GPU instead of SwiftShader.
+
+| File | View | Position x, y (m) | Eye z (m) | Yaw, pitch (deg) | Vertical FOV (deg) | Drawing buffer | Viewport (CSS px, DPR) | Browser | Commit | Size |
+|---|---|---|---|---|---|---|---|---|---|---|
+${records.map(r => `| [${r.file}](${r.file}) | ${r.title} | ${r.pose.x.toFixed(1)}, ${r.pose.y.toFixed(1)} | ${r.pose.eye.toFixed(2)} | ${deg(r.pose.yaw)}, ${deg(r.pose.pitch)} | ${r.fov} | ${r.buffer.join(' x ')} | ${viewport.width} x ${viewport.height}, ${deviceScaleFactor} | ${browser.replace(/ \(.*/, '')} | ${commit} | ${(r.bytes / 1000).toFixed(0)} kB |`).join('\n')}
+
+- Positions and angles are in the studio frame of \`studio/README.md\`: x east, y down
+  the nave from the door, z up, with the hall floor at 0. Yaw 0 looks down the route.
+- Browser: ${browser}.
+- WebGL renderer: ${renderers.join('; ')}.
+- Drawing buffer: read back from the WebGL context of each capture, not assumed.
+- Rendered ${date}. ${records.every(r => r.grey) ? 'Every capture is 8-bit greyscale' : 'Captures are 8-bit'}${records.some(r => r.levels < 256) ? ', some with fewer grey levels to stay under 400 kB' : ' at full depth, each under 400 kB'}.
+
+These are software renders. They say nothing about frame rate on real hardware,
+which has not been measured.
+`
+}
