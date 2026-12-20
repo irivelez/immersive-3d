@@ -418,6 +418,63 @@ def leaf_and_dart(uc, v):
     return -1.0
 
 
+def egg_and_shell(g, phi_c, cellw, rad, zat, carve, detail, mat=0):
+    """One egg of an egg-and-dart ovolo with its shell, as ring-aligned pieces standing on the
+    recessed ground. Local: uc across the cell (cell widths), v up the ovolo in [0, 1], h out
+    from the ground in units of `carve`; rad(v) and zat(v) give the uncarved surface."""
+    def P(uc, v, h):
+        return polar(rad(v) - carve + h * carve, phi_c + uc * cellw, zat(v))
+    vc, eu, ev = 0.52, 0.30, 0.37
+    su, sv = eu + 0.085, ev + 0.075
+    # the egg: rings of constant elliptical radius from a sunk base up to the crown
+    na = {1: 12, 2: 32}[detail]
+    rhos = {1: [1.0, 1.0, 0.92, 0.74, 0.45],
+            2: [1.0, 1.0, 0.97, 0.92, 0.85, 0.75, 0.62, 0.47, 0.30, 0.13]}[detail]
+    rows = []
+    for i, rho in enumerate(rhos):
+        h = -0.12 if i == 0 else 0.92 * (1.0 - rho * rho) ** 0.45
+        rows.append([P(eu * rho * math.cos(TAU * j / na), vc + ev * rho * math.sin(TAU * j / na), h)
+                     for j in range(na)])
+    top = g.grid(rows, closed=True, mat=mat)[-1]
+    c = g.add_verts([P(0.0, vc, 0.92)])
+    for j in range(na):
+        g.face((top + j, top + (j + 1) % na, c), mat)
+    # the shell: a rounded rim around the egg, its top running into the upper fillet
+    ns = {1: 16, 2: 36}[detail]
+    ts = {1: [1.0, 1.0, 0.8, 0.5, 0.2, 0.0, 0.0],
+          2: [1.0, 1.0, 0.96, 0.88, 0.75, 0.6, 0.5, 0.4, 0.25, 0.12, 0.04, 0.0, 0.0]}[detail]
+    rows = []
+    for i, t in enumerate(ts):
+        h = -0.12 if i in (0, len(ts) - 1) else 0.9 * math.sin(math.pi * t) ** 0.6
+        r = 0.2 + 0.8 * t
+        au, av = eu + (su - eu) * r, ev + (sv - ev) * r
+        rows.append([P(au * math.cos(TAU * j / ns), vc + av * math.sin(TAU * j / ns), h) for j in range(ns)])
+    g.grid(rows, closed=True, mat=mat)
+
+
+def dart_ridge(g, phi_c, cellw, rad, zat, carve, detail, mat=0):
+    """The dart between two shells: a rounded ridge ending in an arrowhead that points down."""
+    def P(uc, v, h):
+        return polar(rad(v) - carve + h * carve, phi_c + uc * cellw, zat(v))
+    vs = {1: [0.085, 0.11, 0.14, 0.20, 0.30, 0.55, 0.80, 0.96],
+          2: [0.085, 0.10, 0.12, 0.14, 0.17, 0.20, 0.25, 0.30, 0.40, 0.55, 0.70, 0.85, 0.96]}[detail]
+    nd = {1: 4, 2: 6}[detail]
+    rows = []
+    for v in vs:
+        if v > 0.30:
+            w = 0.035
+        elif v > 0.14:
+            w = 0.035 + 0.07 * (0.30 - v) / 0.16
+        else:
+            w = 0.105 * (v - 0.08) / 0.06
+        hm = 0.75 * min(1.0, (v - 0.08) / 0.05)
+        rows.append([P(w * (-1.0 + 2.0 * j / nd), v,
+                       -0.12 if j in (0, nd) else hm * (1.0 - (-1.0 + 2.0 * j / nd) ** 2))
+                     for j in range(nd + 1)])
+    g.grid(rows, mat=mat)
+    g.poly(rows[0], mat, flip=True)
+
+
 def ionic_capital(g, H, u, z_neck, detail, mat=0):
     """Ionic capital from the astragal up; volutes along X, faces to +Y and -Y.
 
@@ -442,42 +499,48 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
     rows, _ = bead_and_reel(0.865 * u, z_neck, z_ech0, detail)
     g.grid(rows, closed=True, mat=mat)
 
-    # --- echinus with egg-and-dart, mostly hidden behind the bolsters at the sides
+    # --- echinus with egg-and-dart, mostly hidden behind the bolsters at the sides.
+    # The carving is built from ring-aligned pieces (egg, shell, dart) standing on a recessed
+    # ground, so the outlines stay crisp instead of stair-stepping across a sampled grid.
     r_e0, r_e1 = 0.885 * u, 1.085 * u
     z_ech1 = zb0
     he = z_ech1 - z_ech0
-    nv = {0: 5, 1: 12, 2: 24}[detail]
-    eggs = 24
+
+    def ech_r(v):
+        return r_e0 + (r_e1 - r_e0) * (1.0 - (1.0 - v) ** 2)
+
+    def ech_z(v):
+        return z_ech0 + he * v
+
+    cellw = TAU / 24
     if detail == 0:
         phis = [TAU * j / 32 for j in range(32)]
+        erows = [[polar(ech_r(i / 5), ph, ech_z(i / 5)) for ph in phis] for i in range(6)]
     else:
-        dense = {1: 8, 2: 22}[detail]
-        sparse = {1: 2, 2: 3}[detail]
-        phis = []
-        for cell in range(eggs):
-            c0 = TAU * cell / eggs
-            mid = c0 + TAU / eggs / 2
-            # dense where the eggs show: within 50 degrees of +Y and -Y
-            vis = min(abs(math.remainder(mid - math.pi / 2, TAU)), abs(math.remainder(mid + math.pi / 2, TAU)))
-            n = dense if vis < math.radians(52) else sparse
-            phis.extend(c0 + TAU / eggs * i / n for i in range(n))
-    carve = 0.030 * u
-    erows = []
-    for i in range(nv + 1):
-        v = i / nv
-        rb = r_e0 + (r_e1 - r_e0) * (1.0 - (1.0 - v) ** 2)
-        z = z_ech0 + he * v
-        row = []
-        for phi in phis:
-            d = 0.0
-            if detail >= 1:
-                cell = (phi - math.pi / 2) * eggs / TAU
-                uc = cell - math.floor(cell + 0.5)
-                d = egg_and_dart(uc, v) * carve
-            row.append(polar(rb + d, phi, z))
-        erows.append(row)
+        carve = 0.030 * u
+        v_lo, v_hi = 0.05, 0.93
+        nphi, nmid = {1: (48, 6), 2: (96, 11)}[detail]
+        phis = [TAU * j / nphi for j in range(nphi)]
+
+        def recess(ph):
+            # full depth over the three carved eggs of each face, fading out under the palmettes
+            off = math.degrees(min(abs(math.remainder(ph - math.pi / 2, TAU)),
+                                   abs(math.remainder(ph + math.pi / 2, TAU))))
+            return 1.0 if off <= 24.0 else max(0.06, 1.0 - (off - 24.0) / 4.0)
+
+        mids = [v_lo + (v_hi - v_lo) * i / nmid for i in range(nmid + 1)]
+        erows = [[polar(ech_r(0.0), ph, ech_z(0.0)) for ph in phis],
+                 [polar(ech_r(v_lo), ph, ech_z(v_lo)) for ph in phis]]
+        erows += [[polar(ech_r(v) - carve * recess(ph), ph, ech_z(v)) for ph in phis] for v in mids]
+        erows += [[polar(ech_r(v_hi), ph, ech_z(v_hi)) for ph in phis],
+                  [polar(ech_r(1.0), ph, ech_z(1.0)) for ph in phis]]
+        for face_c in (math.pi / 2, -math.pi / 2):
+            for k in (-1, 0, 1):
+                egg_and_shell(g, face_c + k * cellw, cellw, ech_r, ech_z, carve, detail, mat)
+            for k in (-1.5, -0.5, 0.5, 1.5):
+                dart_ridge(g, face_c + k * cellw, cellw, ech_r, ech_z, carve, detail, mat)
     g.grid(erows, closed=True, mat=mat)
-    g.poly([polar(r_e0, p, z_ech0 + 0.002) for p in phis], mat, flip=True)
+    g.poly([polar(r_e0, ph, z_ech0 + 0.002) for ph in phis], mat, flip=True)
     g.poly(erows[-1], mat)
 
     # --- canalis band core (behind the carved faces)
