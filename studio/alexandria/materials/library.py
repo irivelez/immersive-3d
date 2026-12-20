@@ -397,34 +397,24 @@ def papyrus(g, name, colour, roughness):
     vec = coords(g, dict(DEFAULTS))
     along = g.wave(vec, 18.0, distortion=8.0, detail=4.0, direction='X')     # strips about 2 cm
     across = g.wave(vec, 14.0, distortion=8.0, detail=4.0, direction='Z')    # the cross-laid layer
-    hair = g.noise(g.vmul(vec, (900.0, 60.0, 60.0)), 1.0, detail=2.0)        # single fibres
+    hair = g.noise(g.vmul(vec, (40.0, 600.0, 600.0)), 1.0, detail=2.0)       # fibres along the roll
     fibre = g.madd(g.add(g.add(along, across), hair), 0.07, 0.9)
     shade = g.madd(g.random(), 0.3, 0.85)                 # roll to roll: +/- 15 %
     old = g.smooth(0.72, 0.74, g.fract(g.mul(g.random(), 13.0)))   # about a quarter much older
     blotch = g.madd(g.noise(vec, 18.0, detail=4.0), 0.24, 0.88)
     base = g.vscale(target, g.mul(g.mul(fibre, shade), blotch))
     base = g.vlerp(base, g.vmul(base, (0.72, 0.64, 0.55)), old)
-    # Darker, handled ends. A roll is a lathe about object Z (lib.lathe), so its end faces
-    # look along Z: there the wound layers show as fine rings, and dirt has darkened them.
-    end = g.smooth(0.7, 0.95, g.math('ABSOLUTE', g.split(g.texcoord().outputs["Normal"])[2]))
-    rings = g.node("ShaderNodeTexWave", wave_type='RINGS')
-    try:
-        rings.rings_direction = 'Z'
-    except Exception:
-        pass
-    g.put(rings.inputs["Vector"], g.obj())
-    g.put(rings.inputs["Scale"], 150.0)
-    g.put(rings.inputs["Distortion"], 3.0)
-    g.put(rings.inputs["Detail"], 2.0)
-    layers = g.madd(rings.outputs["Fac"], 0.35, 0.65)
-    base = g.vlerp(base, g.vscale(g.vmul(base, (0.62, 0.55, 0.48)), layers), end)
+    # Darker, handled ends. A roll lies along its object X (props/rolls.py), so its ends face
+    # along X; the wound layers there are modelled, and ambient occlusion shades their grooves.
+    end = g.smooth(0.7, 0.95, g.math('ABSOLUTE', g.split(g.texcoord().outputs["Normal"])[0]))
+    base = g.vlerp(base, g.vmul(base, (0.8, 0.76, 0.7)), end)
     occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
     base = g.vscale(base, g.madd(occl, -0.5, 1.0))
     bsdf = g.node("ShaderNodeBsdfPrincipled")
     g.set(bsdf, "Base Color", base)
     g.set(bsdf, "Roughness", 0.86 if aged else 0.8)
     g.set(bsdf, ("Sheen Weight", "Sheen"), 0.2)
-    g.set(bsdf, "Normal", g.bump(g.add(g.add(along, across), g.mul(end, rings.outputs["Fac"])), 0.0002))
+    g.set(bsdf, "Normal", g.bump(g.add(along, across), 0.0002))
     g.output(bsdf.outputs[0])
     return bsdf
 
