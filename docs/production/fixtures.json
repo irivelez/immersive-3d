@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "source": "96a4ed17e1a479d0e6979ce0fc3b2709f280ce05",
+  "units": "XZ metres and seconds, +Y up, forward -Z",
+  "purpose": "Proposed regression probes. Check against the new live scene. Never constrain manual walking to these points.",
+  "explore": {
+    "detourXZ": [[0,3],[0,-4.5],[-4.1,-4.5],[0,-4.5],[0,-12],[3.95,-12],[3.95,-12.9],[1.35,-12.9],[1.35,-21],[-1.35,-21],[-1.35,-18],[0,-18]],
+    "observations": ["look west through colonnade at index 2","shelf from side at index 6","reverse angle on bronze from index 8","arrive from left at index 11"],
+    "initialBodyRadiusM": 0.28,
+    "eyeHeightM": 1.6,
+    "speedMps": 1.25,
+    "stressFrameSeconds": [0.0083333333,0.016666667,0.033333333,0.1,0.4],
+    "expected": "Collision-free traversal, no scripted recenter, yaw controls facing, blocked approaches slide or stop, no wall or scholar tunnelling"
+  },
+  "reader": {
+    "startXZ": [0.84,-1.05], "settleXZ": [4,-14],
+    "firstContact": 0.27, "contactInterval": 0.54, "count": 24, "lastContact": 12.69,
+    "tagContacts": [13.48,14.8], "release": 15.47,
+    "occlusionCases": [
+      {"eyeXZ":[3.3,-14],"time":17,"expected":"Reader blocks a direct ray"},
+      {"eyeXZ":[3.95,-12.9],"time":13.48,"expected":"Hand may occlude tags during reach"},
+      {"eyeXZ":[3.95,-12.9],"time":17,"expected":"Tags visible after withdrawal"}
+    ]
+  },
+  "audio": {
+    "baselineFile":"baseline/shot.json","baselineFps":20,"mixRate":48000,
+    "tracks":["visitor only","reader only","simultaneous","stop, turn and resume","muted and suspended","guide takeover, inspect and restore"],
+    "eventsNeverGeneratingVisitorSteps":["look","blocked input","collision correction","guide orientation","station camera","cut","restart","unmute","resume tab"],
+    "evidence":["sample-aligned contact log","unclamped mix peak","mono fold-down","stereo event clips","live and fixed-clock AV sync"]
+  },
+  "stations": {"lifted":true,"unrolled":375,"needleMm":250,"shadowMm":31.58,"angleDeg":7.2,"baseStadia":5000,"baseResult":250000,"trialStadia":5040,"trialResult":252000,"extraArcDeg":2.88},
+  "viewportsCSS": [[320,680],[390,844],[667,375],[800,550],[1152,720],[1280,800]],
+  "profiles": [
+    {"name":"desktop","size":[1152,720],"dpr":1,"mbps":20,"latencyMs":30},
+    {"name":"phone","size":[390,844],"dpr":2,"mbps":4,"latencyMs":100}
+  ]
+}

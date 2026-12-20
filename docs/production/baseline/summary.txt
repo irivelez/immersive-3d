@@ -1,0 +1,32 @@
+face 10 micrometres mean absolute RGB shift on [0,255] 0.08790886 pixels over 8 864 of 256000
+back 10 micrometres mean absolute RGB shift on [0,255] 0.0005859375 pixels over 8 1 of 256000
+unlit column mean RGB at (105:144,38:119) [62.93 67.17 70.92]
+unlit sea control (10:55,127:142) [152.05 189.88 217.32]
+lit column mean RGB at (105:144,38:119) [97.81 84.39 79.95]
+lit sea control (10:55,127:142) [152.05 189.88 217.32]
+before desktop samples 3
+bytes 212902 212902 212902
+ready 1674.1 1678.9 2026.2
+submit 3814.7 4581.2 4592.2
+sample 4315.6 5070.1 5328.5
+response 2640.4 3042.2 3648.3
+before phone samples 3
+bytes 212902 212902 212902
+ready 2293.1 2423.9 2470.8
+submit 4085.2 4819.7 5448
+sample 4532 5446.4 6292
+response 2237.4 2973.8 3865.9
+after desktop samples 3
+bytes 412823 412823 412823
+still 200 216 232
+ready 1018.1 1083 1296.9
+submit 3391.6 3406.7 3721.1
+sample 3976.7 4172.2 4321.9
+response 2890.3 3023 3153
+after phone samples 3
+bytes 393891 393891 393891
+still 536 540 556
+ready 1877.5 1919 2087.3
+submit 3871.1 3999.3 4345.6
+sample 4323.4 4497.2 4842.3
+response 2402.8 2617.9 2753.4

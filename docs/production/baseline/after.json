@@ -1,0 +1,627 @@
+[
+  {
+    "profile": "desktop",
+    "i": 0,
+    "browser": "160.0.8195.19",
+    "width": 1152,
+    "height": 720,
+    "dpr": 1,
+    "downloadMbps": 20,
+    "latencyMs": 30,
+    "tasks": [
+      {
+        "t": 392.6000000014901,
+        "d": 906,
+        "id": "self"
+      },
+      {
+        "t": 1299.199999999255,
+        "d": 2410,
+        "id": "self"
+      },
+      {
+        "t": 3714.300000000745,
+        "d": 624,
+        "id": "self"
+      },
+      {
+        "t": 4340,
+        "d": 673,
+        "id": "self"
+      },
+      {
+        "t": 5014.10000000149,
+        "d": 674,
+        "id": "self"
+      }
+    ],
+    "images": [
+      {
+        "t": 216,
+        "d": 0,
+        "id": "entrance"
+      }
+    ],
+    "frames": [],
+    "blocked": 0,
+    "ready": 1296.9000000022352,
+    "readyMethod": "app mark",
+    "press": 1298.9000000022352,
+    "next": 1306.800000000745,
+    "progress": 2.38095,
+    "submit": 3721.10000000149,
+    "sample": 4321.900000002235,
+    "size": [
+      1152,
+      720
+    ],
+    "colours": 740,
+    "response": 3023,
+    "requests": [
+      {
+        "path": "/visit/",
+        "bytes": 4625,
+        "complete": 50.100000001490116
+      },
+      {
+        "path": "/visit/assets/index-DAAvsDY2.js",
+        "bytes": 299311,
+        "complete": 270.80000000074506
+      },
+      {
+        "path": "/visit/assets/index-G8ZKi2A8.css",
+        "bytes": 4899,
+        "complete": 108.90000000223517
+      },
+      {
+        "path": "/visit/arrival-wide.webp",
+        "bytes": 78232,
+        "complete": 171.10000000149012
+      },
+      {
+        "path": "/visit/assets/Display-RZZVsLz_.woff",
+        "bytes": 25756,
+        "complete": 192.90000000223517
+      }
+    ],
+    "bytes": 412823,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "graphics": true,
+    "paint": [
+      [
+        "first-paint",
+        184
+      ],
+      [
+        "first-contentful-paint",
+        184
+      ]
+    ],
+    "maxTaskMs": 906
+  },
+  {
+    "profile": "phone",
+    "i": 0,
+    "browser": "160.0.8195.19",
+    "width": 390,
+    "height": 844,
+    "dpr": 2,
+    "downloadMbps": 4,
+    "latencyMs": 100,
+    "tasks": [
+      {
+        "t": 1085.699999999255,
+        "d": 834,
+        "id": "self"
+      },
+      {
+        "t": 1920.6000000014901,
+        "d": 1941,
+        "id": "self"
+      },
+      {
+        "t": 3863.900000002235,
+        "d": 475,
+        "id": "self"
+      },
+      {
+        "t": 4339.5,
+        "d": 448,
+        "id": "self"
+      },
+      {
+        "t": 4788.300000000745,
+        "d": 494,
+        "id": "self"
+      },
+      {
+        "t": 5283,
+        "d": 539,
+        "id": "self"
+      }
+    ],
+    "images": [
+      {
+        "t": 556,
+        "d": 0,
+        "id": "entrance"
+      }
+    ],
+    "frames": [],
+    "blocked": 0,
+    "ready": 1919,
+    "readyMethod": "app mark",
+    "press": 1920.6000000014901,
+    "next": 1927.4000000022352,
+    "progress": 2.38095,
+    "submit": 3871.10000000149,
+    "sample": 4323.400000002235,
+    "size": [
+      780,
+      1688
+    ],
+    "colours": 388,
+    "response": 2402.800000000745,
+    "requests": [
+      {
+        "path": "/visit/",
+        "bytes": 4625,
+        "complete": 119.19999999925494
+      },
+      {
+        "path": "/visit/assets/index-DAAvsDY2.js",
+        "bytes": 299311,
+        "complete": 1009.4000000022352
+      },
+      {
+        "path": "/visit/assets/index-G8ZKi2A8.css",
+        "bytes": 4899,
+        "complete": 256.69999999925494
+      },
+      {
+        "path": "/visit/arrival-tall.webp",
+        "bytes": 59300,
+        "complete": 518.1999999992549
+      },
+      {
+        "path": "/visit/assets/Display-RZZVsLz_.woff",
+        "bytes": 25756,
+        "complete": 541.6000000014901
+      }
+    ],
+    "bytes": 393891,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "graphics": true,
+    "paint": [
+      [
+        "first-paint",
+        320
+      ],
+      [
+        "first-contentful-paint",
+        320
+      ]
+    ],
+    "maxTaskMs": 834
+  },
+  {
+    "profile": "desktop",
+    "i": 1,
+    "browser": "160.0.8195.19",
+    "width": 1152,
+    "height": 720,
+    "dpr": 1,
+    "downloadMbps": 20,
+    "latencyMs": 30,
+    "tasks": [
+      {
+        "t": 327.1000000014901,
+        "d": 692,
+        "id": "self"
+      },
+      {
+        "t": 1019.4000000022352,
+        "d": 2379,
+        "id": "self"
+      },
+      {
+        "t": 3400.10000000149,
+        "d": 783,
+        "id": "self"
+      },
+      {
+        "t": 4198,
+        "d": 829,
+        "id": "self"
+      },
+      {
+        "t": 5028.300000000745,
+        "d": 789,
+        "id": "self"
+      },
+      {
+        "t": 5819,
+        "d": 867,
+        "id": "self"
+      }
+    ],
+    "images": [
+      {
+        "t": 232,
+        "d": 0,
+        "id": "entrance"
+      }
+    ],
+    "frames": [],
+    "blocked": 0,
+    "ready": 1018.1000000014901,
+    "readyMethod": "app mark",
+    "press": 1019.1999999992549,
+    "next": 1024.199999999255,
+    "progress": 2.38095,
+    "submit": 3406.699999999255,
+    "sample": 4172.199999999255,
+    "size": [
+      1152,
+      720
+    ],
+    "colours": 740,
+    "response": 3153,
+    "requests": [
+      {
+        "path": "/visit/",
+        "bytes": 4625,
+        "complete": 38.900000002235174
+      },
+      {
+        "path": "/visit/assets/index-DAAvsDY2.js",
+        "bytes": 299311,
+        "complete": 263.4000000022352
+      },
+      {
+        "path": "/visit/assets/index-G8ZKi2A8.css",
+        "bytes": 4899,
+        "complete": 91.10000000149012
+      },
+      {
+        "path": "/visit/arrival-wide.webp",
+        "bytes": 78232,
+        "complete": 159.40000000223517
+      },
+      {
+        "path": "/visit/assets/Display-RZZVsLz_.woff",
+        "bytes": 25756,
+        "complete": 227.5
+      }
+    ],
+    "bytes": 412823,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "graphics": true,
+    "paint": [
+      [
+        "first-paint",
+        200
+      ],
+      [
+        "first-contentful-paint",
+        200
+      ]
+    ],
+    "maxTaskMs": 692
+  },
+  {
+    "profile": "phone",
+    "i": 1,
+    "browser": "160.0.8195.19",
+    "width": 390,
+    "height": 844,
+    "dpr": 2,
+    "downloadMbps": 4,
+    "latencyMs": 100,
+    "tasks": [
+      {
+        "t": 1082.2999999970198,
+        "d": 1006,
+        "id": "self"
+      },
+      {
+        "t": 2089.5,
+        "d": 2244,
+        "id": "self"
+      },
+      {
+        "t": 4335.39999999851,
+        "d": 521,
+        "id": "self"
+      },
+      {
+        "t": 4858.29999999702,
+        "d": 646,
+        "id": "self"
+      },
+      {
+        "t": 5505.79999999702,
+        "d": 455,
+        "id": "self"
+      },
+      {
+        "t": 5961.89999999851,
+        "d": 458,
+        "id": "self"
+      }
+    ],
+    "images": [
+      {
+        "t": 540,
+        "d": 0,
+        "id": "entrance"
+      }
+    ],
+    "frames": [],
+    "blocked": 0,
+    "ready": 2087.2999999970198,
+    "readyMethod": "app mark",
+    "press": 2088.89999999851,
+    "next": 2096.5,
+    "progress": 2.38095,
+    "submit": 4345.599999997765,
+    "sample": 4842.29999999702,
+    "size": [
+      780,
+      1688
+    ],
+    "colours": 388,
+    "response": 2753.39999999851,
+    "requests": [
+      {
+        "path": "/visit/",
+        "bytes": 4625,
+        "complete": 117.79999999701977
+      },
+      {
+        "path": "/visit/assets/index-DAAvsDY2.js",
+        "bytes": 299311,
+        "complete": 1008.3999999985099
+      },
+      {
+        "path": "/visit/assets/index-G8ZKi2A8.css",
+        "bytes": 4899,
+        "complete": 255.79999999701977
+      },
+      {
+        "path": "/visit/arrival-tall.webp",
+        "bytes": 59300,
+        "complete": 519.1999999992549
+      },
+      {
+        "path": "/visit/assets/Display-RZZVsLz_.woff",
+        "bytes": 25756,
+        "complete": 537.6999999992549
+      }
+    ],
+    "bytes": 393891,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "graphics": true,
+    "paint": [
+      [
+        "first-paint",
+        296
+      ],
+      [
+        "first-contentful-paint",
+        296
+      ]
+    ],
+    "maxTaskMs": 1006
+  },
+  {
+    "profile": "desktop",
+    "i": 2,
+    "browser": "160.0.8195.19",
+    "width": 1152,
+    "height": 720,
+    "dpr": 1,
+    "downloadMbps": 20,
+    "latencyMs": 30,
+    "tasks": [
+      {
+        "t": 320.19999999925494,
+        "d": 766,
+        "id": "self"
+      },
+      {
+        "t": 1086.699999999255,
+        "d": 2294,
+        "id": "self"
+      },
+      {
+        "t": 3382.60000000149,
+        "d": 599,
+        "id": "self"
+      },
+      {
+        "t": 3983,
+        "d": 603,
+        "id": "self"
+      },
+      {
+        "t": 4586.900000002235,
+        "d": 567,
+        "id": "self"
+      },
+      {
+        "t": 5154.60000000149,
+        "d": 612,
+        "id": "self"
+      }
+    ],
+    "images": [
+      {
+        "t": 200,
+        "d": 0,
+        "id": "entrance"
+      }
+    ],
+    "frames": [],
+    "blocked": 0,
+    "ready": 1083,
+    "readyMethod": "app mark",
+    "press": 1086.4000000022352,
+    "next": 1093.300000000745,
+    "progress": 2.38095,
+    "submit": 3391.60000000149,
+    "sample": 3976.699999999255,
+    "size": [
+      1152,
+      720
+    ],
+    "colours": 740,
+    "response": 2890.2999999970198,
+    "requests": [
+      {
+        "path": "/visit/",
+        "bytes": 4625,
+        "complete": 39.400000002235174
+      },
+      {
+        "path": "/visit/assets/index-DAAvsDY2.js",
+        "bytes": 299311,
+        "complete": 257.5
+      },
+      {
+        "path": "/visit/assets/index-G8ZKi2A8.css",
+        "bytes": 4899,
+        "complete": 94.5
+      },
+      {
+        "path": "/visit/arrival-wide.webp",
+        "bytes": 78232,
+        "complete": 155.90000000223517
+      },
+      {
+        "path": "/visit/assets/Display-RZZVsLz_.woff",
+        "bytes": 25756,
+        "complete": 181.30000000074506
+      }
+    ],
+    "bytes": 412823,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "graphics": true,
+    "paint": [
+      [
+        "first-paint",
+        172
+      ],
+      [
+        "first-contentful-paint",
+        172
+      ]
+    ],
+    "maxTaskMs": 766
+  },
+  {
+    "profile": "phone",
+    "i": 2,
+    "browser": "160.0.8195.19",
+    "width": 390,
+    "height": 844,
+    "dpr": 2,
+    "downloadMbps": 4,
+    "latencyMs": 100,
+    "tasks": [
+      {
+        "t": 1084.699999999255,
+        "d": 794,
+        "id": "self"
+      },
+      {
+        "t": 1879.300000000745,
+        "d": 2112,
+        "id": "self"
+      },
+      {
+        "t": 3993.800000000745,
+        "d": 512,
+        "id": "self"
+      },
+      {
+        "t": 4507.699999999255,
+        "d": 532,
+        "id": "self"
+      },
+      {
+        "t": 5041.400000002235,
+        "d": 504,
+        "id": "self"
+      },
+      {
+        "t": 5546.900000002235,
+        "d": 529,
+        "id": "self"
+      }
+    ],
+    "images": [
+      {
+        "t": 536,
+        "d": 0,
+        "id": "entrance"
+      }
+    ],
+    "frames": [],
+    "blocked": 0,
+    "ready": 1877.5,
+    "readyMethod": "app mark",
+    "press": 1879.300000000745,
+    "next": 1885.9000000022352,
+    "progress": 2.38095,
+    "submit": 3999.300000000745,
+    "sample": 4497.199999999255,
+    "size": [
+      780,
+      1688
+    ],
+    "colours": 388,
+    "response": 2617.89999999851,
+    "requests": [
+      {
+        "path": "/visit/",
+        "bytes": 4625,
+        "complete": 117.80000000074506
+      },
+      {
+        "path": "/visit/assets/index-DAAvsDY2.js",
+        "bytes": 299311,
+        "complete": 1007.1000000014901
+      },
+      {
+        "path": "/visit/assets/index-G8ZKi2A8.css",
+        "bytes": 4899,
+        "complete": 253.90000000223517
+      },
+      {
+        "path": "/visit/arrival-tall.webp",
+        "bytes": 59300,
+        "complete": 517.1999999992549
+      },
+      {
+        "path": "/visit/assets/Display-RZZVsLz_.woff",
+        "bytes": 25756,
+        "complete": 532.9000000022352
+      }
+    ],
+    "bytes": 393891,
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "graphics": true,
+    "paint": [
+      [
+        "first-paint",
+        292
+      ],
+      [
+        "first-contentful-paint",
+        292
+      ]
+    ],
+    "maxTaskMs": 794
+  }
+]
