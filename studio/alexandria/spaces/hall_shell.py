@@ -255,8 +255,9 @@ def aisle_wall(ctx, coll, g, side):
     clear = D.hall.aisle.clear_height
     part.box(face, face + 0.12, 0.0, g.L, clear - 0.1, clear, "marble_white")
 
-    # gallery decks, edge beams and joists
+    # gallery decks, edge beams and joists; a plinth course at the foot of each gallery storey
     for level in g.levels:
+        part.box(face, face + 0.05, 0.0, g.L, level - 0.004, level + 0.22, "marble_white")
         part.box(face, face + g.deep - 0.15, 0.0, g.L, level - DECK, level, "cedar", skip="x")
         part.box(face + g.deep - 0.30, face + g.deep, 0.0, g.L, level - DECK - BEAM, level + 0.10, "cedar")
         if ctx.detail >= 1:
