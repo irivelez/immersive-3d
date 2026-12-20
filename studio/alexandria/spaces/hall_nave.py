@@ -19,6 +19,14 @@ def _rot(k):
     return math.pi / 2 + (math.pi if flip else 0.0)
 
 
+VARIANTS_PER_ROW = 4
+
+
+def _variant(k, s):
+    """Which weathered variant stands at bay k on side s: neighbours always differ."""
+    return 1 + (k * 3 + (2 if s > 0 else 0) + 2 * (k // 7)) % VARIANTS_PER_ROW
+
+
 def build(ctx):
     hall = D.hall
     column = hall.column
@@ -29,7 +37,8 @@ def build(ctx):
     ashlar = materials.get("limestone_ashlar")
     bronze = materials.get("bronze")
 
-    column_mesh = orders.column_mesh(column, "ionic", detail)
+    columns = {v: orders.column_variant_mesh(column, "ionic", detail, v)
+               for v in range(1, VARIANTS_PER_ROW + 1)}
     entablature = orders.entablature_mesh(hall.length, hall.entablature,
                                           width=column.upper_diameter * 1.05, detail=detail)
 
@@ -58,7 +67,7 @@ def build(ctx):
     for side, s in (("L", -1.0), ("R", 1.0)):
         x = s * hall.nave_width / 2
         for k in range(1, hall.bays):
-            lib.add(f"column_{side}{k:02d}", column_mesh, coll, loc=(x, k * hall.bay, 0.0),
+            lib.add(f"column_{side}{k:02d}", columns[_variant(k, s)], coll, loc=(x, k * hall.bay, 0.0),
                     rot=(0.0, 0.0, _rot(k + (0 if s < 0 else 13))))
         lib.add(f"entablature_{side}", entablature, coll, loc=(x, 0.0, column.height))
         lib.add(f"anta_{side}0", anta, coll, loc=(x, 0.0, 0.0))
