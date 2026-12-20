@@ -277,18 +277,18 @@ def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm):
         if not is_body[i] or region[i] not in head_regions:
             return False
         u, w, x = uw(i)
-        if u > 0.78:
+        if u > 0.80:
             return True
-        if u > 0.52 and w > -0.02:
+        if u > 0.45 and w > -0.01:
             return True
-        return u > 0.30 and w > 0.035
-    made = [offset_shell(f"{fid}_hair", basemesh, coords, scalp, 0.007, material("hair"))]
+        return u > 0.05 and w > 0.028
+    made = [offset_shell(f"{fid}_hair", basemesh, coords, scalp, 0.008, material("hair"))]
     if style in ("cap_beard",):
         def beard(i):
             if not is_body[i] or region[i] not in head_regions:
                 return False
-            u, w, x = uw(i)
-            return -0.05 < u < 0.33 and w < -0.025 and (u < 0.2 or x > 0.035)
+            u, w, x = uw(i)  # chin (u -0.3) to the upper lip (u 0.15); eyes are at u 0.47
+            return -0.38 < u < 0.16 and w < -0.005 and (w < -0.05 or x > 0.03)
         made.append(offset_shell(f"{fid}_beard", basemesh, coords, beard, 0.008, material("hair")))
     if style == "bun":
         back = max((i for i in range(len(rest)) if scalp(i) and 0.4 < uw(i)[0] < 0.6), key=lambda i: uw(i)[1])
@@ -462,10 +462,10 @@ def loft_garment(name, coords, region, is_body, g, avoid, rng, bvh=None):
                     t = s / steps
                     q = fa.lerp(ba, t)
                     q.z += 0.02 * math.sin(math.pi * t)
-                    if bvh is not None:  # keep the strap above the shoulder's surface
-                        hit = bvh.ray_cast(Vector((q.x, q.y, q.z + 0.5)), Vector((0, 0, -1)), 1.0)
+                    if bvh is not None:  # keep the strap just above the shoulder's surface
+                        hit = bvh.ray_cast(Vector((q.x, q.y, q.z + 0.06)), Vector((0, 0, -1)), 0.2)
                         if hit[0] is not None:
-                            q.z = max(q.z, hit[0].z + 0.012)
+                            q.z = min(max(q.z, hit[0].z + 0.012), max(fa.z, ba.z) + 0.07)
                     col.append(len(verts))
                     pins[len(verts)] = 1.0
                     verts.append(q)

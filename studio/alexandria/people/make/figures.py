@@ -82,7 +82,7 @@ def garment(kind, s, bones, coords, region, is_body):
     ankle = (tail("calf_l").z + tail("calf_r").z) / 2
     arm_x = (abs(tail("clavicle_l").x) + abs(tail("clavicle_r").x)) / 2
     if kind == "chiton":
-        hem = ankle + 0.06 if s.get("long", True) else knee + 0.03
+        hem = ankle + 0.09 if s.get("long", True) else knee + 0.03
         belt = waist + s.get("belt_lift", 0.0)
         flare = s.get("flare", 0.10 if s.get("long", True) else 0.06)
 
@@ -94,6 +94,6 @@ def garment(kind, s, bones, coords, region, is_body):
             return 0.010 + 0.034 * math.sin(math.pi * min(1.0, u * 1.15)), 0.006, 11
         return dict(hem=hem, belt=belt, top=top, armpit=armpit, arm_x=arm_x + 0.005, ease=ease,
                     covers=lambda z, th: True, shoulder=(0.35 * arm_x, 0.92 * arm_x),
-                    material=s.get("material", "linen"), around=80, dz=0.025, solidify=0.0025,
-                    cloth=dict(mass=0.25, tension=15.0, bending=0.4, quality=8, self=True))
+                    material=s.get("material", "linen"), around=80, dz=0.025,
+                    cloth=dict(mass=0.25, tension=40.0, bending=0.5, quality=8, self=True))
     raise KeyError(kind)
