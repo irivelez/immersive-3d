@@ -17,3 +17,8 @@ coverage/
 .DS_Store
 playwright-report/
 test-results/
+
+# studio: downloaded tools and assets, local renders, scratch
+studio/.cache/
+studio/out/
+.scratch/

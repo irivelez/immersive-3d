@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Build one shot and render it.
+#   studio/scripts/render SHOT [PRESET] [-- extra build.py arguments]
+#   studio/scripts/render S5_reveal draft
+#   studio/scripts/render S5_reveal review -- --clay --set sun.elevation=57
+# Output goes to studio/out/SHOT-PRESET.jpg unless --out is given after the "--".
+set -euo pipefail
+studio="$(cd "$(dirname "$0")/.." && pwd)"
+shot="${1:?usage: render SHOT [PRESET] [-- build.py arguments]}"
+preset="${2:-draft}"
+shift; [[ $# -gt 0 ]] && shift
+[[ "${1:-}" == "--" ]] && shift
+
+blender="${BLENDER:-${BLENDER_HOME:-$studio/.cache/blender}/blender}"
+[[ -x "$blender" ]] || "$studio/scripts/install-blender.sh"
+if [[ -f "$studio/scripts/fetch_assets.py" ]]; then
+  python3 "$studio/scripts/fetch_assets.py" --preset "$preset"
+fi
+mkdir -p "$studio/out"
+exec "$blender" --background --factory-startup --python-exit-code 1 \
+  --python "$studio/scripts/build.py" -- \
+  --shot "$shot" --preset "$preset" --out "$studio/out/$shot-$preset.jpg" "$@"
