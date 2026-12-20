@@ -1,0 +1,181 @@
+/**
+ * node studio/bake/verify.mjs studio/out/farm/JOB
+ *
+ * Decode with the same loaders as bay.html. Accessor bounds and index counts
+ * alone cannot detect geometry snapped to a coarse grid by an encoder.
+ */
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { Box3, DataUtils, LoadingManager, Vector3 } from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { default as dimensions } from '../dimensions.json' with { type: 'json' }
+
+const { hall } = dimensions
+const warnings = [], errors = []
+
+function requireValid(ok, message) {
+  if (!ok) throw new Error(message)
+}
+
+function halfFloatPeak(data, stride) {
+  let peak = 0
+  for (let i = 0; i < data.length; i++) {
+    const bits = data[i]
+    if ((bits & 0x7c00) === 0x7c00) throw new Error('Non-finite half-float sample')
+    if (bits < 0x8000 && i % stride !== 3 && bits > peak) peak = bits
+  }
+  return DataUtils.fromHalfFloat(peak)
+}
+
+function verifyTexture(key, buffer, bake) {
+  if (key === 'light' || key === 'sky') {
+    const { width, height, data } = new EXRLoader().parse(buffer)
+    requireValid(data instanceof Uint16Array && data.length === width * height * 4, `${key}: expected RGBA16F`)
+    if (key === 'light') {
+      requireValid(width === bake.atlas.size && height === width, 'EXR dimensions do not match light atlas')
+    }
+    const peak = halfFloatPeak(data, 4)
+    requireValid(peak > 0, `${key}: black EXR`)
+    return { width, height, peak, bytes: data.byteLength }
+  }
+  const bytes = buffer.byteLength
+  if (key === 'lut') {
+    requireValid(bytes === 4 * bake.lut.size ** 3, 'Incorrect RGBA8 LUT size')
+  } else if (key === 'ambient' || key === 'visibility') {
+    const ambient = key === 'ambient'
+    const size = ambient ? bake.volume.gridSize : bake.volume.shadowSize
+    const stride = ambient ? 4 : 1
+    requireValid(bytes === size.reduce((a, b) => a * b) * stride * 2, `${key}: grid size mismatch`)
+    const peak = halfFloatPeak(new Uint16Array(buffer), stride)
+    if (ambient) requireValid(peak > 0, 'Black ambient field')
+  } else {
+    warnings.push(`${key}: verified hash only, omitted from texture budget`)
+    return { bytes: 0 }
+  }
+  return { bytes }
+}
+
+async function verifyGeometry(buffer, expected) {
+  const manager = new LoadingManager().setURLModifier(() => { throw new Error('Expected a self-contained GLB') })
+  const gltf = await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, '')
+  const primitives = gltf.parser.json.meshes.flatMap(m => m.primitives)
+  requireValid(primitives.length > 0 && primitives.length === expected.primitives, 'GLB primitive count mismatch')
+  requireValid(primitives.every(p => (p.mode ?? 4) === 4), 'Expected triangle lists')
+  gltf.scene.updateMatrixWorld()
+  const materials = [], buffers = new Set(), floor = new Box3()
+  let triangles = 0, collapsed = 0, inverted = 0, collapsedUV = 0, maxBoundsError = 0
+  let uvMin = Infinity, uvMax = -Infinity
+  gltf.scene.traverse(mesh => {
+    if (!mesh.isMesh) return
+    const name = mesh.material.name
+    requireValid(name && mesh.material.isMeshStandardMaterial, 'Expected named PBR material')
+    const geo = mesh.geometry
+    const { position, normal, uv1 } = geo.attributes
+    for (const [attr, size] of Object.entries({ position: 3, normal: 3, uv: 2, uv1: 2 })) {
+      const a = geo.getAttribute(attr)
+      requireValid(a?.itemSize === size && a.count === position.count, `${name}: missing or malformed ${attr}`)
+    }
+    const index = geo.index
+    requireValid(index?.count > 0 && index.count % 3 === 0 && index.itemSize === 1, `${name}: malformed indices`)
+    for (const attr of [...Object.values(geo.attributes), index]) {
+      // WebGLAttributes creates a single GPU buffer for interleaved channels.
+      const storage = attr.isInterleavedBufferAttribute ? attr.data : attr
+      if (buffers.has(storage)) continue
+      requireValid(storage.array.every(Number.isFinite), `${name}: non-finite attribute`)
+      buffers.add(storage)
+    }
+    requireValid(mesh.matrixWorld.elements.every(Number.isFinite) && mesh.matrixWorld.determinant() !== 0,
+      `${name}: invalid transform`)
+    const bounds = new Box3().setFromBufferAttribute(position)
+    if (geo.boundingBox) {
+      for (const side of ['min', 'max']) {
+        maxBoundsError = Math.max(maxBoundsError, bounds[side].distanceTo(geo.boundingBox[side]))
+      }
+    }
+    const a = new Vector3(), b = new Vector3(), c = new Vector3()
+    const face = new Vector3(), scratch = new Vector3()
+    for (let v = 0; v < position.count; v++) {
+      requireValid(scratch.fromBufferAttribute(normal, v).lengthSq() > 0, `${name}: zero-length normal`)
+      uvMin = Math.min(uvMin, uv1.getX(v), uv1.getY(v))
+      uvMax = Math.max(uvMax, uv1.getX(v), uv1.getY(v))
+    }
+    const result = { name, vertices: position.count, triangles: index.count / 3, collapsed: 0, inverted: 0, collapsedUV: 0 }
+    for (let t = 0; t < index.count; t += 3) {
+      const i = index.getX(t), j = index.getX(t + 1), k = index.getX(t + 2)
+      requireValid(Math.min(i, j, k) >= 0 && Math.max(i, j, k) < position.count, `${name}: invalid vertex index`)
+      const u = uv1.getX(i), v = uv1.getY(i)
+      if ((uv1.getX(j) - u) * (uv1.getY(k) - v) === (uv1.getX(k) - u) * (uv1.getY(j) - v)) result.collapsedUV++
+      a.fromBufferAttribute(position, i)
+      b.fromBufferAttribute(position, j)
+      c.fromBufferAttribute(position, k)
+      face.subVectors(b, a).cross(scratch.subVectors(c, a))
+      if (face.lengthSq() === 0) {
+        result.collapsed++
+        continue
+      }
+      // Low agreement can be deliberate with custom shading normals. Report
+      // reversed winding separately from triangles that no longer rasterize.
+      const agreement = face.dot(scratch.fromBufferAttribute(normal, i)) +
+        face.dot(scratch.fromBufferAttribute(normal, j)) + face.dot(scratch.fromBufferAttribute(normal, k))
+      if (agreement < 0) result.inverted++
+      a.applyMatrix4(mesh.matrixWorld)
+      b.applyMatrix4(mesh.matrixWorld)
+      c.applyMatrix4(mesh.matrixWorld)
+      if (Math.abs(a.y - hall.floor_level) < .05 && a.y === b.y && a.y === c.y) {
+        floor.expandByPoint(a).expandByPoint(b).expandByPoint(c)
+      }
+    }
+    materials.push(result)
+    triangles += result.triangles
+    collapsed += result.collapsed
+    inverted += result.inverted
+    collapsedUV += result.collapsedUV
+  })
+  requireValid(materials.length === primitives.length && triangles === expected.triangles,
+    'Decoded scene differs from the exported primitive or triangle count')
+  if (collapsed) errors.push(`${collapsed} zero-area triangles after decoding`)
+  if (collapsedUV) errors.push(`${collapsedUV} collapsed lightmap triangles`)
+  if (inverted) warnings.push(`${inverted} triangles oppose their averaged vertex normal`)
+  if (uvMin < 0 || uvMax > 1) errors.push('TEXCOORD_1 falls outside [0,1]')
+  if (maxBoundsError > .001) warnings.push('Decoded positions differ from accessor bounds by more than 1 mm')
+  const extent = floor.getSize(new Vector3())
+  const clearWidth = hall.nave_width + 2 * hall.aisle_width
+  if (extent.x < clearWidth - .05 || extent.z < hall.length - .05) warnings.push('Check floor coverage of the walkable hall')
+  return {
+    materials, triangles, collapsed, inverted, collapsedUV, uvMin, uvMax, maxBoundsError,
+    floorMetres: { width: extent.x, length: extent.z, clearWidth, clearLength: hall.length },
+    bytes: [...buffers].reduce((sum, attr) => sum + attr.array.byteLength, 0),
+  }
+}
+
+async function verify(dir) {
+  requireValid(dir, 'Usage: node studio/bake/verify.mjs BAKED_DIRECTORY')
+  const manifest = await readFile(join(dir, 'bay.json'))
+  const bake = JSON.parse(manifest)
+  requireValid(bake.schema === 1 && bake.assets.mesh && bake.assets.light, 'Unknown or incomplete bay manifest')
+  let downloadBytes = manifest.byteLength, geometry
+  const textures = {}
+  for (const [key, asset] of Object.entries(bake.assets)) {
+    requireValid(/^[a-z0-9-]+\.(glb|exr|bin)$/.test(asset.file), `${key}: invalid file name`)
+    const bytes = await readFile(join(dir, asset.file))
+    requireValid(bytes.byteLength === asset.bytes, `${asset.file}: byte count mismatch`)
+    requireValid(createHash('sha256').update(bytes).digest('hex') === asset.sha256, `${asset.file}: SHA-256 mismatch`)
+    downloadBytes += bytes.byteLength
+    const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    if (key === 'mesh') geometry = await verifyGeometry(data, bake.geometry)
+    else textures[key] = verifyTexture(key, data, bake)
+  }
+  const textureBytes = Object.values(textures).reduce((sum, texture) => sum + texture.bytes, 0)
+  return { geometry, textures, downloadBytes, textureBytes, assetGpuBytes: geometry.bytes + textureBytes, warnings, errors }
+}
+
+try {
+  console.log(JSON.stringify(await verify(process.argv[2]), null, 2))
+  if (errors.length) process.exitCode = 1
+} catch (error) {
+  console.error(`Cannot verify bake: ${error.message}`)
+  process.exitCode = 1
+}

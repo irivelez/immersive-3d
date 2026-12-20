@@ -4,6 +4,8 @@ import {
   type Color,
 } from 'three'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import type { Reflection } from './reflection'
+import stone from './stone.glsl?raw'
 import lighting from './lighting.glsl?raw'
 
 type XYZ = [number, number, number]
@@ -31,7 +33,7 @@ async function data(asset: Asset) {
   return buffer
 }
 
-export async function illumination(bake: Bake, airEnabled: boolean) {
+export async function illumination(bake: Bake, airEnabled: boolean, reflection: Reflection) {
   const { assets, lut, solar, volume, haze } = bake
   const [light, sky, table, shadow, probes] = await Promise.all([
     new EXRLoader().loadAsync('./bake/' + assets.light.file),
@@ -50,6 +52,7 @@ export async function illumination(bake: Bake, airEnabled: boolean) {
     map.needsUpdate = true
   }
   const shared = {
+    ...reflection.uniforms,
     agx: { value: agx }, ambient: { value: ambient }, sky: { value: sky }, shadowHeight: { value: shadowHeight },
     exposure: { value: 2 ** bake.exposure }, lutRange: { value: [lut.low, lut.high, lut.size] },
     sun: { value: bake.sun }, solarIrradiance: { value: solar.irradiance },
@@ -73,16 +76,17 @@ export async function illumination(bake: Bake, airEnabled: boolean) {
       varying vec3 direction;
       void main() {
         vec3 ray = studio(normalize(direction));
+        if (mirrored && ray.z <= 0.) discard;
         gl_FragColor = vec4(display(aerial(background(ray), studio(cameraPosition), ray, 500.)), 1.);
       }`,
   }))
   environment.frustumCulled = false
   environment.renderOrder = 100
 
-  function surface(name: string, colour: Color) {
+  function surface(name: string, colour: Color, roughness: number, floor: boolean) {
     return new ShaderMaterial({
-      name, defines: { USE_UV1: 1 },
-      uniforms: { ...shared, albedo: { value: colour }, irradiance: { value: light } },
+      name, defines: floor ? { USE_UV1: 1, PAVING: 1 } : { USE_UV1: 1 },
+      uniforms: { ...shared, albedo: { value: colour }, roughness: { value: roughness }, irradiance: { value: light } },
       vertexShader: `
         varying vec3 point;
         varying vec2 chart;
@@ -93,15 +97,19 @@ export async function illumination(bake: Bake, airEnabled: boolean) {
           chart = vec2(uv1.x, 1. - uv1.y);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-      fragmentShader: lighting + `
+      fragmentShader: lighting + stone + `
         varying vec3 point;
         varying vec2 chart;
         uniform vec3 albedo;
         uniform sampler2D irradiance;
         void main() {
+          if (mirrored && point.y < planeHeight) discard;
           vec3 path = studio(point - cameraPosition);
           // DIFFUSE without Color is irradiance/pi, already including the sun.
           vec3 lit = albedo * texture(irradiance, chart).rgb;
+          #ifdef PAVING
+            if (abs(point.y - planeHeight) < .02) lit = honed(lit, max(0., -normalize(path).z));
+          #endif
           vec3 radiance = aerial(lit, studio(cameraPosition), normalize(path), length(path));
           gl_FragColor = vec4(display(radiance), 1.);
         }`,

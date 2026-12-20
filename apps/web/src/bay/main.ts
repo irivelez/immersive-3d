@@ -5,6 +5,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
+import { reflectionPass } from './reflection'
 import { attachWalk } from './walk'
 
 type XYZ = [number, number, number]
@@ -14,7 +15,8 @@ declare global {
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!
 const status = document.getElementById('status')!
-const capture = new URLSearchParams(location.search).has('capture')
+const params = new URLSearchParams(location.search)
+const capture = params.has('capture')
 const world = ([x, y, z]: XYZ) => new Vector3(x, z, -y)
 
 async function start() {
@@ -25,13 +27,15 @@ async function start() {
   if (!response.ok) throw new Error('The hall bake is missing. Set BAY_ASSETS to the folder containing bay.json.')
   const bake: Bake = await response.json()
   if (bake.schema !== 1) throw new Error('This version needs a fresh hall bake.')
+  renderer.setClearColor(0, 0)
   const scene = new Scene()
+  const reflection = reflectionPass(renderer, params.get('reflection') !== '0')
   const camera = new PerspectiveCamera(50, 1, .05, 500)
   camera.position.copy(world(bake.camera.pos))
   camera.lookAt(world(bake.camera.look_at))
   const [model, lighting] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./bake/' + bake.assets.mesh.file),
-    illumination(bake, new URLSearchParams(location.search).get('air') !== '0'),
+    illumination(bake, params.get('air') !== '0', reflection),
   ])
   scene.add(lighting.environment)
   let geometryBytes = 0
@@ -41,7 +45,9 @@ async function start() {
       throw new Error('Expected PBR factors and TEXCOORD_1 for every architectural surface.')
     }
     const original = mesh.material
-    mesh.material = lighting.surface(original.name, original.color)
+    const floor = original.name === 'AX_paving_marble'
+    if (floor) reflection.floors.push(mesh)
+    mesh.material = lighting.surface(original.name, original.color, original.roughness, floor)
     original.dispose()
     for (const name in mesh.geometry.attributes) geometryBytes += mesh.geometry.attributes[name].array.byteLength
     geometryBytes += mesh.geometry.index?.array.byteLength ?? 0
@@ -55,13 +61,13 @@ async function start() {
     // Blender HORIZONTAL sensor fit, 36 mm gate. Keep vertical field on narrow screens.
     camera.fov = 360 / Math.PI * Math.atan(18 / (bake.camera.focal * Math.max(camera.aspect, 1.25)))
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
+    reflection.render(scene, camera)
   }
   resize()
   status.hidden = true
   window.__bay = {
     exposure: bake.exposure, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-    geometryBytes, lightBytes: lighting.lightBytes, textureBytes: lighting.textureBytes,
+    reflectionBytes: reflection.bytes, geometryBytes, lightBytes: lighting.lightBytes, textureBytes: lighting.textureBytes,
     loadedBytes: Object.values(bake.assets).reduce((sum, a) => sum + a.bytes, 0),
   }
   if (!capture) {
@@ -71,7 +77,7 @@ async function start() {
     canvas.addEventListener('webglcontextrestored', resize)
     let previous = performance.now()
     function update(now: number) {
-      if (step((now - previous) / 1000)) renderer.render(scene, camera)
+      if (step((now - previous) / 1000)) reflection.render(scene, camera)
       previous = now
       requestAnimationFrame(update)
     }

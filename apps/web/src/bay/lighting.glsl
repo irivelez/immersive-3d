@@ -15,6 +15,8 @@ uniform vec2 span;
 uniform vec3 extinction;
 uniform float g;
 uniform bool airEnabled;
+uniform bool mirrored;
+uniform float planeHeight;
 
 const float pi = 3.14159265359;
 
@@ -24,6 +26,7 @@ vec3 studio(vec3 v) {
 
 // The LUT contains display sRGB codes from the studio's AgX and active look.
 vec3 display(vec3 radiance) {
+  if (mirrored) return radiance;
   vec3 stops = log2(max(radiance * exposure, vec3(1e-8)));
   vec3 unit = clamp((stops - lutRange.x) / (lutRange.y - lutRange.x), 0., 1.);
   return texture(agx, (unit * (lutRange.z - 1.) + .5) / lutRange.z).rgb;
