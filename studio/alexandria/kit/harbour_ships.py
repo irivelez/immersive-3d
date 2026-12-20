@@ -235,7 +235,10 @@ def build(ctx, coll, at):
     # a merchantman under sail, entering the harbour mouth ahead of us
     sailing = merchantman(detail, 26.0, under_sail=True, name="hb_merchant_sail")
     _place("hb_sailing", sailing, coll, (-60.0, at.quay - 1330.0), math.radians(70.0), sea)
-    print(f"[harbour] ships: {count + 1}")
+    # another, nearer, running before the north-westerly for the mouth: in S1 it stands dark
+    # against the bright water beside the glitter path
+    _place("hb_sailing_near", sailing, coll, (404.0, -1940.0), math.radians(128.0), sea)
+    print(f"[harbour] ships: {count + 2}")
 
 
 def _disc(m, centre, radius, thickness, sides):
