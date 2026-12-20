@@ -149,11 +149,18 @@ def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phas
     amax = math.asin(min(1.0, R / rc))
     rr = r - inset
     pts = []
+    # In a rounded stop (wide < 1) the samples include the ends of the shrunken arc, so the
+    # flute meets the plain cylinder in a crisp edge; full rings leave the ends to the
+    # fillet vertices.
+    stop = wide < 0.999
     for i in range(nfl):
         c = phase + i * period
         pts.append(polar(rr, c - half, z))
         for j in range(1, k + 1):
-            a = -amax + 2.0 * amax * j / (k + 1)
+            if stop:
+                a = -amax + 2.0 * amax * (j - 1) / (k - 1) if k > 1 else 0.0
+            else:
+                a = -amax + 2.0 * amax * j / (k + 1)
             off = rc * math.sin(a) * wide
             d = (rc * math.cos(a) - (rc - s)) * wide * deep
             pts.append(polar(rr - d, c + off / r, z))
@@ -393,7 +400,7 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
 
     # --- echinus with egg-and-dart, mostly hidden behind the bolsters at the sides
     r_e0, r_e1 = 0.885 * u, 1.085 * u
-    z_ech1 = zb0 + 0.035 * u
+    z_ech1 = zb0
     he = z_ech1 - z_ech0
     nv = {0: 5, 1: 12, 2: 24}[detail]
     eggs = 24
