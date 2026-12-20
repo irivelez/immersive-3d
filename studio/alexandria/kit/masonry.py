@@ -213,11 +213,12 @@ class Part:
 
 
 def ashlar(part, fr, a0, a1, b0, b1, material, course=0.62, block=1.55, bevel=0.012,
-           base=0.0, phase=0.0, relief=0.0015, key=0):
+           base=0.0, phase=0.0, relief=0.0015, key=0, vary=0.36):
     """Coursed ashlar laid on the rectangle [a0, a1] x [b0, b1] of frame `fr`.
 
     Courses are counted from `base` and joints from a global layout, so pieces cut from the
-    same wall line up with each other. Each block's face is chamfered back by `bevel` and
+    same wall line up with each other. `vary` scatters the block lengths; with vary = 0 the
+    layout is the one the materials library paints in world space (half bond, from y = 0). Each block's face is chamfered back by `bevel` and
     stands proud of the plane by up to `relief`, the way dressed blocks never sit quite flush.
     Returns the number of blocks.
     """
@@ -231,7 +232,7 @@ def ashlar(part, fr, a0, a1, b0, b1, material, course=0.62, block=1.55, bevel=0.
         offset = phase + (0.5 * block if k % 2 else 0.0)
         n0 = math.floor((a0 - offset) / block) - 1
         n1 = math.ceil((a1 - offset) / block) + 1
-        joints = [offset + n * block + (jitter(k, n, key) - 0.5) * 0.36 * block for n in range(n0, n1 + 1)]
+        joints = [offset + n * block + (jitter(k, n, key) - 0.5) * vary * block for n in range(n0, n1 + 1)]
         cuts = [a0] + [j for j in joints if a0 + 0.22 < j < a1 - 0.22] + [a1]
         clean = [cuts[0]]
         for c in cuts[1:]:

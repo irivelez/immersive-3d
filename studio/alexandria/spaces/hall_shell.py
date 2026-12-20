@@ -124,29 +124,33 @@ def floor(ctx, coll, g):
     lines = [x for x in xs if x > 0]
     near = min(range(len(lines)), key=lambda i: abs(lines[i] - g.nave))
     stylo_lo, stylo_hi = lines[near - 1], lines[near + 1]
-    # y rows: joints at slab/2 + n*slab, so a row is centred on every bay line
-    ys = [0.0] + [slab / 2 + n * slab for n in range(int(g.L / slab) + 1) if slab / 2 + n * slab < g.L] + [g.L]
+    # y rows: joints on multiples of the slab from the door, as the materials library draws
+    # them (library.joints), so every bay line is a joint and carries a band
+    ys = [round(n * slab, 6) for n in range(int(round(g.L / slab)) + 1)]
     band = 0.6
     part = Part("floor")
     xy = frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     rough = 0.0 if ctx.detail == 0 else 1.0
     for j, (y0, y1) in enumerate(zip(ys, ys[1:])):
         yc = (y0 + y1) / 2
-        yb = round(yc / g.bay) * g.bay
-        on_bay = y0 - 1e-6 <= yb <= y1 + 1e-6
+        bay_lines = [yb for yb in (y0, y1) if abs(yb / g.bay - round(yb / g.bay)) < 1e-6]
         for i, (x0, x1) in enumerate(zip(xs, xs[1:])):
             xc = (x0 + x1) / 2
             in_stylo = stylo_lo - 1e-4 <= abs(xc) <= stylo_hi + 1e-4
             pieces = []
             if in_stylo:
                 pieces.append((y0, y1, "granite_grey"))
-            elif on_bay:
-                for p0, p1, material in ((y0, yb - band / 2, "paving_marble"),
-                                         (yb - band / 2, yb + band / 2, "basalt_black"),
-                                         (yb + band / 2, y1, "paving_marble")):
-                    p0, p1 = max(p0, y0), min(p1, y1)
-                    if p1 - p0 > 0.05:
-                        pieces.append((p0, p1, material))
+            elif bay_lines:
+                lo = y0 + band / 2 if y0 in bay_lines else y0
+                hi = y1 - band / 2 if y1 in bay_lines else y1
+                pieces.append((lo, hi, "paving_marble"))
+                # the band stone straddles the bay line: lay it once, from the row before
+                if y1 in bay_lines and y1 < g.L:
+                    pieces.append((hi, y1 + band / 2, "basalt_black"))
+                if y0 == 0.0:
+                    pieces.append((0.0, lo, "basalt_black"))
+                if y1 == g.L:
+                    pieces.append((hi, g.L, "basalt_black"))
             else:
                 pieces.append((y0, y1, "paving_marble"))
             for k, (p0, p1, material) in enumerate(pieces):
@@ -238,8 +242,9 @@ def aisle_wall(ctx, coll, g, side):
         near = skin and y0 < NEAR
         part.box(back, face - (inset if near else 0.0), y0, y1, z0, z1, "limestone_ashlar")
         if near:
+            # courses and joints exactly where the materials library paints them (from z = 0)
             masonry.ashlar(part, fr, y0, y1, z0, z1, "limestone_ashlar", course=ashlar.course_height,
-                           block=ashlar.block_length, bevel=ashlar.bevel, base=g.sill, key=1 + side)
+                           block=ashlar.block_length, bevel=ashlar.bevel, base=0.0, vary=0.0, key=1 + side)
 
     # string course over the ground-floor niches: the gallery deck rests on it
     first = g.levels[0]
