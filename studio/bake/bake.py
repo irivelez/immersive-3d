@@ -86,7 +86,7 @@ def geometry():
         mirrored = world.is_negative
         base = len(vertices)
         vertices.extend(tuple(world @ vertex.co) for vertex in mesh.vertices)
-        materials = [slot.material for slot in obj.material_slots]
+        materials = [slot.material.original if slot.material else None for slot in obj.material_slots]
         corner_normals = mesh.corner_normals
         for poly in mesh.polygons:
             if poly.area < 1e-10:
