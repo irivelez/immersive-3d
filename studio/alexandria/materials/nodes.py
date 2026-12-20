@@ -91,8 +91,16 @@ class G:
     def normal(self):
         return self.geometry().outputs["Normal"]
 
+    def face_random(self):
+        """The `ax_random` face attribute (0..1 per modelled block or slab), 0 where absent."""
+        return self.once("face_random", lambda: self.node(
+            "ShaderNodeAttribute", attribute_name="ax_random").outputs["Fac"])
+
     def random(self):
-        return self.objinfo().outputs["Random"]
+        """Per object, and per block where a module merges many blocks into one object and
+        tags each face with `ax_random`: fract(Object Info > Random + ax_random)."""
+        return self.once("random", lambda: self.fract(self.add(self.objinfo().outputs["Random"],
+                                                               self.face_random())))
 
     # -- scalar math ----------------------------------------------------------------------
     def math(self, op, a, b=0.0, c=0.0, clamp=False):
