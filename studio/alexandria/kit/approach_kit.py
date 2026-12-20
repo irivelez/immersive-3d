@@ -133,6 +133,53 @@ class Builder:
         self.face(top)
         return self
 
+    def loft(self, x0, x1, y0, y1, profile, mask=(1, 1, 1, 1), caps=True):
+        """A moulding: the rectangle x0..x1, y0..y1 grown outwards by d at height z for
+        each (d, z) of `profile`, bottom to top. `mask` scales d on the sides
+        (x0, x1, y0, y1), so a side that abuts something can stay flush (0)."""
+        mx0, mx1, my0, my1 = mask
+        rings = []
+        for d, z in profile:
+            rings.append(self.verts([(x0 - d * mx0, y0 - d * my0, z), (x1 + d * mx1, y0 - d * my0, z),
+                                     (x1 + d * mx1, y1 + d * my1, z), (x0 - d * mx0, y1 + d * my1, z)]))
+        for low, high in zip(rings, rings[1:]):
+            for i in range(4):
+                j = (i + 1) % 4
+                self.face((low[i], low[j], high[j], high[i]))
+        if caps:
+            self.face(list(reversed(rings[0])))
+            self.face(rings[-1])
+        return self
+
+    def slab_quad(self, pts, tops, depth=0.3, b=0.0):
+        """A slab on any convex quad (counter-clockwise from above), top edges chamfered."""
+        low = min(tops) - depth
+        bottom = self.verts([(x, y, low) for x, y in pts])
+        if b > 0:
+            inset = []
+            n = len(pts)
+            for i in range(n):
+                (px, py), (cx, cy), (nx, ny) = pts[i - 1], pts[i], pts[(i + 1) % n]
+                e1 = (cx - px, cy - py)
+                e2 = (nx - cx, ny - cy)
+                l1 = math.hypot(*e1) or 1.0
+                l2 = math.hypot(*e2) or 1.0
+                n1 = (-e1[1] / l1, e1[0] / l1)
+                n2 = (-e2[1] / l2, e2[0] / l2)
+                k = b / max(0.2, 1.0 + n1[0] * n2[0] + n1[1] * n2[1])
+                inset.append((cx + k * (n1[0] + n2[0]), cy + k * (n1[1] + n2[1])))
+            ring = self.verts([(x, y, t - b) for (x, y), t in zip(pts, tops)])
+            top = self.verts([(x, y, t) for (x, y), t in zip(inset, tops)])
+        else:
+            ring = top = self.verts([(x, y, t) for (x, y), t in zip(pts, tops)])
+        for i in range(4):
+            j = (i + 1) % 4
+            self.face((bottom[i], bottom[j], ring[j], ring[i]))
+            if b > 0:
+                self.face((ring[i], ring[j], top[j], top[i]))
+        self.face(top)
+        return self
+
     def prism(self, outline, axis, a0, a1):
         """Extrude a closed outline of (u, v) points along `axis` from a0 to a1.
         axis 'x': (u, v) are (y, z); 'y': (x, z); 'z': (x, y)."""
@@ -179,7 +226,7 @@ class Builder:
 
 
 def pave(b, x0, x1, y0, y1, height, rng, row=(1.2, 2.1), length=(1.3, 2.5), joint=0.008,
-         bevel=0.012, depth=0.3, wear=0.004, skip=None):
+         bevel=0.012, depth=0.3, wear=0.004, skip=None, crack=0.07, repair=0.025, repair_with="limestone_rough"):
     """Lay courses of slabs across Y (each course a row along X) over a rectangle.
 
     `height(x, y)` is the finished surface, so a drainage fall is just a function.
@@ -204,7 +251,26 @@ def pave(b, x0, x1, y0, y1, height, rng, row=(1.2, 2.1), length=(1.3, 2.5), join
                 lift = rng.uniform(-wear, wear * 0.5)
                 corners = ((x + g, y + g), (xb - g, y + g), (xb - g, yb - g), (x + g, yb - g))
                 tops = [height(cx, cy) + lift + rng.uniform(-wear, wear) * 0.6 for cx, cy in corners]
-                b.block().slab(x + g, xb - g, y + g, yb - g, tops, depth, bevel)
+                roll = rng.random() if wear > 0 else 1.0
+                if roll < repair:
+                    keep = b.index
+                    b.use(repair_with)
+                    b.block().slab(x + g, xb - g, y + g, yb - g, [t - wear * 0.8 for t in tops], depth, bevel * 0.6)
+                    b.index = keep
+                elif roll < repair + crack and xb - x > 0.9:
+                    # a slab broken across, the two halves settled unevenly
+                    u0, u1 = rng.uniform(0.3, 0.7), rng.uniform(0.3, 0.7)
+                    c0, c1 = x + (xb - x) * u0, x + (xb - x) * u1
+                    gc = 0.004
+                    sink = rng.uniform(0.004, 0.014)
+                    left = ((x + g, y + g), (c0 - gc, y + g), (c1 - gc, yb - g), (x + g, yb - g))
+                    right = ((c0 + gc, y + g), (xb - g, y + g), (xb - g, yb - g), (c1 + gc, yb - g))
+                    tl = [height(px, py) + lift + rng.uniform(-wear, wear) * 0.6 for px, py in left]
+                    tr = [height(px, py) + lift - sink + rng.uniform(-wear, wear) * 0.6 for px, py in right]
+                    b.block().slab_quad(left, tl, depth, bevel)
+                    b.slab_quad(right, tr, depth, bevel)
+                else:
+                    b.block().slab(x + g, xb - g, y + g, yb - g, tops, depth, bevel)
             x = xb
         y = yb
     return b
