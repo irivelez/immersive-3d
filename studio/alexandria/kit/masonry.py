@@ -175,6 +175,25 @@ class Part:
                 self.face([r0[j], r1[j], r1[j + 1], r0[j + 1]], material, smooth)
         return rings
 
+    def cylinder(self, p0, p1, radius, material, segments=16, caps=True, smooth=True):
+        """A round bar from p0 to p1 (a roll, bolster or rail)."""
+        p0, p1 = Vector(p0), Vector(p1)
+        axis = (p1 - p0).normalized()
+        side = axis.orthogonal().normalized()
+        up = axis.cross(side).normalized()
+        rings = []
+        for c in (p0, p1):
+            rings.append(self.verts([c + (side * math.cos(2 * math.pi * k / segments) +
+                                          up * math.sin(2 * math.pi * k / segments)) * radius
+                                     for k in range(segments)]))
+        a, b = rings
+        for k in range(segments):
+            j = (k + 1) % segments
+            self.face([a[k], a[j], b[j], b[k]], material, smooth)
+        if caps:
+            self.face(a[::-1], material)
+            self.face(b, material)
+
     def dome(self, fr, a, b, radius, height, material, segments=10, rings=3):
         """A low dome (a boss or stud) standing on the frame plane at (a, b)."""
         o, u, v, n = fr

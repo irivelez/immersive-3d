@@ -374,6 +374,11 @@ def console(detail, deep):
     # outline runs bottom -> out along the curve -> top -> back to the wall: counter-clockwise in (x, z)
     part.prism(fr, outline, -0.32, 0.32, "marble_white")
     part.box(reach - 0.06, reach + 0.04, -0.36, 0.36, -0.08, 0.0, "marble_white")   # abacus
+    # volute rolls: a large one under the front of the abacus, a small one at the foot
+    seg = 20 if detail else 10
+    part.cylinder((reach - 0.22, -0.34, -0.30), (reach - 0.22, 0.34, -0.30), 0.21, "marble_white", segments=seg)
+    part.cylinder((foot - 0.02, -0.33, -CONSOLE + 0.13), (foot - 0.02, 0.33, -CONSOLE + 0.13), 0.12,
+                  "marble_white", segments=seg)
     part.box(0.0, deep, -0.17, 0.17, 0.0, BEAM, "cedar", skip="x")
     return part.mesh(name)
 
