@@ -25,7 +25,7 @@ from ..config import CACHE
 LIBRARY = {
     "file": "cast-v1.blend",
     "url": "https://raw.githubusercontent.com/irivelez/immersive-3d/studio-assets/people/cast-v1.blend",
-    "sha256": "",
+    "sha256": "c6574556746efc2d144218be75d5b0acbee328bd7ba945b348d462b7d110e591",
 }
 
 FLOOR, GROUND = 0.0, -2.4          # hall floor; forecourt and walk (D.approach.podium_height below)
