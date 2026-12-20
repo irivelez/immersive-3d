@@ -101,6 +101,33 @@ def table_mesh(seed, detail):
     return lib.finish(bm, f"table_{seed}", materials.get("wood_oak"), smooth_angle=35.0)
 
 
+def _cushion_into(bm, a, b, z0, rng, fine=True):
+    """A stuffed wool cushion, 2a x 2b: puffed in the middle, thin at a rounded seam, corners
+    drawn in a little and the top pressed where someone last sat."""
+    nx, ny = (12, 10) if fine else (4, 4)
+    dent = (rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3))
+    top = {}
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            u, v = -1 + 2 * i / nx, -1 + 2 * j / ny
+            puff = (1 - u ** 4) * (1 - v ** 4)
+            pinch = 1 - 0.06 * (u * v) ** 2
+            press = 0.012 * math.exp(-((u - dent[0]) ** 2 + (v - dent[1]) ** 2) * 2.5)
+            z = z0 + 0.024 + puff * (0.036 - press) + rng.uniform(-0.0015, 0.0015) * puff
+            top[i, j] = bm.verts.new((a * u * pinch, b * v * pinch, z))
+    for i in range(nx):
+        for j in range(ny):
+            bm.faces.new((top[i, j], top[i + 1, j], top[i + 1, j + 1], top[i, j + 1]))
+    ring = ([top[i, 0] for i in range(nx)] + [top[nx, j] for j in range(ny)] +
+            [top[i, ny] for i in range(nx, 0, -1)] + [top[0, j] for j in range(ny, 0, -1)])
+    low = [bm.verts.new((v.co.x * 0.96, v.co.y * 0.96, z0)) for v in ring]
+    n = len(ring)
+    for k in range(n):
+        m = (k + 1) % n
+        bm.faces.new((ring[m], ring[k], low[k], low[m]))
+    bm.faces.new(list(reversed(low)))
+
+
 def stool_mesh(seed, detail, cushion=None):
     """Diphros: four turned legs, a seat frame with a woven cord seat; sometimes a cushion."""
     rng = random.Random(seed)
@@ -141,13 +168,7 @@ def stool_mesh(seed, detail, cushion=None):
             bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
     woven = len(bm.faces)
     if cushion:
-        verts = box(bm, -sw / 2 + 0.012, sw / 2 - 0.012, -sd / 2 + 0.012, sd / 2 - 0.012, sh + 0.0005, sh + 0.055,
-                    taper=(0.94, 0.92))
-        edges = list({e for v in verts for e in v.link_edges})
-        try:
-            bmesh.ops.bevel(bm, geom=edges, offset=0.016, segments=2, affect="EDGES", clamp_overlap=True)
-        except Exception as error:  # pragma: no cover
-            print(f"[props] cushion bevel skipped: {error}")
+        _cushion_into(bm, sw / 2 - 0.014, sd / 2 - 0.014, sh + 0.0005, rng, fine=detail > 0)
     mats = [0] * wood + [1] * (woven - wood) + [2] * (len(bm.faces) - woven)
     names = [materials.get("wood_oak"), materials.get("rope")] + ([materials.get(cushion)] if cushion else [])
     return _finish(bm, f"stool_{seed}", names, face_mats=mats)
@@ -195,10 +216,16 @@ def klismos_mesh(detail):
             y = -sd / 2 - 0.07 - 0.06 * (1 - (2 * u) ** 2) * 0.0 + 0.07 * (2 * u) ** 2 - 0.04 + (zz - sh) * 0.1
             row.append((x, y, zz))
         rows.append(row)
-    for depth in (0.0, -0.022):
-        verts = [[bm.verts.new((x, y + depth, z)) for x, y, z in row] for row in rows]
-        for i in range(n):
-            bm.faces.new((verts[0][i], verts[0][i + 1], verts[1][i + 1], verts[1][i]))
+    # a closed slab 22 mm thick: front and back faces, then the four edges
+    f = [[bm.verts.new((x, y, z)) for x, y, z in row] for row in rows]
+    k = [[bm.verts.new((x, y - 0.022, z)) for x, y, z in row] for row in rows]
+    for i in range(n):
+        bm.faces.new((f[1][i], f[1][i + 1], f[0][i + 1], f[0][i]))      # towards the sitter, +y
+        bm.faces.new((k[0][i], k[0][i + 1], k[1][i + 1], k[1][i]))      # back, -y
+        bm.faces.new((f[0][i], f[0][i + 1], k[0][i + 1], k[0][i]))      # lower edge, -z
+        bm.faces.new((k[1][i], k[1][i + 1], f[1][i + 1], f[1][i]))      # upper edge, +z
+    bm.faces.new((k[0][0], k[1][0], f[1][0], f[0][0]))                  # left end, -x
+    bm.faces.new((f[0][n], f[1][n], k[1][n], k[0][n]))                  # right end, +x
     if detail > 0:
         bevelled(bm, 0.002)
     wood_faces_end = len(bm.faces)
