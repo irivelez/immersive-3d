@@ -278,11 +278,14 @@ def acroteria(b, y, z_mid, places, z_sides):
     for (x, scale), z in zip(places, [z_mid] + list(z_sides)):
         pts = []
         lobes = 9
-        for i in range(lobes * 6 + 1):
-            a = math.pi * i / (lobes * 6)
-            lobe = 0.75 + 0.25 * abs(math.cos(lobes * a / 2 * 1.0))
-            r = 1.55 * scale * lobe
-            pts.append((x + r * math.cos(a), z + 0.35 * scale + r * math.sin(a) * 1.25))
+        steps = lobes * 8
+        for i in range(steps + 1):
+            a = math.pi * i / steps
+            phase = (lobes * a / math.pi) % 1.0
+            # separate leaves with deep notches between them, the middle ones longest
+            leaf = 0.42 + 0.58 * math.sin(math.pi * phase) ** 0.55
+            r = 1.55 * scale * leaf * (0.8 + 0.2 * math.sin(a))
+            pts.append((x + r * math.cos(a), z + 0.35 * scale + r * math.sin(a) * 1.3))
         pts.append((x - 0.75 * scale, z))
         pts.append((x + 0.75 * scale, z))
         pts = [pts[-1]] + pts[:-2] + [pts[-2]]
@@ -591,7 +594,8 @@ def walk(ctx, coll, at):
     g = at.ground
     y_n, y_s = at.walk_far, at.forecourt_far
     ax = W.width / 2
-    outer = ax + W.stoa_depth
+    outer = ax + W.stoa_depth                     # back wall of the west stoa
+    east = ax + W.east_outer_row_offset            # outer row of the open east stoa
     z_sty = g + W.stylobate
     col = W.column
     e = W.entablature
@@ -604,7 +608,7 @@ def walk(ctx, coll, at):
     run_ent = orders.entablature_mesh(W.length, e, width=w, style="doric", detail=detail)
     cornice, ent_h = reach(run_ent, e, w)
     eave = z_sty + col.height + ent_h
-    for tag, x in (("L", -ax), ("R", ax), ("O", -outer)):
+    for tag, x in (("L", -ax), ("R", ax), ("O", -east)):
         for k, y in enumerate(ys):
             lib.add(f"walk_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
         lib.add(f"walk_entablature_{tag}", run_ent, coll, loc=(x, y_n, z_sty + col.height))
@@ -626,12 +630,12 @@ def walk(ctx, coll, at):
     for s in (-1, 1):
         run(floor, s * kerb, s * (kerb + 0.35), y_n, y_s, g - 0.3, g + 0.15, rng)
         run(floor, s * (kerb + 0.35), s * (ax + 0.95), y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.1))
-    run(floor, -outer - 0.95, -outer + 0.95, y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.1))
-    run(floor, -outer - 1.3, -outer - 0.95, y_n, y_s, g - 0.3, g + 0.15, rng)
+    run(floor, -east - 0.95, -east + 0.95, y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.1))
+    run(floor, -east - 1.3, -east - 0.95, y_n, y_s, g - 0.3, g + 0.15, rng)
     floor.use(PAVING)
     pave(floor, ax + 0.95, outer, y_n, y_s, lambda x, y: z_sty, rng, row=(1.0, 1.6), length=(1.2, 2.2),
          bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
-    pave(floor, -outer + 0.95, -ax - 0.95, y_n, y_s, lambda x, y: z_sty, rng, row=(1.0, 1.6), length=(1.2, 2.2),
+    pave(floor, -east + 0.95, -ax - 0.95, y_n, y_s, lambda x, y: z_sty, rng, row=(1.0, 1.6), length=(1.2, 2.2),
          bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
     lib.add("walk_paving", floor.mesh(), coll)
 
@@ -685,7 +689,7 @@ def walk(ctx, coll, at):
     # roofs, ceilings, end walls, antefixes
     pitch = 15.0
     over = cornice + 0.3
-    spans = ((ax - over, outer + 1.2), (-ax + over, -outer - over))
+    spans = ((ax - over, outer + 1.2), (-ax + over, -east - over))
     st.use("terracotta")
     for x0, x1 in spans:
         gable(st, x0, x1, y_n, y_s, eave + 0.02, pitch)
@@ -696,7 +700,7 @@ def walk(ctx, coll, at):
     st.plain().box(ax + w / 2, outer + 0.9, y_s - 0.9, y_s, z_sty, eave)
     st.use("cedar")
     zc = z_sty + col.height + e.architrave + e.frieze
-    for x0, x1 in ((ax + w / 2, outer), (-ax - w / 2, -outer + w / 2)):
+    for x0, x1 in ((ax + w / 2, outer), (-ax - w / 2, -east + w / 2)):
         st.block().box(x0, x1, y_n, y_s, zc, zc + 0.22)
         for y in ys:
             st.block().box(x0, x1, y - 0.22, y + 0.22, zc - 0.55, zc)
@@ -704,7 +708,7 @@ def walk(ctx, coll, at):
         st.use("terracotta")
         antefixes(st, ax - over + 0.05, y_n, y_s, eave - 0.05)
         antefixes(st, -ax + over - 0.05, y_n, y_s, eave - 0.05)
-        antefixes(st, -outer - over + 0.05, y_n, y_s, eave - 0.05)
+        antefixes(st, -east - over + 0.05, y_n, y_s, eave - 0.05)
     lib.add("walk_stoas", st.mesh(), coll)
 
 
@@ -798,8 +802,10 @@ def beyond(ctx, coll, at):
     # ground: the garden on the sun side, and beaten earth under everything else (kept
     # below the drained paving, whose joints show it)
     b.use("earth")
-    b.block().box(-59.4, -13.35, y_n, at.forecourt_far - 0.9, g - 0.3, g - 0.012)
-    b.block().box(-59.4, -33.4, at.forecourt_far - 0.9, 30.0, g - 0.3, g - 0.012)
+    walk_edge = D.walk.width / 2 + D.walk.east_outer_row_offset + 1.35     # outside the east krepis
+    court_edge = D.approach.forecourt.width / 2 + 1.4
+    b.block().box(-59.4, -walk_edge, y_n, at.forecourt_far - 0.9, g - 0.3, g - 0.012)
+    b.block().box(-59.4, -court_edge, at.forecourt_far - 0.9, 30.0, g - 0.3, g - 0.012)
     b.use("sand").block().box(-600.0, 600.0, y_n, 800.0, g - 0.8, g - 0.42)
     lib.add("beyond", b.mesh(), coll)
 
