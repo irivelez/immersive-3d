@@ -137,6 +137,7 @@ def main():
     shot = ns(dict(SHOTS["S5_reveal"]))
     shot.sun = NS(elevation=args.elevation, azimuth=args.azimuth)
     shot.haze = 0.0
+    shot.finish = False                            # judge the materials without glow, vignette and grain
     preset = ns(dict(PRESETS["draft"]))
     preset.scale, preset.samples = args.scale, args.samples
     ctx = NS(name="board", shot=shot, preset=preset, detail=2, groups=["board"], clay=False, seed=7)
