@@ -237,6 +237,18 @@ def build(ctx, coll, at):
     print(f"[harbour] ships: {count + 1}")
 
 
+def _disc(m, centre, radius, thickness, sides):
+    """A deadeye: a short closed cylinder with its axis athwartships (along y)."""
+    cx, cy, cz = centre
+    a = [(cx + radius * math.cos(2 * math.pi * i / sides), cy - thickness / 2, cz + radius * math.sin(2 * math.pi * i / sides)) for i in range(sides)]
+    b = [(x, cy + thickness / 2, z) for x, _, z in a]
+    for i in range(sides):
+        j = (i + 1) % sides
+        m.quad(a[i], a[j], b[j], b[i])
+    m.poly(list(reversed(a)))
+    m.poly(b)
+
+
 def _extrude(m, profile, x0, x1):
     """Sweep a closed (y, z) profile along x from x0 to x1, with end caps."""
     n = len(profile)
@@ -311,25 +323,27 @@ def foreground(ctx, coll):
         lower = (fx, yo + 0.11, rail_top + 0.25)
         upper = (fx - 0.04, yo + 0.10, rail_top + 0.78)
         for c in (lower, upper):
-            timber.prism(10 if detail else 6, 0.1, 0.1, c[2] - 0.05, c[2] + 0.05, cx=c[0], cy=c[1], flat=False)
+            _disc(timber, c, 0.085, 0.055, 12 if detail else 8)
         for dy in (-0.04, 0.04):                         # lanyards between the deadeyes
             _tube(rope, [(lower[0] + dy, lower[1], lower[2] + 0.05), (upper[0] + dy, upper[1], upper[2] - 0.05)], 0.009, 4)
         _tube(rope, [(upper[0], upper[1], upper[2] + 0.05), mast], 0.022, 8)
-    # a coil of rope hung on the middle pin, its loops falling against the bulwark
-    hang = Vector((pins[1], yi - 0.16, 0.95))
+    # a coil of rope hung on the forward shroud above the deadeyes, where the sun finds it
+    top = Vector(mast)
+    foot = Vector((3.66, yo + 0.10, rail_top + 0.83))
+    hang = foot + (top - foot) * (0.55 / (top - foot).length)
     loops = 7
     for k in range(loops):
-        height = 0.55 - 0.025 * k
-        width = 0.16 + 0.012 * k
-        shift = 0.03 * (k - loops / 2)
+        height = 0.6 - 0.025 * k
+        width = 0.15 + 0.012 * k
+        shift = 0.025 * (k - loops / 2)
         pts = []
         n = 30 if detail else 14
         for i in range(n + 1):
             a = 2 * math.pi * i / n
             pts.append((hang.x + math.sin(a) * width + shift,
-                        hang.y - 0.015 * k - (1 - math.cos(a)) * 0.03,
+                        hang.y + 0.03 + 0.012 * k + (1 - math.cos(a)) * 0.025,
                         hang.z - (1 - math.cos(a)) * height / 2))
-        _tube(rope, pts, 0.017, 6 if detail else 4)
+        _tube(rope, pts, 0.016, 6 if detail else 4)
 
     ch, sh = math.cos(heading), math.sin(heading)
     fwd = Vector((sh, ch, 0.0))
