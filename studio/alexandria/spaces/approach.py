@@ -204,7 +204,7 @@ def porch(ctx, coll, at):
     # the straight runs leave the front corners of the cornice open: close them
     for s in (-1, 1):
         ped.block().box(s * (corner + w / 2), s * half, y0 - cornice, y0 + w / 2,
-                        top + ent.architrave + ent.frieze, zb)
+                        top + ent.architrave + ent.frieze + 0.4 * ent.cornice, zb)
 
     def under(x):  # underside of the raking cornice
         return zb + (half - abs(x)) * slope
@@ -391,9 +391,10 @@ def forecourt(ctx, coll, at):
     lib.add("forecourt_paving", floor.mesh(), coll)
 
     # the stoas round the court: the right one walled, the sun-side one open on both faces
-    n = round((y_s - y_n) / court.bay)
-    bay = (y_s - y_n) / n
-    ys = [y_n + (k + 0.5) * bay for k in range(n)]
+    # true 3.6 m bays from the north end, so the orders kit's triglyphs (one over every
+    # column and one between, counted from the start of the run) fall on the columns
+    n = int((y_s - y_n) / court.bay)
+    ys = [y_n + (k + 0.5) * court.bay for k in range(n)]
     doric = orders.column_mesh(col, "doric", detail)
     w = col.upper_diameter * 1.1
     run_ent = orders.entablature_mesh(y_s - y_n, court.entablature, width=w, style="doric", detail=detail)
@@ -729,19 +730,19 @@ def beyond(ctx, coll, at):
         faces = ((x0, x1, y0, "y"), (x0, x1, y1, "y"), (y0, y1, x0, "x"), (y0, y1, x1, "x"))
         for level in range(levels + 1):
             sill = g + level * storey + (2.2 if level == 0 else 1.0)
-            tall = 1.2 if level == 0 else rng.uniform(1.4, 1.8)
+            tall = 0.8 if level == 0 else rng.uniform(1.0, 1.45)
             if sill + tall > g + h - 0.8:
                 continue
             for a0, a1, at_, normal in faces:
-                count = int((a1 - a0 - 2.4) // 3.4)
+                count = int((a1 - a0 - 3.0) // rng.uniform(4.5, 7.0))
                 if count < 1:
                     continue
                 step = (a1 - a0) / (count + 1)
                 for i in range(1, count + 1):
-                    if rng.random() < 0.18:
+                    if rng.random() < (0.55 if level == 0 else 0.3):   # blank stretches, few ground openings
                         continue
-                    c = a0 + i * step + rng.uniform(-0.15, 0.15)
-                    wide = rng.uniform(0.8, 1.15)
+                    c = a0 + i * step + rng.uniform(-0.6, 0.6)
+                    wide = rng.uniform(0.55, 0.95)
                     if normal == "y":
                         b.block().box(c - wide / 2, c + wide / 2, at_ - 0.04, at_ + 0.04, sill, sill + tall)
                     else:
