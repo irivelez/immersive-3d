@@ -37,7 +37,8 @@ AISLE_ROOF_THICK = 0.25
 EAVE_OVERHANG = 0.8         # aisle eaves beyond the outer wall face
 NAVE_ROOF_PITCH = 13.0
 NAVE_ROOF_THICK = 0.30
-NEAR = 25.0                 # ashlar blocks are modelled within this distance of the door
+NEAR = 25.0                 # at detail 1 ashlar blocks are modelled within this distance of the
+                            # door; at detail 2 along the whole wall (the stacks shot is close)
 
 
 def build(ctx):
@@ -240,7 +241,7 @@ def aisle_wall(ctx, coll, g, side):
     fr = frame((face, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
     ashlar = D.kit.ashlar
     for y0, y1, z0, z1 in pieces:
-        near = skin and y0 < NEAR
+        near = skin and (ctx.detail >= 2 or y0 < NEAR)
         part.box(back, face - (inset if near else 0.0), y0, y1, z0, z1, "limestone_ashlar")
         if near:
             # courses and joints exactly where the materials library paints them (from z = 0)
