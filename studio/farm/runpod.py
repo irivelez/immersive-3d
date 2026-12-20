@@ -10,7 +10,7 @@ RUNPOD_API_KEY_FILE. It is never written anywhere and never sent to a pod.
     runpod.py ls
     runpod.py get POD
     runpod.py exec POD -- COMMAND...       run a short command (25 s at most)
-    runpod.py job POD NAME REF SHOT PRESET [-- build.py arguments]
+    runpod.py job POD NAME REF SHOT PRESET [-- build.py arguments]   REF: a branch or a full commit hash
     runpod.py wait POD NAME [--timeout S]  wait for a job to finish and print the end of its log
     runpod.py fetch POD PATH DEST          download /workspace/out/PATH
     runpod.py down POD                     terminate the pod
@@ -84,8 +84,9 @@ def cmd_up(args):
         "set -e; export DEBIAN_FRONTEND=noninteractive; "
         "(command -v git >/dev/null && command -v curl >/dev/null) || "
         "(apt-get update -qq && apt-get install -y -qq git curl ca-certificates); "
-        f"mkdir -p /workspace/bin; git clone -q {REPO} /workspace/repo; cd /workspace/repo; "
-        f"git checkout -q --detach {shlex.quote(args.ref)}; "
+        "mkdir -p /workspace/bin /workspace/repo; cd /workspace/repo; git init -q; "
+        f"git remote add origin {REPO}; git fetch -q --depth 1 origin {shlex.quote(args.ref)}; "
+        "git checkout -q --detach FETCH_HEAD; "
         "cp studio/farm/job.sh studio/farm/bootstrap.sh /workspace/bin/; "
         "exec bash /workspace/bin/bootstrap.sh"
     )
@@ -172,7 +173,7 @@ def main():
     up.add_argument("--name", default="ax-farm")
     up.add_argument("--gpu", default="NVIDIA GeForce RTX 4090")
     up.add_argument("--cloud", default="COMMUNITY", choices=["COMMUNITY", "SECURE"])
-    up.add_argument("--ref", default="origin/main")
+    up.add_argument("--ref", default="main", help="a branch name or a full commit hash")
     up.add_argument("--minutes", type=int, default=240)
     up.add_argument("--idle", type=int, default=45)
     up.add_argument("--disk", type=int, default=40)

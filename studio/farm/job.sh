@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One render job on a pod: check out a commit, build a shot, render it.
-#   job.sh NAME REF SHOT PRESET [build.py arguments]
+#   job.sh NAME REF SHOT PRESET [build.py arguments]     REF: a branch or a full commit hash
 # Results land in /workspace/out/NAME/: SHOT.png, log.txt and, at the end, a file `exit`
 # holding the exit code. Jobs queue on a lock, so the GPU renders one frame at a time.
 set -uo pipefail
@@ -14,7 +14,7 @@ flock 9
 touch /workspace/jobs/.activity
 {
   echo "job $name: $shot at $preset from $ref, $(date -u +%FT%TZ)"
-  cd /workspace/repo && git fetch -q --prune origin && git checkout -q --detach "$ref" && git log -1 --oneline
+  cd /workspace/repo && git fetch -q --depth 1 origin "$ref" && git checkout -q --detach FETCH_HEAD && git log -1 --oneline
   code=$?
   if (( code == 0 )) && [[ -f studio/scripts/fetch_assets.py ]]; then
     python3 studio/scripts/fetch_assets.py --preset "$preset"; code=$?
