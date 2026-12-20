@@ -187,6 +187,18 @@ class Builder:
         self.face(top)
         return self
 
+    def bridge(self, a, b):
+        """A solid between two matching closed outlines of 3D points (a swept section)."""
+        p = self.verts(a)
+        q = self.verts(b)
+        n = len(a)
+        self.face(p)
+        self.face(list(reversed(q)))
+        for i in range(n):
+            j = (i + 1) % n
+            self.face((p[i], p[j], q[j], q[i]))
+        return self
+
     def prism(self, outline, axis, a0, a1):
         """Extrude a closed outline of (u, v) points along `axis` from a0 to a1.
         axis 'x': (u, v) are (y, z); 'y': (x, z); 'z': (x, y)."""

@@ -36,6 +36,13 @@ ROUGH = "limestone_rough"
 PAVING = "paving_limestone"
 GRANITE = "granite_red"
 
+# Section of the raking cornice, (back from the sima's face, up from the soffit) in metres:
+# bed moulding (ovolo), corona with its drip, fillet and a cyma recta sima. Invention after
+# Hellenistic Ionic cornices (Priene, Magnesia; analogy).
+RAKING = [(1.55, 0.0), (0.77, 0.0), (0.70, 0.05), (0.61, 0.14), (0.55, 0.22), (0.51, 0.25), (0.15, 0.25),
+          (0.15, 0.62), (0.21, 0.64), (0.21, 0.68), (0.19, 0.74), (0.13, 0.86), (0.07, 0.98), (0.02, 1.06),
+          (0.0, 1.12), (0.0, 1.15), (1.55, 1.15)]
+
 
 def build(ctx):
     at = stations()
@@ -45,6 +52,7 @@ def build(ctx):
     forecourt(ctx, coll, at)
     walk(ctx, coll, at)
     beyond(ctx, coll, at)
+    palms(ctx, coll, at)
 
 
 # -- shared layout ------------------------------------------------------------------------
@@ -181,32 +189,26 @@ def porch(ctx, coll, at):
     t = 1.15                                     # raking cornice, vertical depth
     ped = Builder("porch_pediment", seed=12).use(MARBLE)
     ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, zb + rise - 0.2 * slope)], "y", face, wall)
-    yb = face + 1.4
 
     def under(x):  # underside of the raking cornice
         return zb + (half - abs(x)) * slope
 
+    # the raking cornices: a moulded section (bed moulding, corona with its drip, cyma
+    # recta sima) swept up the slope; the two meet in a vertical joint on the axis
+    section = RAKING if detail else [(1.55, 0.0), (0.0, 0.0), (0.0, t), (1.55, t)]
     for s in (-1, 1):
         xe = s * (half + 0.12)
-        ped.block().hexa([(xe, yf, under(xe)), (0.0, yf, zb + rise), (0.0, yb, zb + rise), (xe, yb, under(xe)),
-                          (xe, yf, under(xe) + t), (0.0, yf, zb + rise + t), (0.0, yb, zb + rise + t),
-                          (xe, yb, under(xe) + t)])
-        if detail:
-            # the sima: a gutter crown that stands on the raking cornice
-            sh, sf = 0.55, yf + 0.06
-            ped.block().hexa([(xe, sf, under(xe) + t), (0.0, sf, zb + rise + t), (0.0, sf + 0.8, zb + rise + t),
-                              (xe, sf + 0.8, under(xe) + t), (xe, sf, under(xe) + t + sh),
-                              (0.0, sf, zb + rise + t + sh), (0.0, sf + 0.8, zb + rise + t + sh),
-                              (xe, sf + 0.8, under(xe) + t + sh)])
-    crest = zb + rise + t + (0.55 if detail else 0.0)
-    ped.block().cbox(-1.15, 1.15, yf + 0.2, yf + 2.4, crest - 0.3, crest + 0.75, 0.03)
+        ped.block().bridge([(xe, yf + dy, under(xe) + dz) for dy, dz in section],
+                           [(0.0, yf + dy, zb + rise + dz) for dy, dz in section])
+    crest = zb + rise + t
+    ped.block().cbox(-1.15, 1.15, yf + 0.25, yf + 2.4, crest - 0.3, crest + 0.75, 0.03)
     for s in (-1, 1):
         x = s * (half - 1.0)
-        z = under(x) + t + (0.55 if detail else 0.0)
-        ped.block().cbox(x - 0.95, x + 0.95, yf + 0.2, yf + 2.2, z - 0.4, z + 0.55, 0.03)
+        z = under(x) + t
+        ped.block().cbox(x - 0.95, x + 0.95, yf + 0.25, yf + 2.2, z - 0.4, z + 0.55, 0.03)
     if detail:
         acroteria(ped, yf + 0.9, crest + 0.75, [(0.0, 1.0), (-(half - 1.0), 0.72), (half - 1.0, 0.72)],
-                  [under(-(half - 1.0)) + t + 0.55 + 0.55, under(half - 1.0) + t + 0.55 + 0.55])
+                  [under(-(half - 1.0)) + t + 0.55, under(half - 1.0) + t + 0.55])
     # side eaves close the gap between the side cornices and the roof
     for s in (-1, 1):
         ped.block().box(s * (corner - 0.3), s * (half + 0.12), yf + 1.2, wall, zb, under(half) + t)
@@ -728,7 +730,7 @@ def beyond(ctx, coll, at):
                         b.block().box(at_ - 0.04, at_ + 0.04, c - wide / 2, c + wide / 2, sill, sill + tall)
 
     def block(x0, x1, y0, y1, h, roof="flat"):
-        stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", ASHLAR, ROUGH, "stucco_ochre"))
+        stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", ASHLAR, ROUGH))
         b.use(stone).plain().box(x0, x1, y0, y1, g - 0.5, g + h)
         if detail:
             openings(x0, x1, y0, y1, h, stone)
@@ -780,6 +782,24 @@ def beyond(ctx, coll, at):
     b.block().box(-59.4, -33.4, at.forecourt_far - 0.9, 30.0, g - 0.3, g - 0.012)
     b.use("sand").block().box(-600.0, 600.0, y_n, 800.0, g - 0.8, g - 0.42)
     lib.add("beyond", b.mesh(), coll)
+
+
+# Palms stand where the low sun throws their shadows away from the court and the walk
+# (east of the right-hand stoa, behind the hall's flanks, deep in the palace garden), so
+# the colonnade shadows on the paving stay clean. Invention.
+PALMS = ((36.5, -48.0), (40.2, -47.4), (34.3, -18.2), (49.5, -33.0), (53.0, -45.0), (60.0, -20.0),
+         (-27.0, 6.0), (-33.5, 2.5), (-40.5, 8.5), (-50.0, 21.0), (-55.0, -6.0), (-66.0, 30.0),
+         (70.0, 30.0), (86.0, -40.0), (101.0, 12.0), (-75.0, -40.0))
+
+
+def palms(ctx, coll, at):
+    from ..kit.approach_palms import palm_mesh
+    rng = random.Random(ctx.seed * 23 + 2)
+    variants = [palm_mesh(f"approach_palm_{i}", 101 + i, ctx.detail, h) for i, h in enumerate((13.5, 16.0, 18.5))]
+    for k, (x, y) in enumerate(PALMS):
+        scale = rng.uniform(0.88, 1.12)
+        lib.add(f"palm_{k:02d}", variants[k % len(variants)], coll, loc=(x, y, at.ground - 0.05),
+                rot=(0.0, 0.0, rng.uniform(0.0, 2 * math.pi)), scale=(scale, scale, scale))
 
 
 def temple(b, cx, cy, g, detail):
