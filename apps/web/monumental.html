@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alejandría · M0 greybox at final dimensions</title>
+</head>
+<body>
+<main id="greybox">
+  <canvas id="view" tabindex="-1" aria-label="Greybox of the harbour, the colonnaded walk and the great hall at final dimensions"></canvas>
+  <div id="stick" hidden><span></span></div>
+  <header id="hud">
+    <p class="tag"><strong>Greybox M0</strong> · the route at final dimensions · not the visit</p>
+    <nav id="stations" aria-label="Greybox only: jump to a station">
+      <span>Jump (greybox only)</span>
+      <button type="button" data-station="quay" aria-pressed="true">1 Quay</button>
+      <button type="button" data-station="walk" aria-pressed="false">2 Walk</button>
+      <button type="button" data-station="forecourt" aria-pressed="false">3 Forecourt</button>
+      <button type="button" data-station="threshold" aria-pressed="false">4 Threshold</button>
+      <button type="button" data-station="mid-hall" aria-pressed="false">5 Mid-hall</button>
+    </nav>
+    <p class="keys">W A S D or arrow keys to walk at 1.25 m/s · drag to look · Page Up/Down to tilt · Home to level</p>
+    <p class="touch">The stick walks at 1.25 m/s · drag to look</p>
+    <p id="where" aria-live="off"></p>
+  </header>
+  <p id="notice" role="alert" hidden></p>
+</main>
+<script type="module" src="./src/monumental/main.ts"></script>
+</body>
+</html>
