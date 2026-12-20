@@ -54,7 +54,7 @@ HALL = [
     ("reader", -3.4, 141.5, FLOOR, 96),
     ("woman", -2.2, 136.0, FLOOR, 188),
     ("walker", -11.6, 117.0, FLOOR, 182),        # left aisle, far
-    ("reacher", 15.55, 51.8, FLOOR, 90),         # right aisle, at the cupboards
+    ("reacher", 15.9, 51.8, FLOOR, 90),          # right aisle, a hand in a pigeonhole of bay 9
     ("reader", -BAL, 64.8, G1, 90),              # lower galleries, by the balustrade
     ("talker_a", BAL, 92.1, G1, 268),
     ("looker", -BAL, 124.0, G1, 80),
@@ -93,7 +93,8 @@ SHOTS = {
     "S5_reveal": HALL,
     "S6_looking_up": HALL,
     "S7_stacks": [
-        ("reacher", 15.35, 74.3, FLOOR, 88),     # 9.3 m from the camera, three-quarter back
+        ("reacher", 15.9, 74.0, FLOOR, 88),      # bay 13 cupboards (y 71.1-74.7, face x 16.5): 9.4 m
+                                                 # from the camera, seen three-quarter back
         ("walker", 12.7, 92.0, FLOOR, 4),        # one more further down the aisle
     ] + [h for h in HALL if h[0] not in ("reacher",)],
     "S8_reading_floor": HALL,

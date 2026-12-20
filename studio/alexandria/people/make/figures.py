@@ -136,17 +136,20 @@ CAST = {
     },
     # Standing still, head tilted back, looking up at the ceiling.
     "looker": {
-        "macro": man(28, 0.5, 0.45, 0.5, (0.5, 0.3, 0.2)),
-        "height": 1.66, "skin": SKIN["egyptian"], "hair": "cap", "hair_tone": HAIR["black"],
+        "macro": man(36, 0.5, 0.45, 0.55, (0.5, 0.3, 0.2)),
+        "height": 1.72, "skin": SKIN["egyptian"], "hair": "cap", "hair_tone": HAIR["black"],
         "pose": {
-            "pelvis": (0.0, 0.012, -0.008),
-            "rot": [("spine_02", 'X', -4.0), ("spine_03", 'X', -5.0), ("neck_01", 'X', -16.0), ("head", 'X', -26.0)],
-            "ik": {"calf_l": (0.12, -0.03, 0.069), "calf_r": (-0.12, 0.02, 0.069),
-                   "lowerarm_l": (0.22, 0.0, 0.86), "lowerarm_r": (-0.22, 0.01, 0.86)},
+            "pelvis": (-0.02, 0.0, -0.012),
+            "rot": CONTRA_R + [("spine_03", 'Z', 6.0), ("neck_01", 'Z', 14.0), ("head", 'Z', 24.0),
+                               ("neck_01", 'X', -5.0), ("head", 'X', -9.0)],
+            "ik": dict(STAND_R, lowerarm_l=(0.21, 0.0, 0.87), lowerarm_r=(-0.04, -0.17, 1.12)),
         },
-        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_blue", "wrap": ("l", "r")})],
+        # right forearm across the chest in a fold of the mantle (the Aeschines type)
+        "dress": [("chiton", {"long": True}), ("himation", {"material": "linen", "wrap": ("l", "r"),
+                                                             "below_knee": 0.30})],
         "props": [],
-        "note": "A visitor standing still, looking up at the ceiling; long chiton, blue himation.",
+        "note": "A man standing at the edge of a pool of sun, head turned to his left and up toward "
+                "the light; long chiton, undyed himation to the ankles, right arm in its fold.",
     },
     # An Egyptian priest with a staff.
     "priest": {
@@ -218,7 +221,7 @@ CAST = {
     "woman": {
         "macro": {"gender": 0.0, "age": age(30), "muscle": 0.45, "weight": 0.5, "height": 0.45,
                   "proportions": 0.6, "cupsize": 0.5, "firmness": 0.5, "race": race(0.75, 0.1, 0.15)},
-        "height": 1.58, "skin": SKIN["greek_pale"], "hair": "bun", "hair_tone": HAIR["brown"],
+        "height": 1.60, "skin": SKIN["greek"], "hair": "loose", "hair_tone": HAIR["brown"],
         "pose": {
             "pelvis": (0.0, -0.01, -0.022),
             "rot": [("pelvis", 'Z', -3.0), ("spine_02", 'Z', 2.0), ("spine_03", 'Z', 1.5), ("head", 'X', 4.0)],
@@ -226,10 +229,11 @@ CAST = {
                    "lowerarm_l": (0.11, -0.16, 1.00), "lowerarm_r": (-0.19, -0.09, 0.85)},
             "foot_pitch": {"l": -6.0, "r": 15.0},
         },
-        "dress": [("chiton", {"long": True, "belt_lift": 0.09}), ("himation", {"material": "wool_blue",
-                                                                                "wrap": ("l", "r")})],
-        "props": [],
-        "note": "Greek woman walking; long chiton belted high, blue himation, hair in a bun.",
+        "dress": [("himation", {"material": "wool_blue", "side": "r", "dress": True, "below_knee": 0.33,
+                                "belt_lift": 0.08, "edge_power": 0.8})],
+        "props": ["roll_closed_l"],
+        "note": "The reader of the original build, walking: ankle-length one-shoulder lapis dress "
+                "clasped on the right shoulder, loose dark hair, a roll in her left hand.",
     },
 }
 
@@ -256,12 +260,12 @@ def garment(kind, s, bones, coords, region, is_body):
     if kind == "chiton":
         hem = ankle + 0.14 if s.get("long", True) else knee + 0.05
         belt = waist + s.get("belt_lift", 0.0)
-        flare = s.get("flare", 0.06 if s.get("long", True) else 0.05)
+        flare = s.get("flare", 0.035 if s.get("long", True) else 0.03)
 
         def ease(z):
             if z <= belt:
                 t = (belt - z) / max(0.01, belt - hem)
-                return 0.008 + flare * t ** 0.9, 0.003 + 0.014 * t, 15
+                return 0.018 + flare * t, 0.004 + 0.008 * t, 11
             u = (z - belt) / max(0.01, top - belt)
             return 0.010 + 0.034 * math.sin(math.pi * min(1.0, u * 1.15)), 0.006, 11
         return dict(hem=hem, belt=belt, top=top, armpit=armpit, arm_x=arm_x + 0.005, ease=ease,
@@ -272,26 +276,30 @@ def garment(kind, s, bones, coords, region, is_body):
         long = s.get("long", False)
         hem = ankle + 0.14 if long else knee + 0.04
         belt = waist - 0.03
-        flare = 0.06 if long else 0.04
+        flare = 0.035 if long else 0.03
 
         def ease(z):
             if z <= belt:
                 t = (belt - z) / max(0.01, belt - hem)
-                return 0.008 + flare * t ** 0.9, 0.003 + 0.012 * t, 16
+                return 0.018 + flare * t, 0.004 + 0.008 * t, 11
             return 0.012, 0.004, 16
         return dict(hem=hem, belt=belt, top=belt + 0.035, armpit=99.0, ease=ease,
                     covers=lambda z, th: True, material="linen", around=80, dz=0.025, cloth=linen,
                     cut_regions=hands, cut_radius=0.03)
     if kind == "himation":
         hem = knee - s.get("below_knee", 0.16)
+        mirror = s.get("side", "l") == "r"     # over the right shoulder, under the left arm
         if s.get("drape") == "hips":           # wrapped round the hips and legs, rolled at the waist
             low, high = waist - 0.03 + s.get("lift", 0.0), waist + 0.05 + s.get("lift", 0.0)
+        elif s.get("dress"):                   # a one-shoulder dress: the neckline runs from the clasp
+            low, high = armpit + 0.03, top + 0.01   # on one shoulder to under the other arm
         else:                                  # over the left shoulder, under the right arm
             low, high = waist - 0.04, top + 0.01
         power = s.get("edge_power", 1.0)
 
         def edge(th):
-            return low + (high - low) * ((1 + math.cos(th)) / 2) ** power
+            c = -math.cos(th) if mirror else math.cos(th)
+            return low + (high - low) * ((1 + c) / 2) ** power
         wrap = set()
         for side in s.get("wrap", ()):         # arms carried inside the mantle: part of the hull, never cut
             fingers = FINGERS_L if side == "l" else FINGERS_R
@@ -301,11 +309,16 @@ def garment(kind, s, bones, coords, region, is_body):
         def ease(z):
             t = max(0.0, min(1.0, (waist - z) / max(0.01, waist - hem)))
             return 0.026 + 0.03 * t, 0.010 + 0.006 * t, 9
-        upper = torso | wrap | ({"upperarm_l"} if s.get("drape") != "hips" else set())
-        return dict(hem=hem, belt=waist, top=high, armpit=99.0, ease=ease, edge=edge,
-                    covers=lambda z, th: z <= edge(th) - 0.012, belt_pin=False,
-                    pin_upper_edge=lambda z, th: 1.0, upper_regions=upper,
-                    lower_regions=torso | {"thigh_l", "thigh_r", "calf_l", "calf_r"} | wrap,
-                    material=s.get("material", "wool_blue"), around=88, dz=0.025, cloth=wool,
-                    cut_regions=ARMS_FREE - wrap, cut_radius=0.04, cut_props=True)
+        shoulder_arm = {"upperarm_r"} if mirror else {"upperarm_l"}
+        free = (ARMS_FREE - {"upperarm_r"}) | {"upperarm_l"} if mirror else ARMS_FREE
+        upper = torso | wrap | (shoulder_arm if s.get("drape") != "hips" else set())
+        g = dict(hem=hem, belt=waist, top=high, armpit=99.0, ease=ease, edge=edge,
+                 covers=lambda z, th: z <= edge(th) - 0.012, belt_pin=False,
+                 pin_upper_edge=lambda z, th: 1.0, upper_regions=upper,
+                 lower_regions=torso | {"thigh_l", "thigh_r", "calf_l", "calf_r"} | wrap,
+                 material=s.get("material", "wool_blue"), around=88, dz=0.025, cloth=wool,
+                 cut_regions=free - wrap, cut_radius=0.04, cut_props=True)
+        if s.get("dress"):                     # belted, so it has a waist
+            g.update(belt=waist + s.get("belt_lift", 0.0), belt_pin=True)
+        return g
     raise KeyError(kind)

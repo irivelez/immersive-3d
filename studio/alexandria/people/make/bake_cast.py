@@ -322,6 +322,43 @@ def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm, groups):
     return made
 
 
+def hair_fall(fid, coords, is_body, worn, bones_now, length=0.34):
+    """Loose hair: a sheet from the back of the head down the back, hanging straight from the
+    skull and then lying on the shoulders and the clothes, 1.2 cm off them."""
+    head_h, head_t = bones_now["head"]
+    cx = head_h.x
+    z_top = head_h.z + 0.62 * (head_t.z - head_h.z)
+    z_end = bones_now["neck_01"][0].z - length
+    pts = [c for c, b in zip(coords, is_body) if b] + list(worn)
+    rows, cols = 18, 8
+    grid, prev = [], {}
+    for k in range(rows + 1):
+        u = k / rows
+        z = z_top + (z_end - z_top) * u
+        half = 0.07 + 0.035 * math.sin(math.pi * min(1.0, u * 1.3)) - 0.025 * max(0.0, u - 0.75) / 0.25
+        slab = [p for p in pts if abs(p.z - z) < 0.02 and abs(p.x - cx) < half + 0.04]
+        row = []
+        for j in range(cols + 1):
+            x = cx - half + 2 * half * j / cols
+            near = [p.y for p in slab if abs(p.x - x) < 0.025]
+            y = (max(near) if near else prev.get(j, head_h.y + 0.09)) + 0.012
+            if j in prev:  # hair hangs: it cannot follow the neck in, only the shoulders out
+                y = max(y, prev[j] - 0.004)
+            y += 0.004 * math.sin(j * 1.9 + k * 0.7)
+            prev[j] = y
+            row.append(Vector((x, y, z)))
+        grid.append(row)
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in row] for row in grid]
+    for k in range(rows):
+        for j in range(cols):
+            bm.faces.new((vs[k][j], vs[k][j + 1], vs[k + 1][j + 1], vs[k + 1][j]))
+    obj = prop_object(f"{fid}_hair_fall", bm, material("hair"))
+    sol = obj.modifiers.new("solid", 'SOLIDIFY')
+    sol.thickness = 0.008
+    return obj
+
+
 def collider(obj, thickness=0.006):
     obj.modifiers.new("collision", 'COLLISION')
     obj.collision.thickness_outer = thickness
@@ -794,6 +831,8 @@ def build_figure(fid, spec, rng):
         collider(obj, 0.004)
         parts.append(obj)
         worn += [obj.matrix_world @ v.co for v in obj.data.vertices]
+    if spec.get("hair") == "loose":
+        parts.append(hair_fall(fid, coords, is_body, worn, bones_now))
     parts += props
     hide = spec.get("hidden_below_belt") or cull
     if hide:  # drop body faces that the garment hides (legs and hips between hem and belt)
@@ -952,10 +991,12 @@ def merge(parts):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     lib_coll = bpy.data.collections.new("cast")
     bpy.context.scene.collection.children.link(lib_coll)
+    have = set()
     for part in parts:
         path = PARTS / f"{part}.blend"
         with bpy.data.libraries.load(str(path), link=False) as (src, dst):
-            dst.objects = [n for n in src.objects if n.startswith("fig_")]
+            dst.objects = [n for n in src.objects if n.startswith("fig_") and n not in have]
+        have |= {o.name for o in dst.objects if o is not None}
         for obj in dst.objects:
             if obj is not None and obj.name not in lib_coll.objects:
                 lib_coll.objects.link(obj)
