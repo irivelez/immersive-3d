@@ -118,5 +118,16 @@ Run `./scripts/check` before asking for a merge.
 ## The farm
 
 `farm/runpod.py` starts a GPU pod that clones this public repository, installs the pinned
-Blender and renders a shot from any pushed commit. Only the lead runs it: it spends the
-project's GPU budget. A pod holds no credentials and ends itself when idle.
+Blender and renders from any pushed commit. A pod holds no credentials and ends itself when
+idle. It spends the project's GPU budget, so only the lead starts and stops pods.
+
+With a pod running (`FARM_POD` set, and the key as `runpod.py` describes), anyone on the
+team renders their own commit in a few seconds, four jobs at a time:
+
+```bash
+studio/farm/try S5_reveal draft -- --clay --detail 2   # commit first; prints the JPEG's path
+studio/farm/run '$BLENDER --background --factory-startup --python studio/scripts/board.py -- --out $OUT/board.jpg'
+```
+
+`try` builds a shot exactly as `studio/scripts/render` does. `run` runs any shell line in a
+checkout of the commit, with `OUT` and `BLENDER` set, and brings back what it leaves in `$OUT`.

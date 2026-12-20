@@ -11,8 +11,12 @@ RUNPOD_API_KEY_FILE. It is never written anywhere and never sent to a pod.
     runpod.py get POD
     runpod.py exec POD -- COMMAND...       run a short command (25 s at most)
     runpod.py job POD NAME REF SHOT PRESET [-- build.py arguments]   REF: a branch or a full commit hash
+    runpod.py task POD NAME REF 'SHELL LINE'   run a line in a checkout of REF (see job.sh)
     runpod.py wait POD NAME [--timeout S]  wait for a job to finish and print the end of its log
     runpod.py fetch POD PATH DEST          download /workspace/out/PATH
+    runpod.py fetchdir POD NAME DEST       download everything a job left, except very large files
+
+`studio/farm/try` and `studio/farm/run` wrap job, wait and fetch for the current commit.
     runpod.py down POD                     terminate the pod
 
 A pod ends itself after --minutes, or after --idle minutes without a job (see bootstrap.sh).
@@ -22,10 +26,12 @@ import datetime
 import json
 import os
 import pathlib
+import re
 import shlex
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API = "https://api.runpod.io/v2"
@@ -128,35 +134,97 @@ def cmd_exec(args):
     sys.exit(result.get("exitCode") or 0)
 
 
-def cmd_job(args):
-    words = ["/workspace/bin/job.sh", args.name, args.ref, args.shot, args.preset, *args.extra]
+def launch(pod, name, words):
     script = "nohup bash " + " ".join(shlex.quote(w) for w in words) + " >/dev/null 2>&1 & echo started"
-    print(shell(args.pod, script).get("stdout", "").strip(), proxy(args.pod, args.name + "/"))
+    print(shell(pod, script).get("stdout", "").strip(), proxy(pod, name + "/"))
+
+
+def cmd_job(args):
+    launch(args.pod, args.name, ["/workspace/bin/job.sh", args.name, args.ref, args.shot, args.preset, *args.extra])
+
+
+def cmd_task(args):
+    launch(args.pod, args.name, ["/workspace/bin/job.sh", args.name, args.ref, "--run", args.line])
+
+
+def http_get(url, timeout=60):
+    """GET through the pod's HTTP proxy. Returns (status, body)."""
+    stamp = ("&" if "?" in url else "?") + f"t={time.time():.3f}"
+    request = urllib.request.Request(url + stamp, headers={"User-Agent": "immersive-3d-farm"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, b""
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return 0, b""
 
 
 def cmd_wait(args):
+    """Poll the pod's file server, not the API, so many waiters do not hit rate limits."""
     deadline = time.time() + args.timeout
+    code = 124
     while time.time() < deadline:
-        result = shell(args.pod, f"cat /workspace/out/{shlex.quote(args.name)}/exit 2>/dev/null; "
-                                 f"tail -n {args.lines} /workspace/out/{shlex.quote(args.name)}/log.txt")
-        out = result.get("stdout", "")
-        first = out.split("\n", 1)[0].strip()
-        if first.lstrip("-").isdigit():
-            print(out.split("\n", 1)[1] if "\n" in out else "")
-            sys.exit(int(first))
+        status, body = http_get(proxy(args.pod, args.name + "/exit"))
+        text = body.decode(errors="replace").strip()
+        if status == 200 and text.lstrip("-").isdigit():
+            code = int(text)
+            break
         time.sleep(args.every)
-    print(out)
-    sys.exit(124)
+    log = http_get(proxy(args.pod, args.name + "/log.txt"))[1].decode(errors="replace")
+    print("\n".join(log.splitlines()[-args.lines:]))
+    sys.exit(code)
+
+
+def download(pod, path, dest):
+    dest = pathlib.Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    url = proxy(pod, urllib.parse.quote(path))
+    for attempt in range(4):
+        try:
+            request = urllib.request.Request(url, headers={"User-Agent": "immersive-3d-farm"})
+            with urllib.request.urlopen(request, timeout=300) as response, open(dest, "wb") as handle:
+                while chunk := response.read(1 << 20):
+                    handle.write(chunk)
+            break
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if attempt == 3:
+                raise SystemExit(f"fetch {path}: {error}")
+            time.sleep(3)
+    print(dest)
 
 
 def cmd_fetch(args):
-    request = urllib.request.Request(proxy(args.pod, args.path), headers={"User-Agent": "immersive-3d-farm"})
-    dest = pathlib.Path(args.dest)
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(request, timeout=300) as response, open(dest, "wb") as handle:
-        while chunk := response.read(1 << 20):
-            handle.write(chunk)
-    print(dest, dest.stat().st_size)
+    download(args.pod, args.path, args.dest)
+
+
+def size_of(url):
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "immersive-3d-farm"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return int(response.headers.get("Content-Length") or 0)
+    except (urllib.error.URLError, TimeoutError, ConnectionError, ValueError):
+        return 0
+
+
+def cmd_fetchdir(args):
+    folders = [args.name.strip("/") + "/"]
+    root = len(folders[0])
+    while folders:
+        folder = folders.pop()
+        page = http_get(proxy(args.pod, urllib.parse.quote(folder)))[1].decode(errors="replace")
+        for href in re.findall(r'href="([^"?#]+)"', page):
+            entry = folder + urllib.parse.unquote(href)
+            if href.startswith(("/", "..")):
+                continue
+            if entry.endswith("/"):
+                folders.append(entry)
+                continue
+            size = size_of(proxy(args.pod, urllib.parse.quote(entry)))
+            if size > args.max_mb * 1e6:
+                print(f"left on the pod ({size / 1e6:.0f} MB): {entry}")
+                continue
+            download(args.pod, entry, pathlib.Path(args.dest) / entry[root:])
 
 
 def cmd_down(args):
@@ -193,17 +261,26 @@ def main():
         job.add_argument(name)
     job.add_argument("extra", nargs=argparse.REMAINDER)
     job.set_defaults(func=cmd_job)
+    task = sub.add_parser("task")
+    for name in ("pod", "name", "ref", "line"):
+        task.add_argument(name)
+    task.set_defaults(func=cmd_task)
     wait = sub.add_parser("wait")
     wait.add_argument("pod")
     wait.add_argument("name")
     wait.add_argument("--timeout", type=int, default=900)
-    wait.add_argument("--every", type=int, default=10)
-    wait.add_argument("--lines", type=int, default=25)
+    wait.add_argument("--every", type=int, default=4)
+    wait.add_argument("--lines", type=int, default=30)
     wait.set_defaults(func=cmd_wait)
     fetch = sub.add_parser("fetch")
     for name in ("pod", "path", "dest"):
         fetch.add_argument(name)
     fetch.set_defaults(func=cmd_fetch)
+    fetchdir = sub.add_parser("fetchdir")
+    for name in ("pod", "name", "dest"):
+        fetchdir.add_argument(name)
+    fetchdir.add_argument("--max-mb", type=float, default=40)
+    fetchdir.set_defaults(func=cmd_fetchdir)
     args = parser.parse_args()
     for attr in ("command", "extra"):
         value = getattr(args, attr, None)
