@@ -66,7 +66,7 @@ returns nothing. A module that is missing is skipped, so the scene always builds
 in your own module and say so in the pull request. That rule is what lets eight sessions
 work at once without conflicts.
 
-### Two interfaces that cross module borders
+### Three interfaces that cross module borders
 
 1. **Orders** (`kit/orders.py`): `column_mesh(spec, style, detail)` and
    `entablature_mesh(length, spec, width, style, detail)`. Both return a cached mesh; place
@@ -74,6 +74,9 @@ work at once without conflicts.
 2. **Materials** (`materials/__init__.py`): `materials.get("marble_white")`. The list of
    names is in that file. Never build a one-off material inside a space or prop module;
    ask for a name, and add the name to the library if it is missing.
+
+3. **Niches** (`config.niches()`): the roll cupboards of the aisle walls, one per bay and
+   tier. The shell cuts the recesses and the props fill them; both read the same list.
 
 Materials project by object or world coordinates, so modules do not need UV maps. Model the
 form; the library supplies the surface.
