@@ -53,6 +53,7 @@ printf '<fontconfig><dir>%s/fonts</dir><cachedir>%s/font-cache</cachedir></fontc
 mkdir -p "$temp/project/studio/bake"
 cp -R apps package.json package-lock.json tsconfig.json "$temp/project/"
 cp studio/dimensions.json "$temp/project/studio/"
+cp -R studio/shots "$temp/project/studio/"
 cp studio/bake/compare.mjs "$temp/project/studio/bake/"
 if [[ "$1" == --check ]]; then
   cp -R tests scripts playwright.config.ts "$temp/project/"

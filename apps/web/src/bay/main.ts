@@ -1,7 +1,7 @@
 import {
-  Mesh,
-  MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
+  Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three'
+import shots from '../../../../studio/shots/shots.json' with { type: 'json' }
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
@@ -9,7 +9,6 @@ import { reflectionPass } from './reflection'
 import { decode, stream, type Resident } from './stream'
 import { attachWalk } from './walk'
 
-type XYZ = [number, number, number]
 declare global {
   interface Window { __bay?: Record<string, unknown> }
 }
@@ -18,7 +17,7 @@ const canvas = document.querySelector<HTMLCanvasElement>('#view')!
 const status = document.getElementById('status')!
 const params = new URLSearchParams(location.search)
 const capture = params.has('capture')
-const world = ([x, y, z]: XYZ) => new Vector3(x, z, -y)
+const world = (p: number[]) => new Vector3(p[0]!, p[2]!, -p[1]!)
 
 async function start() {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })
@@ -32,8 +31,10 @@ async function start() {
   const scene = new Scene()
   const reflection = reflectionPass(renderer, params.get('reflection') !== '0')
   const camera = new PerspectiveCamera(50, 1, .05, 500)
-  camera.position.copy(world(bake.camera.pos))
-  camera.lookAt(world(bake.camera.look_at))
+  // The upward check changes the lens and pose only. Keep S5 light and EV.
+  const lens = params.get('view') === 'up' ? shots.S6_looking_up.camera : bake.camera
+  camera.position.copy(world(lens.pos))
+  camera.lookAt(world(lens.look_at))
   const pages = bake.pages ?? [{ start: 0, end: bake.volume.maximum[1], mesh: 'mesh', light: 'light' }]
   const tier = params.get('tier') ?? (capture ? 'full' : 'auto')
   let loadedBytes = [bake.assets.lut, bake.assets.ambient, bake.assets.visibility, bake.assets.sky]
@@ -42,7 +43,7 @@ async function start() {
   const [models, lighting] = await Promise.all([
     Promise.all(pages.map(async page => {
       const mesh = bake.assets[page.mesh]!
-      const map = bake.assets[tier !== 'full' && page.preview || page.light]!
+      const map = bake.assets[tier !== 'full' && page.preview ? page.preview : page.light]!
       loadedBytes += mesh.bytes + map.bytes
       const [model, coarse] = await Promise.all([
         loader.loadAsync('./bake/' + mesh.file), decode(map),
@@ -87,7 +88,7 @@ async function start() {
     renderer.setSize(Math.round(width * scale), Math.round(height * scale), false)
     camera.aspect = width / height
     // Blender HORIZONTAL sensor fit, 36 mm gate. Keep vertical field on narrow screens.
-    camera.fov = 360 / Math.PI * Math.atan(18 / (bake.camera.focal * Math.max(camera.aspect, 1.25)))
+    camera.fov = 360 / Math.PI * Math.atan(18 / (lens.focal * Math.max(camera.aspect, 1.25)))
     camera.updateProjectionMatrix()
     draw()
   }
