@@ -260,9 +260,10 @@ def build(ctx, coll, base):
     ph = 32.0
     plat.prism(4, ph + 1.2, ph, -sea_drop - 1.0, podium, rot=0.0)
     _parapet(plat, 4, ph, podium, 1.5, 0.9, 0.0, merlons=True, detail=detail)
-    for sx in (-1, 1):
+    for sx in (-1, 1):                               # corner bastions rising from the rock
         for sy in (-1, 1):
-            plat.box(sx * ph - 4.5, sx * ph + 4.5, sy * ph - 4.5, sy * ph + 4.5, podium - 1.0, podium + 5.5)
+            plat.prism(4, 5.2, 4.5, -sea_drop - 1.0, podium + 4.2, cx=sx * ph, cy=sy * ph)
+            plat.prism(4, 4.8, 4.8, podium + 4.2, podium + 4.7, cx=sx * ph, cy=sy * ph)
     lib.add("pharos_platform", plat.mesh("pharos_platform", materials.get("limestone_rough")), coll,
             loc=base, rot=(0.0, 0.0, YAW))
 

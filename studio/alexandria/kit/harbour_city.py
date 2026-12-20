@@ -420,8 +420,8 @@ def build(ctx, coll, at, hall_built, approach_built):
     lib.add("harbour_east_wall", wall.mesh("harbour_east_wall", materials.get("limestone_rough")), coll)
 
     # the royal quarter on the cape: palace wings, a temple front, gardens
-    for i, (px, py, w, d, h) in enumerate(((-1000.0, -330.0, 120.0, 48.0, 13.0), (-1010.0, -540.0, 90.0, 60.0, 15.0),
-                                           (-990.0, -760.0, 70.0, 44.0, 12.0), (-860.0, -140.0, 160.0, 40.0, 14.0))):
+    for i, (px, py, w, d, h) in enumerate(((-1000.0, -330.0, 120.0, 48.0, 16.0), (-1010.0, -540.0, 90.0, 60.0, 18.0),
+                                           (-990.0, -760.0, 70.0, 44.0, 15.0), (-860.0, -140.0, 160.0, 40.0, 16.0))):
         meshes = house(kit, round(w), round(d), round(h), 3, 2 + i)
         _place(f"hb_palace_{i}", meshes, coll, loc=(px, py, ground))
         if i < 3:
@@ -431,15 +431,21 @@ def build(ctx, coll, at, hall_built, approach_built):
         else:
             _place(f"hb_palace_stoa_{i}", stoa(kit, round(w), 8.0, 7.0), coll, loc=(px, py - d / 2 - 4.6, ground))
     _place("hb_temple_cape", temple(kit, 6, 11, 11.0, 3.4), coll, loc=(-1000.0, -900.0, ground), rot=math.pi * 0.35)
+    # the Akra: the walled point of the cape with its towers (Strabo's Lochias "with a royal palace"; towers invented)
+    akra = lib.Boxes()
+    for tx, ty in ((-1120.0, -880.0), (-1040.0, -985.0), (-930.0, -960.0), (-1150.0, -700.0), (-860.0, -760.0)):
+        akra.add(tx - 6.0, tx + 6.0, ty - 6.0, ty + 6.0, ground - 0.5, ground + 21.0)
+        akra.add(tx - 6.6, tx + 6.6, ty - 6.6, ty + 6.6, ground + 20.0, ground + 21.6)
+    lib.add("harbour_akra", akra.mesh("harbour_akra", materials.get("limestone_ashlar")), coll)
     _place("hb_temple_city", temple(kit, 8, 15, 14.0, 3.8), coll, loc=(-420.0, 160.0, ground), rot=0.0)
     _place("hb_temple_west", temple(kit, 6, 11, 12.0, 3.6), coll, loc=(820.0, 60.0, ground), rot=0.0)
 
-    for i in range(90 if detail else 40):
+    for i in range(170 if detail else 60):          # the royal gardens: palms against the sunrise
         px = rng.uniform(-1150.0, -820.0)
         py = rng.uniform(-950.0, -260.0)
         if not inside(CAPE, px, py, 12.0):
             continue
-        mesh = palm(kit, round(rng.uniform(9.0, 15.0)), i % 4)
+        mesh = palm(kit, round(rng.uniform(11.0, 18.0)), i % 4)
         _place(f"hb_palm_{i}", mesh, coll, loc=(px, py, ground), rot=rng.uniform(0, 6.28))
     for i in range(30 if detail else 12):
         px = rng.uniform(-700.0, 1300.0)

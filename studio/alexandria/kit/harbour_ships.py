@@ -331,18 +331,21 @@ def foreground(ctx, coll):
     top = Vector(mast)
     foot = Vector((3.66, yo + 0.10, rail_top + 0.83))
     hang = foot + (top - foot) * (0.55 / (top - foot).length)
-    loops = 7
-    for k in range(loops):
-        height = 0.6 - 0.025 * k
-        width = 0.15 + 0.012 * k
-        shift = 0.025 * (k - loops / 2)
+    rng = random.Random(ctx.seed * 7 + 1)
+    loops = 6
+    for k in range(loops):                           # loops of uneven length, each hanging a little askew
+        height = 0.5 * rng.uniform(0.85, 1.1) - 0.02 * k
+        width = 0.13 * rng.uniform(0.9, 1.1) + 0.008 * k
+        tilt = rng.uniform(-0.18, 0.18)
+        shift = 0.02 * (k - loops / 2) + rng.uniform(-0.015, 0.015)
         pts = []
         n = 30 if detail else 14
         for i in range(n + 1):
             a = 2 * math.pi * i / n
-            pts.append((hang.x + math.sin(a) * width + shift,
-                        hang.y + 0.03 + 0.012 * k + (1 - math.cos(a)) * 0.025,
-                        hang.z - (1 - math.cos(a)) * height / 2))
+            dz = (1 - math.cos(a)) * height / 2
+            pts.append((hang.x + math.sin(a) * width + shift + tilt * dz,
+                        hang.y + 0.03 + 0.014 * k + (1 - math.cos(a)) * 0.02,
+                        hang.z - dz))
         _tube(rope, pts, 0.016, 6 if detail else 4)
 
     ch, sh = math.cos(heading), math.sin(heading)
