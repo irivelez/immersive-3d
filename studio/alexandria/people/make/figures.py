@@ -181,6 +181,7 @@ CAST = {
     },
     # Seated on a stool, reading an open roll on his knees.
     "seated": {
+        "cull": False,
         "macro": man(66, 0.4, 0.55, 0.45, (0.8, 0.05, 0.15)),
         "height": 1.66, "skin": SKIN["greek_pale"], "hair": "cap_beard", "hair_tone": HAIR["grey"],
         "pose": {
@@ -197,6 +198,7 @@ CAST = {
     },
     # Kneeling at a low chest, taking out a roll.
     "kneeler": {
+        "cull": False,
         "macro": man(24, 0.55, 0.45, 0.5, (0.4, 0.45, 0.15)),
         "height": 1.70, "skin": SKIN["nubian"], "hair": "cap", "hair_tone": HAIR["black"],
         "pose": {
@@ -246,8 +248,10 @@ def garment(kind, s, bones, coords, region, is_body):
     knee = (head("calf_l").z + head("calf_r").z) / 2
     ankle = (tail("calf_l").z + tail("calf_r").z) / 2
     arm_x = (abs(tail("clavicle_l").x) + abs(tail("clavicle_r").x)) / 2
-    linen = dict(mass=0.25, tension=60.0, bending=1.2, air=2.0, quality=8, self=True)
-    wool = dict(mass=0.45, tension=45.0, bending=3.0, air=2.0, quality=8, self=True)
+    # Blender's cloth mass is per vertex: about 0.4 kg of linen and 1.2 kg of wool spread over
+    # 3 to 4 thousand vertices. Heavier settings stretch the cloth onto the floor.
+    linen = dict(mass=0.02, tension=40.0, bending=0.6, air=2.0, quality=8, self=True)
+    wool = dict(mass=0.035, tension=45.0, bending=2.0, air=2.0, quality=8, self=True)
     hands = set(FINGERS_L) | set(FINGERS_R) | {"hand_l", "hand_r"}
     if kind == "chiton":
         hem = ankle + 0.14 if s.get("long", True) else knee + 0.05

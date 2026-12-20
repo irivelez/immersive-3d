@@ -773,8 +773,11 @@ def build_figure(fid, spec, rng):
                  for b in arm.data.bones}
     report = {}
     worn = []
+    cull = None
     for gi, (kind, gspec) in enumerate(spec["dress"]):
         g = figures.garment(kind, gspec, bones_now, coords, region, is_body)
+        if gi == 0 and kind in ("chiton", "kilt") and spec.get("cull", True):
+            cull = (g["hem"] + 0.12, g["belt"] - 0.06)   # legs and hips this garment hides
         g["extra_points"] = worn
         g.setdefault("cut_points", [])
         g["cut_points"] = list(g["cut_points"]) + (prop_points if g.get("cut_props") else [])
@@ -792,8 +795,8 @@ def build_figure(fid, spec, rng):
         parts.append(obj)
         worn += [obj.matrix_world @ v.co for v in obj.data.vertices]
     parts += props
-    hide = spec.get("hidden_below_belt")
-    if hide:  # drop body faces that a long garment hides (legs and hips between hem and belt)
+    hide = spec.get("hidden_below_belt") or cull
+    if hide:  # drop body faces that the garment hides (legs and hips between hem and belt)
         lo_z, hi_z = hide
         covered = {"thigh_l", "thigh_r", "calf_l", "calf_r", "pelvis"}
         vis = submesh(f"{fid}_skin", basemesh, coords,
