@@ -30,6 +30,8 @@ def arguments():
     parser.add_argument("--margin", type=int, default=3)
     parser.add_argument("--samples", type=int, default=384)
     parser.add_argument("--raw", action="store_true", help="disable OIDN filtering")
+    parser.add_argument("--project", action="store_true",
+                        help="project untouched studio meshes onto the UV receivers")
     parser.add_argument("--focus", type=int, choices=range(1, D.hall.bays),
                         help="isolate a bay centred on this column pair")
     parser.add_argument("--focus-size", type=int, default=1024)
@@ -113,10 +115,8 @@ def geometry():
         sources.add(source)
     if not faces:
         raise ValueError("No architecture found. Check the hall modules' collection names.")
-    for source in sources:
-        source.hide_render = True
     print(f"[bay] {len(sources)} sources, {len(faces)} polygons, {len(slots)} materials", flush=True)
-    return vertices, faces, normals, weights, indices, list(slots)
+    return (vertices, faces, normals, weights, indices, list(slots)), sources
 
 
 def prepare(page, size, margin):
@@ -152,8 +152,10 @@ def prepare(page, size, margin):
     return obj, stats
 
 
-def bake(args, sc, obj, size, suffix):
+def bake(args, sc, obj, size, suffix, sources=()):
     bpy.ops.object.select_all(action="DESELECT")
+    for source in sources:
+        source.select_set(True)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     image = bpy.data.images.new("IrradianceOverPi", size, size, alpha=False, float_buffer=True)
@@ -171,7 +173,8 @@ def bake(args, sc, obj, size, suffix):
     sc.render.bake.use_clear = True
     result = bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'},
                                  uv_layer="Light", margin=args.margin, margin_type='EXTEND',
-                                 use_selected_to_active=False, target='IMAGE_TEXTURES')
+                                 use_selected_to_active=bool(sources), target='IMAGE_TEXTURES',
+                                 cage_extrusion=.002, max_ray_distance=.004)
     if result != {'FINISHED'}:
         raise RuntimeError(f"Bake failed: {result}")
     for tree, target in targets:
@@ -313,20 +316,34 @@ def main():
     sun = light.sun_of(shot)
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
     lut = write_look(sc, args.out)
-    architecture = geometry()
+    architecture, sources = geometry()
+    if not args.project:
+        for source in sources:
+            source.hide_render = True
+        sources.clear()
+    elif any(source.type != 'MESH' for source in sources):
+        raise ValueError("Projection requires selectable studio mesh objects")
     volume = air.sunlight(architecture, args.out, vector)
     receivers = prepare_pages(args, architecture)
     del architecture
+    if args.project:
+        for obj, _ in receivers:
+            obj.hide_render = True
     files = {"lut": "agx.bin", "sky": "sky.exr", "ambient": "ambient.bin", "visibility": "visibility.bin"}
     for i, (obj, page) in enumerate(receivers):
         suffix = f"-{i}" if i else ""
-        divisor = bake(args, sc, obj, page["atlas"]["size"], suffix)
+        obj.hide_render = False
+        bpy.context.view_layer.update()
+        divisor = bake(args, sc, obj, page["atlas"]["size"], suffix, sources)
+        if args.project:
+            obj.hide_render = True
         for key in (["mesh", "light", "preview"] if divisor > 1 else ["mesh", "light"]):
             page[key] = key + suffix
             files[key + suffix] = f"hall{suffix}.glb" if key == "mesh" else f"{key}{suffix}.exr"
     air.ambient(sc, volume, args.out)
     proxies = {}
     for i, (obj, page) in enumerate(receivers):
+        obj.hide_render = False
         page["geometry"] = export(args, obj, f"-{i}" if i else "", proxies)
     solar = write_sky(sc, args.out, vector)
     manifest = {
