@@ -19,7 +19,7 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
 fi
 git push -q origin HEAD
 ref="$(git rev-parse HEAD)"
-name="${FARM_JOB_PREFIX:-job}-$(date +%H%M%S)-$RANDOM"
+name="${FARM_JOB_PREFIX:-job}-$(date +%H%M%S)-$$"
 ext=jpg; [[ "$preset" == final ]] && ext=png
 python3 "$here/runpod.py" job "$pod" "$name" "$ref" "$shot" "$preset" -- "$@" >&2
 code=0
