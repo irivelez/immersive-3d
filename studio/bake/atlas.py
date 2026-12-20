@@ -177,24 +177,43 @@ def _charts(vertices, faces, weights):
 
 
 def _pack(charts, density, size, margin):
-    """Best-fit decreasing-height shelves. Every slot has integer pixel bounds."""
+    """Pack tall pieces first, filling the lowest gap in the skyline.
+
+    Long walls next to much shorter columns leave large voids on fixed-height
+    shelves. Keep straight spans ordered by height, then by narrowest first.
+    """
     slots = []
-    shelves = []  # (remaining width, shelf bottom), all tall enough by sort order
-    top = 0
+    skyline, begins, ends = [], {}, {}
+
+    def insert(x, y, width):
+        span = y, width, x
+        insort(skyline, span)
+        begins[x] = ends[x + width] = span
+
+    def remove(span):
+        _, width, x = span
+        del skyline[bisect_left(skyline, span)], begins[x], ends[x + width]
+
+    insert(0, 0, size)
     for width, height, _ in charts:
         w = max(1, ceil(width * density)) + 2 * margin
         h = max(1, ceil(height * density)) + 2 * margin
-        index = bisect_left(shelves, (w,))
-        if index == len(shelves):
-            if top + h > size or w > size:
+        while True:
+            level, span, x = skyline[0]
+            if level + h > size or w > size:
                 return None
-            space, y = size, top
-            top += h
-        else:
-            space, y = shelves.pop(index)
-        slots.append((size - space, y, w, h))
-        if space - w >= 1 + 2 * margin:
-            insort(shelves, (space - w, y))
+            remove(skyline[0])
+            if span >= w:
+                break
+            # Raise a too-narrow gap just enough to join its lower neighbour.
+            left, right = ends.get(x), begins.get(x + span)
+            adjacent = left if left and (not right or left[0] <= right[0]) else right
+            remove(adjacent)
+            insert(min(x, adjacent[2]), adjacent[0], span + adjacent[1])
+        slots.append((x, level, w, h))
+        insert(x, level + h, w)
+        if span > w:
+            insert(x + w, level, span - w)
     return slots
 
 

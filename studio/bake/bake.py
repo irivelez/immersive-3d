@@ -12,6 +12,7 @@ import numpy as np
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
+from denoise import denoise
 from alexandria import lib, scene
 from alexandria.config import D, NS, SHOTS
 from alexandria.look import light
@@ -22,7 +23,8 @@ def arguments():
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--size", type=int, default=2048)
     parser.add_argument("--margin", type=int, default=3)
-    parser.add_argument("--samples", type=int, default=128)
+    parser.add_argument("--samples", type=int, default=384)
+    parser.add_argument("--raw", action="store_true", help="disable OIDN filtering")
     parser.add_argument("--detail", type=int, choices=(0, 1, 2), default=1)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     if args.size < 128 or args.samples < 1 or args.margin < 1:
@@ -162,6 +164,10 @@ def bake(args, sc, obj):
     if not np.isfinite(rgb).all() or rgb.max() <= 0:
         raise ValueError("Invalid irradiance")
     print("[bay] linear RGB percentiles", np.percentile(rgb, [10, 50, 90, 99, 100]), flush=True)
+    if not args.raw:
+        rgb[:] = denoise(rgb.reshape(args.size, args.size, 3), bpy.app.binary_path).reshape(-1, 3)
+        image.pixels.foreach_set(pixels)
+        image.update()
     settings = sc.render.image_settings
     settings.file_format = 'OPEN_EXR'
     settings.color_mode = 'RGB'
@@ -188,6 +194,7 @@ def export(args, obj):
     path = args.out / "hall.glb"
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True,
                               export_yup=True, export_texcoords=True, export_normals=True,
+                              export_meshopt_compression_enable=True,
                               export_materials='EXPORT', export_cameras=False, export_lights=False)
     with path.open("rb") as file:
         header = file.read(20)
@@ -222,7 +229,7 @@ def main():
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,
         "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .55),
                  "colour": shot.get("haze_colour", [.92, .90, .86])},
-        "detail": args.detail, "samples": args.samples, "atlas": stats, "geometry": geometry_stats,
+        "detail": args.detail, "samples": args.samples, "denoised": not args.raw, "atlas": stats, "geometry": geometry_stats,
         "assets": {key: asset(args.out / file) for key, file in
                    (("mesh", "hall.glb"), ("light", "light.exr"))},
     }

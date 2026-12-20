@@ -1,8 +1,9 @@
 """Run from the checkout root with python3 -m unittest studio.bake.test_atlas."""
 import math
+import random
 import unittest
 
-from studio.bake.atlas import unwrap
+from studio.bake.atlas import _pack, unwrap
 
 
 def signed_area(poly):
@@ -24,6 +25,22 @@ def drum(count=12):
 
 
 class AtlasTest(unittest.TestCase):
+    def test_skyline_reserves_disjoint_integer_rectangles(self):
+        rng = random.Random(59)
+        charts = [(rng.randrange(1, 9), rng.randrange(10, 51), None) for _ in range(500)]
+        charts.extend([(7, 460, None), (50, 500, None)])
+        charts.sort(key=lambda chart: chart[1], reverse=True)
+        slots = _pack(charts, density=1, size=512, margin=2)
+        self.assertEqual(len(slots), len(charts))
+        rows = [0] * 512
+        for (x, y, w, h), (width, height, _) in zip(slots, charts):
+            self.assertEqual((w, h), (width + 4, height + 4))
+            self.assertTrue(0 <= x <= 512 - w and 0 <= y <= 512 - h)
+            mask = ((1 << w) - 1) << x
+            for line in range(y, y + h):
+                self.assertFalse(rows[line] & mask)
+                rows[line] |= mask
+
     def test_separate_instances_and_linear_weight(self):
         square = [(0, 0, 0), (4, 0, 0), (4, 4, 0), (0, 4, 0)]
         args = (square * 2, [(0, 1, 2, 3), (4, 5, 6, 7)], [1, .25], 512, 5)

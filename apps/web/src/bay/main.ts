@@ -3,6 +3,7 @@ import {
   MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { attachWalk } from './walk'
 
@@ -39,7 +40,7 @@ async function start() {
   camera.position.copy(world(bake.camera.pos))
   camera.lookAt(world(bake.camera.look_at))
   const [model, light] = await Promise.all([
-    new GLTFLoader().loadAsync('./bake/' + bake.assets.mesh.file),
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./bake/' + bake.assets.mesh.file),
     new EXRLoader().loadAsync('./bake/' + bake.assets.light.file),
   ])
   // EXRLoader puts the bottom scanline first. glTF's UV origin is top left.
