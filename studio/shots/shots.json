@@ -31,6 +31,7 @@
     "sun": "hall",
     "haze": 0.0045,
     "camera": { "pos": [0.6, -9.5, 1.6], "look_at": [0.2, 30.0, 1.6], "focal": 28.0, "shift_y": 0.15 },
+    "white_balance": 8200,
     "exposure_bias": -1.0
   },
   "S5_reveal": {
@@ -40,6 +41,7 @@
     "haze": 0.0045,
     "haze_anisotropy": 0.35,
     "camera": { "pos": [1.4, 4.0, 1.6], "look_at": [1.4, 95.0, 1.6], "focal": 24.0, "shift_y": 0.13 },
+    "white_balance": 8200,
     "exposure_bias": -1.0
   },
   "S6_looking_up": {
@@ -48,6 +50,7 @@
     "sun": "hall",
     "haze": 0.0045,
     "camera": { "pos": [1.5, 58.0, 1.6], "look_at": [-4.5, 76.0, 30.0], "focal": 18.0 },
+    "white_balance": 8200,
     "exposure_bias": -0.65
   },
   "S7_stacks": {
@@ -56,6 +59,7 @@
     "sun": "hall",
     "haze": 0.0045,
     "camera": { "pos": [11.2, 66.0, 1.6], "look_at": [15.8, 84.0, 3.2], "focal": 40.0, "fstop": 4.0 },
+    "white_balance": 8200,
     "exposure_bias": 0.0
   },
   "S8_reading_floor": {
@@ -64,6 +68,7 @@
     "sun": "hall",
     "haze": 0.0045,
     "camera": { "pos": [-14.9, 46.0, 15.8], "look_at": [5.0, 108.0, 1.5], "focal": 28.0 },
+    "white_balance": 8200,
     "exposure_bias": 0.0
   }
 }
