@@ -124,6 +124,16 @@ def main():
         found = scans.find(asset) if asset else None
         print(f"[board] {name}: {'scan ' + str(found['color'].parent) if found else 'procedural'}")
 
+    total = 0
+    for img in bpy.data.images:                    # what Cycles will hold: bytes per pixel by channels
+        if img.source != 'FILE':
+            continue
+        w, h = img.size
+        per = 1 if img.channels == 1 else 4
+        total += w * h * per
+        print(f"[board] image {img.name}: {w}x{h}, {img.channels} channels, {img.depth} bit -> {w * h * per / 2**20:.0f} MiB")
+    print(f"[board] textures for these materials: {total / 2**20:.0f} MiB at texture_k {args.k}")
+
     shot = ns(dict(SHOTS["S5_reveal"]))
     shot.sun = NS(elevation=args.elevation, azimuth=args.azimuth)
     shot.haze = 0.0

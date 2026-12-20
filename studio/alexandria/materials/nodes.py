@@ -230,10 +230,34 @@ class G:
         self.put(n.inputs["Distance"], distance)
         return n.outputs["AO"]
 
-    def bevel(self, radius, samples=4):
+    def bevel(self, radius, samples=4, normal=None):
         n = self.node("ShaderNodeBevel", samples=samples)
         self.put(n.inputs["Radius"], radius)
+        if normal is not None:                     # Cycles adds the bevel on top of this normal
+            self.put(n.inputs["Normal"], normal)
         return n.outputs["Normal"]
+
+    def triplanar_normal(self, img, v, strength):
+        """A tangent-space (OpenGL) normal map projected along the three object axes, each
+        sample turned into object space and blended by the object normal, then to world.
+
+        For the face whose normal is +-X the map's u, v run along object Y, Z, so the
+        perturbed normal is (sign(nx) * tz, tx, ty); likewise for Y and Z."""
+        vx, vy, vz = self.split(v)
+        nx, ny, nz = self.split(self.texcoord().outputs["Normal"])
+        parts = []
+        for axis, (a, b), n in (("x", (vy, vz), nx), ("y", (vx, vz), ny), ("z", (vx, vy), nz)):
+            c = self.image(img, self.join(a, b, 0.0), box=None)
+            tx, ty, tz = self.split(self.vadd(self.vscale(c, 2.0), (-1.0, -1.0, -1.0)))
+            tx, ty = self.mul(tx, strength), self.mul(ty, strength)
+            main = self.mul(self.math('SIGN', n), tz)
+            vec = {"x": (main, tx, ty), "y": (tx, main, ty), "z": (tx, ty, main)}[axis]
+            weight = self.math('POWER', self.math('ABSOLUTE', n), 4.0)
+            parts.append(self.vscale(self.join(*vec), weight))
+        blended = self.vmath('NORMALIZE', self.vadd(self.vadd(parts[0], parts[1]), parts[2]))
+        t = self.node("ShaderNodeVectorTransform", vector_type='NORMAL', convert_from='OBJECT', convert_to='WORLD')
+        self.put(t.inputs[0], blended)
+        return t.outputs[0]
 
     def bump(self, height, distance, normal=None, strength=1.0):
         n = self.node("ShaderNodeBump")

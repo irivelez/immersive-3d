@@ -29,6 +29,7 @@ DEFAULTS = dict(
     dust_where="up", polish=0.0, sss=0.0, sss_radius=(1.0, 0.8, 0.6), sss_scale=0.01,
     sheen=0.0, specular=0.5, space="object",
     blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
+    normal=0.6,
 )
 
 RECIPES = {
@@ -42,7 +43,7 @@ RECIPES = {
     "limestone_ashlar": dict(target=(0.40, 0.33, 0.24), rough=0.78, asset="rock_boulder_dry", contrast=0.3,
                              chroma=0.25, relief=0.002, joints="ashlar", breakup=True, grime=0.4,
                              floor_grime=0.22, dust=0.45, macro=0.08, objvar=0.03, blockvar=0.11,
-                             blockhue=0.05, joint_dark=0.72, jitter=0.004, bedding=0.035),
+                             blockhue=0.05, joint_dark=0.72, jitter=0.004, bedding=0.035, normal=0.35),
     "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
                             relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
     # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
@@ -50,13 +51,13 @@ RECIPES = {
                           chroma=0.35, contrast=0.9, relief=0.0004, joints="paving", breakup=True,
                           grime=0.3, grime_dist=0.5, dust=0.5, dust_where="edges", polish=0.6, macro=0.08,
                           bevel=None, blockvar=0.13, blockhue=0.05, joint_dark=0.5, jitter=0.0015, odd=0.1,
-                          stains=0.12),
+                          stains=0.12, normal=0.3),
     "paving_limestone": dict(target=(0.36, 0.30, 0.22), rough=0.8, asset="rock_boulder_dry", contrast=0.8,
                              relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
                              macro=0.1, bevel=None),
     # Aswan rose granite: pink feldspar, grey quartz, black mica, crystals of 1 to 3 cm (procedural)
     "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.3, grain=38.0, relief=0.0002, grime=0.3, dust=0.25,
-                        minerals=((0.022, 0.018, 0.016, 0.16), (0.16, 0.15, 0.15, 0.27), (0.36, 0.16, 0.12, 1.0))),
+                        minerals=((0.02, 0.016, 0.014, 0.17), (0.13, 0.12, 0.12, 0.29), (0.29, 0.12, 0.09, 1.0))),
     "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.34, grain=45.0, relief=0.0002, grime=0.25, dust=0.3,
                          minerals=((0.015, 0.015, 0.015, 0.3), (0.08, 0.08, 0.085, 0.4), (0.17, 0.17, 0.165, 1.0))),
     "basalt_black": dict(target=(0.065, 0.065, 0.068), rough=0.42, grain=30.0, grain_amp=0.35,
@@ -66,7 +67,7 @@ RECIPES = {
     # plaster
     "stucco_white": dict(target=(0.58, 0.55, 0.49), rough=0.8, asset="plastered_wall", chroma=0.2,
                          contrast=0.8, relief=0.0015, grime=0.35, floor_grime=0.2, dust=0.3, macro=0.07),
-    "stucco_red": dict(target=(0.40, 0.065, 0.042), rough=0.7, asset="plastered_wall", chroma=0.0,
+    "stucco_red": dict(target=(0.30, 0.05, 0.035), rough=0.7, asset="plastered_wall", chroma=0.0,
                        contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
     "stucco_ochre": dict(target=(0.50, 0.32, 0.10), rough=0.72, asset="plastered_wall", chroma=0.0,
                          contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
@@ -201,6 +202,9 @@ def sample(g, spec, vec):
             return {m: g.image(img, vv) for m, img in images.items()}
 
         a = take(v)
+        nmap = None
+        if "normal" in paths and spec["normal"]:           # scan detail as a proper normal map
+            nmap = g.triplanar_normal(scans.image(paths["normal"], False), v, spec["normal"])
         if spec["breakup"]:                                # a second, shifted and scaled copy,
             b = take(g.vadd(g.vscale(v, 0.73), (0.31, 0.57, 0.11)))   # blended by large noise
             w = g.smooth(0.42, 0.58, g.noise(g.world(), 0.09, detail=1.0))
@@ -212,7 +216,7 @@ def sample(g, spec, vec):
         ratio = g.vadd(g.vscale(g.vmath('SUBTRACT', ratio, (1.0, 1.0, 1.0)), spec["contrast"]), (1.0, 1.0, 1.0))
         rough = g.mul(g.sub(a["rough"], st["rough"]), spec["rough_contrast"]) if "rough" in a else 0.0
         height = a.get("height", 0.5)
-        return ratio, rough, height
+        return ratio, rough, height, nmap
     if spec.get("minerals"):                              # crystalline stone: one mineral per cell
         cell = g.voronoi(vec, spec["grain"], output="Color")
         small = g.voronoi(vec, spec["grain"] * 2.8, output="Color")
@@ -224,14 +228,14 @@ def sample(g, spec, vec):
             lower = upper
         colour = g.vscale(colour, g.madd(g.split(cell)[1], 0.4, 0.8))
         rough = g.mul(g.sub(g.split(small)[2], 0.5), 0.12)
-        return colour, rough, g.split(cell)[2]
+        return colour, rough, g.split(cell)[2], None
     fine = g.noise(vec, spec["grain"], detail=6.0, rough=0.6)
     broad = g.noise(vec, spec["grain"] * 0.08, detail=3.0)
     amp = spec["grain_amp"]
     ratio = g.madd(fine, amp, 1.0 - amp * 0.5)
     ratio = g.mul(ratio, g.madd(broad, amp * 0.8, 1.0 - amp * 0.4))
     rough = g.mul(g.sub(fine, 0.5), spec["rough_var"] * 2.0)
-    return ratio, rough, fine
+    return ratio, rough, fine, None
 
 
 def layered(g, spec):
@@ -239,7 +243,7 @@ def layered(g, spec):
     mask, jheight, rb = joints(g, spec) or (None, None, None)
     if rb is not None:                                     # every block shows another patch
         vec = g.vadd(vec, g.vscale(rb, 23.0))
-    ratio, rough_off, height = sample(g, spec, vec)
+    ratio, rough_off, height, nmap = sample(g, spec, vec)
 
     colour = g.vmul(ratio, spec["target"])
     factor = g.madd(g.random(), 2.0 * spec["objvar"], 1.0 - spec["objvar"])
@@ -297,11 +301,14 @@ def layered(g, spec):
     colour = g.vmath('MINIMUM', g.vmath('MAXIMUM', colour, (0.0, 0.0, 0.0)), (0.8, 0.8, 0.8))
     rough = g.math('MAXIMUM', g.clamp01(rough), 0.04)
 
-    normal = g.bevel(spec["bevel"]) if spec["bevel"] else None
+    normal = nmap
+    if spec["bevel"]:
+        normal = g.bevel(spec["bevel"], normal=normal)
     if jheight is not None:
         normal = g.bump(jheight, 1.0, normal)
-    if spec["relief"]:
-        normal = g.bump(height, spec["relief"], normal)
+    if spec["relief"]:                                     # height as bump: all of the relief
+        relief = spec["relief"] * (0.35 if nmap is not None else 1.0)   # or the broad part of it
+        normal = g.bump(height, relief, normal)
 
     bsdf = g.node("ShaderNodeBsdfPrincipled")
     g.set(bsdf, "Base Color", colour)
@@ -354,12 +361,15 @@ def papyrus(g, name, colour, roughness):
     aged = name == "papyrus_aged"
     target = (0.35, 0.25, 0.14) if aged else (0.45, 0.35, 0.22)
     vec = coords(g, dict(DEFAULTS))
-    along = g.wave(vec, 90.0, distortion=6.0, detail=3.0, direction='X')
-    across = g.wave(vec, 70.0, distortion=6.0, detail=3.0, direction='Z')
-    fibre = g.madd(g.add(along, across), 0.06, 0.94)
+    along = g.wave(vec, 18.0, distortion=8.0, detail=4.0, direction='X')     # strips about 2 cm
+    across = g.wave(vec, 14.0, distortion=8.0, detail=4.0, direction='Z')    # the cross-laid layer
+    hair = g.noise(g.vmul(vec, (900.0, 60.0, 60.0)), 1.0, detail=2.0)        # single fibres
+    fibre = g.madd(g.add(g.add(along, across), hair), 0.07, 0.9)
     shade = g.madd(g.random(), 0.3, 0.85)                 # roll to roll: +/- 15 %
-    blotch = g.madd(g.noise(vec, 18.0, detail=4.0), 0.2, 0.9)
+    old = g.smooth(0.72, 0.74, g.fract(g.mul(g.random(), 13.0)))   # about a quarter much older
+    blotch = g.madd(g.noise(vec, 18.0, detail=4.0), 0.24, 0.88)
     base = g.vscale(target, g.mul(g.mul(fibre, shade), blotch))
+    base = g.vlerp(base, g.vmul(base, (0.72, 0.64, 0.55)), old)
     occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
     base = g.vscale(base, g.madd(occl, -0.5, 1.0))
     bsdf = g.node("ShaderNodeBsdfPrincipled")
