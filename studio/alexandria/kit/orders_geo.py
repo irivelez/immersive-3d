@@ -624,7 +624,7 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
     hp = plinth_side / 2.0
     ph = 0.30 * (base_h / 1.05)
     e = 0.012
-    rect_stack(g, hp - e, hp - e, [(0.0, 0.0), (e, e), (e, ph - e), (0.0, ph)], mat=0)
+    rect_stack(g, hp - e, hp - e, [(0.0, 0.0), (e, e), (e, ph - e), (0.0, ph)], mat=0, cap_bottom=False)
     # spira and torus
     segs = {0: 28, 1: 64, 2: 160}[detail]
     prof = asiatic_base_profile(sb, ph, base_h, detail)
@@ -770,9 +770,15 @@ def ionic_entablature(length, a, f, c, width, detail):
     # cornice: dentil band, ovolo, corona with a drip, cyma reversa, sima
     xd = hw + 0.08
     P += [(xd, zc + 0.31 * c)]
-    for i in range(1, n + 1):
-        t = i / n
-        P.append((xd + 0.20 * math.sin(t * math.pi / 2), zc + 0.31 * c + 0.10 * c * (1.0 - math.cos(t * math.pi / 2))))
+    def ovolo(t):
+        return (xd + 0.20 * math.sin(t * math.pi / 2), zc + 0.31 * c + 0.10 * c * (1.0 - math.cos(t * math.pi / 2)))
+    carved = detail >= 2
+    if carved:
+        # the ovolo is carved separately below; the section steps in behind it
+        P += [(xd - 0.03, zc + 0.315 * c), (xd - 0.03, zc + 0.395 * c), ovolo(1.0)]
+    else:
+        for i in range(1, n + 1):
+            P.append(ovolo(i / n))
     xs = xd + 0.21
     P += [(xs, zc + 0.43 * c)]
     xcor = hw + 0.82
@@ -783,6 +789,33 @@ def ionic_entablature(length, a, f, c, width, detail):
     cyma(P, xcor + 0.045, zc + 0.79 * c, xcor + 0.14, zc + 0.975 * c, n + 2, recta=True)
     P += [(xcor + 0.14, zc + c), (0.0, zc + c)]
     extrude_profile(g, P, length)
+    if carved:
+        # egg-and-dart on the ovolo over the dentils, one egg over each dentil
+        pitch = 0.285
+        count = int(round(length / pitch))
+        per = 8
+        nv = 7
+        carve = 0.022
+        prof = []
+        for i in range(nv + 1):
+            t = i / nv
+            x, z = ovolo(t)
+            dx = 0.20 * math.cos(t * math.pi / 2) * math.pi / 2
+            dz = 0.10 * c * math.sin(t * math.pi / 2) * math.pi / 2
+            ln = math.hypot(dx, dz) or 1.0
+            prof.append((x, z, dz / ln, -dx / ln, t))   # outward normal (down and out)
+        for sgn in (1.0, -1.0):
+            rows = []
+            for j in range(count * per + 1):
+                y = length * j / (count * per)
+                cell = y / (length / count)
+                uc = cell - math.floor(cell) - 0.5
+                row = []
+                for x, z, nx, nz, t in prof:
+                    d = egg_and_dart(uc, 0.02 + 0.96 * t) * carve
+                    row.append((sgn * (x + nx * d), y, z + nz * d))
+                rows.append(row)
+            g.grid(rows, mat=0, flip=(sgn > 0))
     # dentils on both faces (a continuous band at detail 0)
     zd0, zd1 = zc + 0.035 * c, zc + 0.30 * c
     proj = 0.17
