@@ -98,7 +98,8 @@ def enable():
         bpy.ops.extensions.repo_refresh_all()
     except Exception as error:
         log("repo refresh:", repr(error))
-    module = addon_utils.enable(MODULE, default_set=False, persistent=True, handle_error=None)
+    # default_set registers the add-on in the (unsaved) preferences before register(): MPFB reads them on import.
+    module = addon_utils.enable(MODULE, default_set=True, persistent=True, handle_error=None)
     if module is None:
         raise RuntimeError("addon_utils.enable returned None for " + MODULE)
     log("enabled", MODULE, "from", target)
