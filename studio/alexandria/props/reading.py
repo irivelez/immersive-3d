@@ -427,7 +427,7 @@ def _roll_lying(coll, kit, rng, name, at, yaw, z_bottom, radius=None):
     return r
 
 
-def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None):
+def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
     """A table at `centre` with its length along `yaw`, stools along both long sides, an open
     roll in front of most seats, closed rolls stacked down the middle."""
     H = D.kit.table.height
@@ -444,7 +444,7 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None):
             turn = rng.uniform(-0.08, 0.08)
             pulled = rng.random() < 0.18
             if pulled:
-                y += side * rng.uniform(0.25, 0.55)
+                y += side * rng.uniform(0.2, 0.4)
                 turn = rng.uniform(-0.7, 0.7)
             if rng.random() < 0.12:     # now and then a klismos chair, facing the table
                 _place(coll, f"chair_{tag}_{side}{i}", kit.klismos, _local(centre, yaw, x, y + side * 0.05),
@@ -502,7 +502,7 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None):
             z += 2 * r * 0.86
             count += 1
     if lamp:            # off a corner, clear of the stools and of the table ends
-        lx = rng.choice((-1, 1)) * (L / 2 + rng.uniform(0.2, 0.3))
+        lx = (lamp_end or rng.choice((-1, 1))) * (L / 2 + rng.uniform(0.2, 0.3))
         ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.5, 0.65))
         count += _lamp(coll, kit, f"lamp_{tag}", _local(centre, yaw, lx, ly), lit=(lamp == "lit"), rng=rng)
     return count
@@ -600,7 +600,9 @@ def build(ctx, coll, rng, roll_meshes):
                 centre.x = side * (hall.nave_width / 2 + 2.6)     # keep 1 m+ clear of the ladder foot
             if rng.random() < 0.8 or lamp == "lit":
                 yaw = (0.0 if across else math.pi / 2) + rng.uniform(-0.04, 0.04)
-                objects += _table_set(coll, kit, rng, f"{'LR'[side > 0]}{b:02d}", centre, yaw, lamp)
+                # across the aisle, a lamp goes at the wall end, away from the column plinths
+                objects += _table_set(coll, kit, rng, f"{'LR'[side > 0]}{b:02d}", centre, yaw, lamp,
+                                      lamp_end=side if across else None)
                 tables += 1
             else:
                 at = (centre.x, centre.y - 0.6, 0.0)
@@ -613,13 +615,14 @@ def build(ctx, coll, rng, roll_meshes):
                                    (wx, yc + rng.uniform(-1.5, 1.5), 0.0))
             # nave edge: a table in every other bay, along the nave
             if b % 2 == 1:
-                x = side * (NAVE_CLEAR + 1.3 + rng.uniform(-0.05, 0.1))
+                x = side * (NAVE_CLEAR + 1.55 + rng.uniform(-0.03, 0.05))     # seats stay out of the clear 8 m
                 edge = Vector((x, yc + rng.uniform(-0.15, 0.15), 0.0))
                 yaw = math.pi / 2 + rng.uniform(-0.03, 0.03)
                 objects += _table_set(coll, kit, rng, f"N{'LR'[side > 0]}{b:02d}", edge, yaw)
                 tables += 1
-    # a roll dropped on the floor by a table, and one on the aisle floor near the S7 ladder
-    for name, at in (("dropped_a", (12.3, 79.6)), ("dropped_b", (-11.6, 63.0)), ("dropped_c", (5.9, 89.4))):
+    # rolls dropped on the floor: in the right aisle beyond the S7 ladder, in the left aisle,
+    # and at the nave edge, each clear of tables, seats and the figures' standing room
+    for name, at in (("dropped_a", (14.2, 81.3)), ("dropped_b", (-14.3, 59.6)), ("dropped_c", (4.7, 97.3))):
         _roll_lying(coll, kit, rng, name, at, rng.uniform(0, 6.28), 0.0)
         objects += 1
     return f"reading floor: {tables} tables, {objects} objects"
