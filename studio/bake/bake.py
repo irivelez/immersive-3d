@@ -16,7 +16,7 @@ import air
 from sun import write_sky
 from colour import write_look
 from denoise import denoise
-from alexandria import lib, scene
+from alexandria import lib, materials, scene
 from alexandria.config import D, NS, SHOTS
 from alexandria.look import light
 
@@ -183,28 +183,53 @@ def bake(args, sc, obj):
     image.save_render(str(args.out / "light.exr"), scene=sc)
 
 
+def material_proxy(mat):
+    """Preserve library keys and scalar factors, even for a node-group material."""
+    name = mat.name
+    shader = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    fallback = getattr(materials, "PALETTE", {}).get(name.removeprefix("AX_"))
+    if not fallback:
+        fallback = (mat.diffuse_color[:3], mat.roughness, mat.metallic)
+    keys = ("Base Color", "Roughness", "Metallic")
+    factors = []
+    for key, default in zip(keys, fallback):
+        socket = shader.inputs[key] if shader else None
+        if socket is None or socket.is_linked:
+            print(f"[bay] approximate {name} {key} with library/viewport value")
+            factors.append(default)
+        else:
+            factors.append(socket.default_value)
+    mat.name = "Source " + name
+    proxy = bpy.data.materials.new(name)
+    bsdf = next(n for n in proxy.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    bsdf.inputs["Base Color"].default_value = (*factors[0][:3], 1.)
+    bsdf.inputs["Roughness"].default_value = factors[1]
+    bsdf.inputs["Metallic"].default_value = factors[2]
+    return proxy
+
+
 def export(args, obj):
-    # Don't ship bake targets or accidentally embed the materials team's scans.
-    # A stable name is the join key for future runtime PBR sets.
-    for mat in obj.data.materials:
-        tree = mat.node_tree
-        bsdf = next((node for node in tree.nodes if node.type == 'BSDF_PRINCIPLED'), None)
-        if not bsdf:
-            raise ValueError(f"No Principled BSDF on {mat.name}")
-        for node in list(tree.nodes):
-            if node != bsdf and node.type != 'OUTPUT_MATERIAL':
-                tree.nodes.remove(node)
-        output = next(node for node in tree.nodes if node.type == 'OUTPUT_MATERIAL')
-        tree.links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
+    # Never ship bake targets or automatically embed the materials team's scans.
+    for i, mat in enumerate(list(obj.data.materials)):
+        obj.data.materials[i] = material_proxy(mat)
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     obj.data.uv_layers.active_index = 0
     obj.data.uv_layers[0].active_render = True
     path = args.out / "hall.glb"
-    bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True,
-                              export_yup=True, export_texcoords=True, export_normals=True,
-                              export_meshopt_compression_enable=True, export_meshopt_extension="EXT_meshopt_compression",
-                              export_materials='EXPORT', export_cameras=False, export_lights=False)
+    # Blender 5.2.6 hardcodes a 12-bit shared mantissa. At y=162 m this
+    # collapses adjacent column vertices. Raise it only for this export.
+    from io_scene_gltf2.io.exp import meshopt
+    bits = meshopt.EXP_FILTER_BITS
+    try:
+        meshopt.EXP_FILTER_BITS = 24
+        bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True,
+                                  export_yup=True, export_texcoords=True, export_normals=True,
+                                  export_meshopt_compression_enable=True,
+                                  export_meshopt_extension="EXT_meshopt_compression",
+                                  export_materials='EXPORT', export_cameras=False, export_lights=False)
+    finally:
+        meshopt.EXP_FILTER_BITS = bits
     with path.open("rb") as file:
         header = file.read(20)
         doc = json.loads(file.read(int.from_bytes(header[12:16], 'little')))
