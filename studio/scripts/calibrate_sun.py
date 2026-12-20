@@ -111,9 +111,9 @@ def measure(name):
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     image = bpy.data.images.load(path)
-    pixels = numpy.empty(image.size[0] * image.size[1] * image.channels, dtype=numpy.float64)
+    pixels = numpy.empty(image.size[0] * image.size[1] * image.channels, dtype=numpy.float32)
     image.pixels.foreach_get(pixels)
-    rgb = pixels.reshape(-1, image.channels)[:, :3].mean(axis=0)
+    rgb = pixels.reshape(-1, image.channels)[:, :3].astype(numpy.float64).mean(axis=0)
     bpy.data.images.remove(image)
     return rgb
 
