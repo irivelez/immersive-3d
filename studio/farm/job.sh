@@ -5,8 +5,9 @@
 #                                                         OUT (results folder) and BLENDER set
 # Results land in /workspace/out/NAME/: SHOT.jpg (SHOT.png for the final preset) or whatever
 # the line leaves in $OUT, plus log.txt and, at the end, a file `exit` holding the exit code.
-# FARM_SLOTS jobs (default 4) run at once; the rest queue. Downloads are shared between
-# jobs in /workspace/cache.
+# FARM_SLOTS jobs run at once (default 4, or one per GPU on a pod with more than four);
+# the rest queue. On a pod with several GPUs each slot renders on its own GPU. Downloads
+# are shared between jobs in /workspace/cache.
 set -uo pipefail
 name="$1"; ref="$2"
 line=""; shot=""; preset=""
@@ -14,7 +15,8 @@ if [[ "$3" == "--run" ]]; then line="$4"; else shot="$3"; preset="$4"; fi
 shift 4
 out="/workspace/out/$name"
 tree="/workspace/trees/$name"
-slots="${FARM_SLOTS:-4}"
+gpus="$(nvidia-smi -L 2>/dev/null | grep -c '^GPU')"
+slots="${FARM_SLOTS:-$(( gpus > 4 ? gpus : 4 ))}"
 ext=jpg; [[ "$preset" == final ]] && ext=png
 mkdir -p "$out" /workspace/trees /workspace/cache /workspace/jobs
 rm -f "$out/exit"
@@ -28,8 +30,9 @@ while true; do                                   # take one of the slots
   sleep 1
 done
 touch /workspace/jobs/.activity
+if (( gpus > 1 )); then export CUDA_VISIBLE_DEVICES=$(( (i - 1) % gpus )); fi
 {
-  echo "job $name: ${line:-$shot at $preset} from $ref, $(date -u +%FT%TZ)"
+  echo "job $name: ${line:-$shot at $preset} from $ref, slot $i${CUDA_VISIBLE_DEVICES:+ on GPU $CUDA_VISIBLE_DEVICES}, $(date -u +%FT%TZ)"
   code=0
   (                                              # one git operation at a time on the shared clone
     flock 8

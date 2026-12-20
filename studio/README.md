@@ -122,7 +122,8 @@ Blender and renders from any pushed commit. A pod holds no credentials and ends 
 idle. It spends the project's GPU budget, so only the lead starts and stops pods.
 
 With a pod running (`FARM_POD` set, and the key as `runpod.py` describes), anyone on the
-team renders their own commit in a few seconds, four jobs at a time:
+team renders their own commit in a few seconds, four jobs at a time. A pod started with
+`--count N` spreads its jobs over its N GPUs, one at a time per GPU when N is four or more:
 
 ```bash
 studio/farm/try S5_reveal draft -- --clay --detail 2   # commit first; prints the JPEG's path

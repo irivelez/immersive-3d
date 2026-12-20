@@ -16,6 +16,15 @@ Use the version in [`.node-version`](.node-version) with the matching existing w
 npm run dev --workspace @immersive-3d/web
 ```
 
+The M0 greybox, the whole route from the quay to the far wall of the hall at final dimensions in neutral grey, is a separate page with its own build. It is for checking scale, not for visitors.
+
+```sh
+npm run dev:monumental --workspace @immersive-3d/web   # then open /monumental.html
+node scripts/greybox/capture.mjs
+```
+
+The second command renders its five reference captures into [docs/production/m0](docs/production/m0) with a record of each.
+
 For verification and a portable build, run the following separately from the development server.
 
 ```sh
