@@ -50,7 +50,7 @@ HALL = [
     ("kneeler", 15.05, 86.4, FLOOR, 92),         # right aisle, at a low chest by the wall
     ("priest", -5.0, 99.5, FLOOR, 172),
     ("walker", 3.2, 102.5, FLOOR, 186),
-    ("scribe", 5.6, 121.0, FLOOR, 250),
+    ("seated", 5.6, 121.0, FLOOR, 250),
     ("reader", -3.4, 141.5, FLOOR, 96),
     ("woman", -2.2, 136.0, FLOOR, 188),
     ("walker", -11.6, 117.0, FLOOR, 182),        # left aisle, far
