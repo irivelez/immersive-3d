@@ -328,6 +328,33 @@ def basket_mesh(detail, radius=0.21, height=0.19):
     return lib.finish(bm, "basket", materials.get("rope"), smooth_angle=60.0)
 
 
+def tablet_mesh(detail, open_=False):
+    """A wax tablet (deltos): a wooden leaf 15 x 11 cm with a raised border round dark wax;
+    open, two leaves side by side as a diptych, the second lying a little askew."""
+    bm = bmesh.new()
+    L, W, T, rim = 0.15, 0.11, 0.009, 0.011
+    leaves = [(0.0, 0.0, 0.0)] + ([(0.0, W + 0.004, math.radians(3.0))] if open_ else [])
+    wax_faces = []
+    for ox, oy, tilt in leaves:
+        start = len(bm.faces)
+        box(bm, -L / 2, L / 2, oy - W / 2, oy + W / 2, 0.0, T - 0.0025)
+        for x0, x1, y0, y1 in ((-L / 2, L / 2, oy - W / 2, oy - W / 2 + rim), (-L / 2, L / 2, oy + W / 2 - rim, oy + W / 2),
+                               (-L / 2, -L / 2 + rim, oy - W / 2 + rim, oy + W / 2 - rim),
+                               (L / 2 - rim, L / 2, oy - W / 2 + rim, oy + W / 2 - rim)):
+            box(bm, x0, x1, y0, y1, T - 0.0025, T)
+        wood_end = len(bm.faces)
+        box(bm, -L / 2 + rim, L / 2 - rim, oy - W / 2 + rim, oy + W / 2 - rim, T - 0.0025, T - 0.001)
+        wax_faces += list(range(wood_end, len(bm.faces)))
+        if tilt:
+            verts = {v for f in list(bm.faces)[start:] for v in f.verts}
+            bmesh.ops.rotate(bm, verts=list(verts), cent=(0.0, oy - W / 2, 0.0), matrix=Matrix.Rotation(tilt, 3, "X"))
+    bm.faces.ensure_lookup_table()
+    wax = set(wax_faces)
+    mats = [1 if i in wax else 0 for i in range(len(bm.faces))]
+    return _finish(bm, "wax_tablet_open" if open_ else "wax_tablet", [materials.get("wood_oak"), _material("ink", "basalt_black")],
+                   smooth=30.0, face_mats=mats)
+
+
 def ink_pot_mesh(detail):
     bm = bmesh.new()
     segs = 14 if detail > 0 else 8
@@ -440,6 +467,7 @@ class Kit:
         self.ink = ink_pot_mesh(d)
         self.pen = pen_mesh()
         self.open_rolls = [open_roll_mesh(31 + i, d) for i in range(4 if d else 2)]
+        self.tablets = [tablet_mesh(d, False), tablet_mesh(d, True)]
         self.rolls = roll_meshes
 
 
@@ -494,8 +522,17 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
     taken = []
     for k, (x, side, pulled) in enumerate(seats):
         last = k == len(seats) - 1
-        if pulled or (rng.random() > 0.8 and not (lamp and last and not taken)):
-            continue            # at a lamp, someone has been reading: at least one roll lies open
+        if pulled:
+            continue
+        if rng.random() > 0.8 and not (lamp and last and not taken):
+            # at a lamp, someone has been reading: at least one roll lies open. Elsewhere a
+            # seat without a roll often has a wax tablet for notes
+            if rng.random() < 0.65:
+                _place(coll, f"tablet_{tag}_{k}", rng.choice(kit.tablets),
+                       _local(top, yaw, x + rng.uniform(-0.1, 0.1), side * (W / 2 - rng.uniform(0.1, 0.16))),
+                       yaw + (math.pi if side > 0 else 0.0) + rng.uniform(-0.35, 0.35))
+                count += 1
+            continue
         mesh, span, height = rng.choice(kit.open_rolls)
         y = side * (W / 2 - height / 2 - rng.uniform(0.03, 0.07))
         x += rng.uniform(-0.05, 0.05)
@@ -513,6 +550,13 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
                            _local(top, yaw, ix + rng.uniform(0.03, 0.06), iy - side * (0.03 + 0.02 * p), 0.0035),
                            yaw + rng.uniform(-0.5, 0.5))
                 count += 2
+            elif rng.random() < 0.4:
+                tx = x + rng.choice((-1, 1)) * (span / 2 + rng.uniform(0.1, 0.14))
+                if abs(tx) < L / 2 - 0.09:
+                    _place(coll, f"tablet_{tag}_{k}", kit.tablets[0],
+                           _local(top, yaw, tx, side * (W / 2 - rng.uniform(0.1, 0.14))),
+                           yaw + rng.uniform(-0.6, 0.6))
+                    count += 1
     # down the middle: stacks of closed rolls, now and then a small roll box
     for k in range(rng.choice((1, 2, 2, 3))):
         x = rng.uniform(-L / 2 + 0.25, L / 2 - 0.25)
@@ -530,26 +574,63 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
             count += 1 + _basket(coll, kit, rng, f"tbasket_{tag}_{k}", _local(top, yaw, x, 0.0), size=0.7)
             taken.append((x - 0.16, x + 0.16))
             continue
-        # a little pyramid of closed rolls: each row resting in the hollows of the one below
-        heading = yaw + rng.uniform(-0.15, 0.15)
-        across = (-math.sin(heading), math.cos(heading))
-        r = rng.uniform(0.024, 0.031)
-        width = rng.choice((1, 2, 2, 3, 3))
-        y0 = rng.uniform(-0.02, 0.02)
-        for row in range(width):
-            for j in range(width - row):
-                if row and row == width - 1 and rng.random() < 0.25:
-                    continue            # the top roll taken away
-                off = (j - (width - row - 1) / 2) * (2 * r + 0.002)
-                at = _local(top, yaw, x, y0)
-                at = (at[0] + across[0] * off + rng.uniform(-0.01, 0.01), at[1] + across[1] * off)
-                _roll_lying(coll, kit, rng, f"stack_{tag}_{k}{row}{j}", at, heading + rng.uniform(-0.06, 0.06),
-                            H + row * r * 1.72, radius=r * rng.uniform(0.96, 1.0))
-                count += 1
+        count += _pyramid(coll, kit, rng, f"stack_{tag}_{k}", _local(top, yaw, x, rng.uniform(-0.02, 0.02)),
+                          H, yaw + rng.uniform(-0.15, 0.15), rng.choice((1, 2, 2, 3, 3)))
     if lamp:            # off a corner, clear of the stools and of the table ends
         lx = (lamp_end or rng.choice((-1, 1))) * (L / 2 + rng.uniform(0.12, 0.22))
         ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.3, 0.42))
         count += _lamp(coll, kit, f"lamp_{tag}", _local(centre, yaw, lx, ly), lit=(lamp == "lit"), rng=rng)
+    return count
+
+
+def _pyramid(coll, kit, rng, tag, at, z, heading, width):
+    """A little pyramid of closed rolls lying at heading, each row resting in the hollows of
+    the one below; returns the number of rolls."""
+    across = (-math.sin(heading), math.cos(heading))
+    r = rng.uniform(0.024, 0.031)
+    n = 0
+    for row in range(width):
+        for j in range(width - row):
+            if row and row == width - 1 and rng.random() < 0.25:
+                continue            # the top roll taken away
+            off = (j - (width - row - 1) / 2) * (2 * r + 0.002)
+            p = (at[0] + across[0] * off + rng.uniform(-0.01, 0.01), at[1] + across[1] * off)
+            _roll_lying(coll, kit, rng, f"{tag}{row}{j}", p, heading + rng.uniform(-0.06, 0.06),
+                        z + row * r * 1.72, radius=r * rng.uniform(0.96, 1.0))
+            n += 1
+    return n
+
+
+def galleries(ctx, coll, kit, ladders):
+    """The gallery decks, seen close from S8: now and then by the cupboards a basket of rolls,
+    a little pile, a roll box or a roll dropped with its tag, kept clear of the ladder feet."""
+    rng = random.Random(ctx.seed * 7907 + 3)
+    hall = D.hall
+    face = hall.nave_width / 2 + hall.aisle_width
+    count = 0
+    for level, z in enumerate(hall.aisle.gallery_levels, start=1):
+        z += 0.005                                      # on the deck boards
+        for side in (-1, 1):
+            for b in range(3, 23):
+                y = (b + 0.5) * hall.bay + rng.uniform(-1.9, 1.9)
+                s8_view = side < 0 and level == 2 and 40.0 < y < 75.0
+                if rng.random() > (0.75 if s8_view else 0.3):
+                    continue
+                if any(ls == side and ll == level and abs(ly - y) < 1.3 for ls, ll, ly in ladders):
+                    continue
+                x = side * (face - rng.uniform(0.3, 0.6))
+                tag = f"deck_{'LR'[side > 0]}{level}{b:02d}"
+                pick = rng.random()
+                if pick < 0.32:
+                    count += 1 + _basket(coll, kit, rng, tag, (x, y, z))
+                elif pick < 0.62:
+                    count += _pyramid(coll, kit, rng, tag, (x, y), z, math.pi / 2 + rng.uniform(-0.3, 0.3),
+                                      rng.choice((2, 3, 3, 4)))
+                elif pick < 0.8:
+                    count += 1 + _boxed_rolls(coll, kit, rng, tag, (x, y, z))
+                else:
+                    _roll_lying(coll, kit, rng, tag, (x - side * rng.uniform(0.2, 0.6), y), rng.uniform(0, 6.28), z)
+                    count += 1
     return count
 
 
@@ -616,7 +697,7 @@ def _basket(coll, kit, rng, tag, at, size=1.0):
     return n
 
 
-def build(ctx, coll, rng, roll_meshes):
+def build(ctx, coll, rng, roll_meshes, ladders=()):
     rng = random.Random(ctx.seed * 104729 + 7)
     camera = Vector(ctx.shot.camera.pos)
     reach = 40.0 if ctx.detail == 0 else 1e9
@@ -626,7 +707,8 @@ def build(ctx, coll, rng, roll_meshes):
     aisle_mid = hall.nave_width / 2 + hall.aisle_width * 0.45
     objects = 0
     tables = 0
-    lit_bays = {(1, 19), (-1, 20), (1, 21)}
+    # lit lamps: two in the left aisle that S8 looks down from the gallery, three deep in the hall
+    lit_bays = {(-1, 11), (-1, 15), (1, 19), (-1, 20), (1, 21)}
     for side in (-1, 1):
         for b in range(hall.bays):
             yc = (b + 0.5) * bay
@@ -670,4 +752,5 @@ def build(ctx, coll, rng, roll_meshes):
     for name, at in (("dropped_a", (14.2, 81.3)), ("dropped_b", (-14.3, 59.6)), ("dropped_c", (4.7, 97.3))):
         _roll_lying(coll, kit, rng, name, at, rng.uniform(0, 6.28), 0.0)
         objects += 1
-    return f"reading floor: {tables} tables, {objects} objects"
+    deck = galleries(ctx, coll, kit, ladders) if ctx.detail > 0 else 0
+    return f"reading floor: {tables} tables, {objects} objects; gallery decks: {deck} objects"

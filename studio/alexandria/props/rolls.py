@@ -24,8 +24,8 @@ R0 = D.kit.roll.diameter / 2
 L0 = D.kit.roll.length
 
 # Material slots shared by every roll mesh.
-SLOTS = ("papyrus", "papyrus_aged", "leather_red", "linen", "parchment")
-END, BODY_NEW, LEATHER, LINEN, TAG = range(5)
+SLOTS = ("papyrus", "papyrus_aged", "leather_red", "linen", "parchment", "wood_dark", "alabaster", "ink")
+END, BODY_NEW, LEATHER, LINEN, TAG, KNOB_WOOD, KNOB_BONE, BLACK = range(8)
 
 
 def _material_list():
@@ -163,6 +163,22 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
     b.bridge(inner, bottom, end_mat)
     b.fan(bottom, b.v(P(depth + 0.002, 0.0, 0.0)), end_mat)
 
+    # The end of the rod the sheet is wound on (umbilicus), with a turned knob, on a few rolls.
+    knob = spec.get("knob")
+    if knob is not None and end_only is None:
+        out, head, mat = knob
+        rod = core * 0.8
+        k_angles = angles if lod == "hi" else angles[::2]
+        profile = ((depth * 0.6, rod), (-out * 0.55, rod), (-out * 0.62, head * 0.8), (-out * 0.8, head),
+                   (-out, head * 0.75))
+        previous = None
+        for x, r in profile:
+            ring = b.ring([P(x, r, t) for t in k_angles])
+            if previous is not None:
+                b.bridge(previous, ring, mat)
+            previous = ring
+        b.fan(previous, b.v(P(-out - 0.002, 0.0, 0.0)), mat)
+
     # The body, slightly irregular along its length.
     rim = rings[-1]
     run = end_only or length
@@ -258,7 +274,20 @@ def variant_specs(seed):
                                 ("leather", 1, 1), ("linen", 2, 1)):
         add(kind, False, plain)
         add(kind, True, tagged)
+    # End-caps, rarer (weight 1 against 2): the rod's turned knob of wood or bone, and one
+    # edition with its front stained black.
+    for mat, tagged in ((KNOB_WOOD, False), (KNOB_BONE, False), (KNOB_WOOD, True)):
+        add("plain", tagged, 1)
+        specs[-1].update(core=rng.uniform(0.24, 0.32), weight=1,
+                         knob=(rng.uniform(0.012, 0.02), rng.uniform(0.008, 0.011), mat))
+    add("plain", False, 1)
+    specs[-1].update(end=BLACK, weight=1)
     return specs
+
+
+def weighted(specs, tagged):
+    """Indices of the tagged (or untagged) looks, each repeated by its weight, to pick from."""
+    return [i for i, spec in enumerate(specs) if ("tag" in spec) == tagged for _ in range(spec.get("weight", 2))]
 
 
 def variant_meshes(specs, lod):
@@ -315,14 +344,14 @@ def layouts(seed, width, height, count=72):
     found = []
     for i in range(count):
         roll = rng.random()
-        if roll < 0.42:
-            fill = rng.uniform(0.9, 0.97)       # full to the shelf above
-        elif roll < 0.7:
-            fill = rng.uniform(0.62, 0.85)
-        elif roll < 0.9:
-            fill = rng.uniform(0.35, 0.6)       # half empty
+        if roll < 0.26:
+            fill = rng.uniform(0.88, 0.97)      # full to the shelf above
+        elif roll < 0.58:
+            fill = rng.uniform(0.6, 0.85)
+        elif roll < 0.84:
+            fill = rng.uniform(0.32, 0.6)       # half empty
         else:
-            fill = rng.uniform(0.12, 0.3)       # a few rolls left
+            fill = rng.uniform(0.08, 0.3)       # a few rolls left
         found.append(layout(rng, width, height, fill))
     return found
 
@@ -331,8 +360,8 @@ def pile_meshes(specs, piles, seed):
     """One merged low-detail mesh per layout: the far stand-in for a whole pigeonhole.
     Only the front 16 cm of each roll is built; the rest is never seen from afar."""
     rng = random.Random(seed)
-    plain = [s for s in specs if "tag" not in s]
-    tagged = [s for s in specs if "tag" in s]
+    plain = [specs[i] for i in weighted(specs, False)]
+    tagged = [specs[i] for i in weighted(specs, True)]
     meshes = []
     for i, circles in enumerate(piles):
         b = Builder()
@@ -348,11 +377,15 @@ def pile_meshes(specs, piles, seed):
 def _protrusion(rng):
     """How far back from the shelf front a roll's end sits (negative: it sticks out)."""
     roll = rng.random()
-    if roll < 0.05:
+    if roll < 0.04:
+        return rng.uniform(-0.07, -0.025)      # pulled out to read its tag, and left there
+    if roll < 0.1:
         return rng.uniform(-0.022, -0.004)
-    if roll < 0.88:
+    if roll < 0.8:
         return rng.uniform(0.006, 0.034)
-    return rng.uniform(0.034, 0.13)
+    if roll < 0.93:
+        return rng.uniform(0.034, 0.09)
+    return rng.uniform(0.09, 0.16)             # pushed deep: a dark hole in the pile
 
 
 def protrusion(rng):
