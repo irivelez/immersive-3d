@@ -1,0 +1,68 @@
+{
+  "_doc": "One entry per shot of the look bible. modules: the groups built for the shot (see alexandria/scene.py). sun: a key of dimensions.json 'sun', or {elevation, azimuth} in degrees with compass azimuth. camera: pos and look_at in the hall frame (metres), focal in mm on a 36 mm wide sensor, optional fstop, focus, shift_x, shift_y, roll. haze: scattering per metre. exposure: 'auto' (metered) or stops; exposure_bias: stops added to the metered value.",
+
+  "S1_sea_arrival": {
+    "title": "Arrival by sea, the Pharos to starboard",
+    "modules": ["harbour"],
+    "sun": "arrival",
+    "haze": 0.00018, "haze_where": "site",
+    "camera": { "pos": [120.0, -2450.0, -1.2], "look_at": [330.0, -1650.0, 40.0], "focal": 35.0 },
+    "exposure_bias": 0.0
+  },
+  "S2_forecourt": {
+    "title": "The forecourt and the porch of the Mouseion",
+    "modules": ["approach", "hall", "people"],
+    "sun": "forecourt",
+    "haze": 0.0002, "haze_where": "site",
+    "camera": { "pos": [-14.0, -66.0, -0.8], "look_at": [2.0, -12.0, 11.0], "focal": 24.0 },
+    "exposure_bias": 0.0
+  },
+  "S3_walk": {
+    "title": "The colonnaded walk",
+    "modules": ["approach", "people"],
+    "sun": "walk",
+    "haze": 0.0002, "haze_where": "site",
+    "camera": { "pos": [1.2, -190.0, -0.8], "look_at": [0.0, -60.0, 3.5], "focal": 35.0 },
+    "exposure_bias": 0.0
+  },
+  "S4_threshold": {
+    "title": "The threshold",
+    "modules": ["approach", "hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.006,
+    "camera": { "pos": [0.6, -9.5, 1.6], "look_at": [0.0, 30.0, 8.5], "focal": 28.0 },
+    "exposure_bias": 0.0
+  },
+  "S5_reveal": {
+    "title": "The reveal",
+    "modules": ["hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.006,
+    "camera": { "pos": [0.0, 3.5, 1.6], "look_at": [0.0, 95.0, 12.5], "focal": 20.0 },
+    "exposure_bias": 0.0
+  },
+  "S6_looking_up": {
+    "title": "Looking up",
+    "modules": ["hall", "dressing"],
+    "sun": "hall",
+    "haze": 0.006,
+    "camera": { "pos": [1.5, 58.0, 1.6], "look_at": [-4.5, 76.0, 30.0], "focal": 18.0 },
+    "exposure_bias": 0.0
+  },
+  "S7_stacks": {
+    "title": "The stacks",
+    "modules": ["hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.006,
+    "camera": { "pos": [11.2, 66.0, 1.6], "look_at": [15.8, 84.0, 3.2], "focal": 40.0, "fstop": 4.0 },
+    "exposure_bias": 0.0
+  },
+  "S8_reading_floor": {
+    "title": "The reading floor from the upper gallery",
+    "modules": ["hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.006,
+    "camera": { "pos": [-14.9, 46.0, 15.8], "look_at": [5.0, 108.0, 1.5], "focal": 28.0 },
+    "exposure_bias": 0.0
+  }
+}

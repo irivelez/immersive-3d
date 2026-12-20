@@ -1,0 +1,98 @@
+{
+  "_meta": {
+    "version": "0.2-provisional",
+    "status": "Provisional until the scale study lands in docs/production. Every shared dimension lives here. Blender modules and the web greybox both read this file, so nobody hard-codes a shared number.",
+    "units": "metres, degrees",
+    "frame": "Hall-local, right-handed, Z up. Origin: centre of the great hall's entrance threshold at finished floor level. +Y runs down the nave, the way a visitor looks on entering. +X is the visitor's right. Everything is built in this frame; site.hall_axis_azimuth places it in the city.",
+    "labels": "Each block says whether its numbers are attested, an analogy (naming the analogue) or our invention. The cathedral-scale hall is our interpretation."
+  },
+
+  "visitor": { "eye_height": 1.60, "body_radius": 0.28, "walk_speed": 1.25, "figure_height": 1.68 },
+
+  "site": {
+    "_label": "Invention guided by attested topography: harbour to the north, palace quarter on the shore (Strabo 17.1.8-9).",
+    "date": "summer solstice, c. 240 BCE",
+    "latitude": 31.2,
+    "hall_axis_azimuth": 155.0,
+    "_hall_axis_note": "Compass azimuth of hall-local +Y, clockwise from north. The visitor lands at the harbour in the north and walks south-south-east along a cross street of the city grid (the grid's long streets run about 65 degrees east of north). The morning sun is therefore on the visitor's left all the way, and it enters the hall through the left clerestory.",
+    "quay_level": -3.5,
+    "sea_level": -4.7,
+    "pharos": { "height": 110.0, "base_side": 30.0, "distance_from_quay": 1500.0, "bearing_from_quay": 315.0, "_label": "Height attested only as a range (about 100 to 140 m); position by harbour topography: west of the harbour mouth, so on the right of an arriving ship." }
+  },
+
+  "sun": {
+    "_label": "Computed for latitude 31.2 N at the summer solstice. Azimuth is compass, clockwise from north. Sunrise is 04:59 solar time at azimuth 62.3.",
+    "arrival":   { "solar_time": "05:30", "elevation": 6.0,  "azimuth": 66.2 },
+    "walk":      { "solar_time": "06:10", "elevation": 14.0, "azimuth": 70.8 },
+    "forecourt": { "solar_time": "06:50", "elevation": 22.0, "azimuth": 75.1 },
+    "hall":      { "solar_time": "09:02", "elevation": 50.0, "azimuth": 89.9 },
+    "hall_high": { "solar_time": "09:35", "elevation": 57.0, "azimuth": 94.5 }
+  },
+
+  "hall": {
+    "_label": "Interpretation. Column height after Didyma (19.7 m, analogy); bay after Didyma's axial spacing; length after the stoas 'longer than a stadion' that Strabo gives the Gymnasium (17.1.10, analogy); roofed nave span kept near the largest Greek timber spans (about 16 to 17 m, analogy).",
+    "bays": 30,
+    "bay": 5.4,
+    "length": 162.0,
+    "nave_width": 16.0,
+    "_nave_width_note": "Column axis to column axis across the nave.",
+    "aisle_width": 8.5,
+    "_aisle_width_note": "Nave column axis to the inner face of the aisle wall.",
+    "wall_thickness": 2.4,
+    "floor_level": 0.0,
+
+    "column": {
+      "order": "ionic",
+      "height": 19.7,
+      "lower_diameter": 2.0,
+      "upper_diameter": 1.72,
+      "flutes": 24,
+      "drums": 13,
+      "base_height": 1.05,
+      "capital_height": 1.05,
+      "plinth_side": 2.75
+    },
+    "_column_note": "Free-standing columns stand on the bay lines y = k * bay for k = 1 .. bays-1, at x = +/- nave_width/2. Antae close the rows at y = 0 and y = length.",
+    "entablature": { "architrave": 1.55, "frieze": 1.25, "cornice": 1.2, "top": 23.7 },
+    "clerestory": {
+      "_note": "Basilican section: the nave wall rises above the aisle roofs. One opening per bay on each side, centred between columns, no glass, bronze lattice allowed.",
+      "sill": 24.3, "head": 28.7, "opening_width": 2.7, "pier_depth": 1.6
+    },
+    "ceiling": { "clear_height": 30.0, "beam_depth": 1.3, "coffer_module": 2.7, "material": "cedar" },
+    "aisle": {
+      "clear_height": 21.0,
+      "gallery_levels": [7.2, 14.2],
+      "gallery_depth": 2.2,
+      "niche": { "tier_height": 2.9, "bay_width": 3.6, "depth": 0.75, "cell": 0.46, "first_sill": 0.9, "_note": "Tiers of pigeonhole cupboards for rolls, after the niche tiers and galleries of later libraries (Celsus, analogy)." }
+    },
+    "entrance": { "door_width": 6.2, "door_height": 13.6, "porch_depth": 14.0, "_label": "Great door after Didyma's (about 5.6 by 14 m, analogy)." },
+    "far_end": { "window_sill": 12.0, "window_head": 27.0, "window_width": 9.0, "shrine_depth": 12.0, "_note": "The far end holds the shrine of the Muses (Strabo attests a Mouseion with a priest; the statues are our design) below a great latticed opening." }
+  },
+
+  "approach": {
+    "_label": "Our design. The hall stands on a podium; a porch of the same colossal order fronts it.",
+    "podium_height": 2.4,
+    "step_rise": 0.15,
+    "step_tread": 0.42,
+    "porch_columns": 8,
+    "forecourt": { "width": 64.0, "depth": 48.0 }
+  },
+
+  "walk": {
+    "_label": "Strabo's peripatos is attested; its form and size are our design. Doric colonnade after Hellenistic stoas (analogy).",
+    "length": 126.0,
+    "width": 9.6,
+    "bay": 3.6,
+    "column": { "order": "doric", "height": 10.4, "lower_diameter": 1.5, "upper_diameter": 1.17, "flutes": 20, "drums": 9, "base_height": 0.0, "capital_height": 0.62 },
+    "entablature": { "architrave": 1.0, "frieze": 1.1, "cornice": 1.0 },
+    "ceiling_height": 12.6
+  },
+
+  "kit": {
+    "ashlar": { "course_height": 0.62, "block_length": 1.55, "joint": 0.006, "bevel": 0.012 },
+    "paving": { "slab": 1.8, "joint": 0.004 },
+    "roll": { "length": 0.27, "diameter": 0.055, "_label": "Typical papyrus roll as stored, by surviving examples (analogy)." },
+    "ladder": { "width": 0.55, "rung_spacing": 0.3 },
+    "table": { "height": 0.74, "length": 2.4, "width": 0.9 }
+  }
+}
