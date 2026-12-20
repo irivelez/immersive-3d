@@ -33,28 +33,28 @@
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
       "bytes": 859211,
       "md5": "da794cd9be3db91e3160cf081109f322",
-      "sha256": null
+      "sha256": "20f653a42fb24f42aa40641663070d578678da49af18cc1049dbdd4ed8679f3c"
      },
      {
       "map": "rough",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg",
       "bytes": 668127,
       "md5": "0c8b15df3e31c15256da5f8e1b0d0759",
-      "sha256": null
+      "sha256": "cc5229dd6bbdc4e817cb647e60242224b8e4f0237473ac018861ea243f2e8130"
      },
      {
       "map": "height",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_disp_1k.jpg",
       "bytes": 246228,
       "md5": "a1d49d14ad2948ccdeb692d53b0664a8",
-      "sha256": null
+      "sha256": "072b971e9f9e829cb616819f1de8a33484c01f3fb47bcdc6afee8b90dccc707c"
      },
      {
       "map": "normal",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
       "bytes": 802497,
       "md5": "6f1c575ceed560ae253f65518cf748e2",
-      "sha256": null
+      "sha256": "5915fea28a97357c78a04fb31c2516f1f7ed1b3a9cef4ae25aa93e4655e6c595"
      }
     ],
     "2k": [
@@ -148,28 +148,28 @@
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_diff_1k.jpg",
       "bytes": 641756,
       "md5": "39a99df4e328d62d74f3122722a64a95",
-      "sha256": null
+      "sha256": "c14681f72f59f17bff568cae7a837641443b607b899f0c279cd64a5638f877a7"
      },
      {
       "map": "rough",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_rough_1k.jpg",
       "bytes": 865194,
       "md5": "a19b44176a078b9ae93314133848c9aa",
-      "sha256": null
+      "sha256": "ca2af5649b628ef05f196793d68cdca874c12ceb6e9ae566976546d9dd5a2604"
      },
      {
       "map": "height",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_disp_1k.jpg",
       "bytes": 23526,
       "md5": "4f7dff5974628568e056edd33c0df9b3",
-      "sha256": null
+      "sha256": "7870aa682808e40a18bd6fb18e820182a70f8f24a375db4ae9be6196cdea928a"
      },
      {
       "map": "normal",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg",
       "bytes": 484844,
       "md5": "d05406f5fdaf51f0d7b115b35d9af1b7",
-      "sha256": null
+      "sha256": "1297acf7b4476d5ccd83cc8b27be96aa6110f7a9c3a40be0bd767bf81b17db01"
      }
     ],
     "2k": [
@@ -264,28 +264,28 @@
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_diff_1k.jpg",
       "bytes": 617080,
       "md5": "9f64cd14ded4938e64ab6c6bb3de3c19",
-      "sha256": null
+      "sha256": "73312ebb6eabc8e0a55addd8a82a8924bcd1e717b9488a887cc77f14b6ea554e"
      },
      {
       "map": "rough",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_rough_1k.jpg",
       "bytes": 387134,
       "md5": "5c5f8e9c43bf183b45274575a7eac318",
-      "sha256": null
+      "sha256": "844aaa32fda1130262ad8a50084aec7bd5ebce272c8af5e6ba076734beedcd66"
      },
      {
       "map": "height",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_disp_1k.jpg",
       "bytes": 843692,
       "md5": "89e23974607d5799d14ee23507efb080",
-      "sha256": null
+      "sha256": "dfb329097c650915edbc67c7078573b02126e17157f41eda1a7e108f864a8b02"
      },
      {
       "map": "normal",
       "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_nor_gl_1k.jpg",
       "bytes": 1072153,
       "md5": "e3e00c5d9a589621bf3cc541d9fb7d81",
-      "sha256": null
+      "sha256": "504e1f7baf4b68714c64b6670e7954bebe99efe31c49f7ce5a2089e4b76023b5"
      }
     ],
     "2k": [
@@ -377,7 +377,7 @@
       "url": "https://ambientcg.com/get?file=Marble021_1K-JPG.zip",
       "bytes": 4141632,
       "md5": null,
-      "sha256": null,
+      "sha256": "7e75982560079476f6051666985553deb3eb77b07d2923a12d0665733b8f043e",
       "members": {
        "color": "_Color.jpg",
        "rough": "_Roughness.jpg",
@@ -445,7 +445,7 @@
       "url": "https://ambientcg.com/get?file=Marble014_1K-JPG.zip",
       "bytes": 4631674,
       "md5": null,
-      "sha256": null,
+      "sha256": "47419c6dc1403e6dca3951466e04f860ac79bd62fd2f0af66dcf07deefff2c32",
       "members": {
        "color": "_Color.jpg",
        "rough": "_Roughness.jpg",
@@ -513,7 +513,7 @@
       "url": "https://ambientcg.com/get?file=Travertine009_1K-JPG.zip",
       "bytes": 3292870,
       "md5": null,
-      "sha256": null,
+      "sha256": "09fa1ce1cd590e87ed4053864ebaf0186718fba6373559a8458eb4fa6146fdb7",
       "members": {
        "color": "_Color.jpg",
        "rough": "_Roughness.jpg",
