@@ -114,6 +114,15 @@ def ambient(sc, bounds, out):
         bpy.data.objects.remove(obj, do_unlink=True)
     if not np.isfinite(field).all() or field.max() <= 0.:
         raise ValueError("Invalid incident radiance field")
+    # Outside probes see open sky over the aisle roofs. Extend the inside
+    # field before filtering so daylight cannot bleed through solid slabs.
+    lower, upper = np.array(bounds["minimum"]), np.array(bounds["maximum"])
+    xs = lower[0] + (np.arange(count[0]) + .5) * (upper[0] - lower[0]) / count[0]
+    zs = lower[2] + (np.arange(count[2]) + .5) * (upper[2] - lower[2]) / count[2]
+    nave = (D.hall.nave_width - D.hall.clerestory.pier_depth) / 2
+    top = np.flatnonzero(zs <= D.hall.aisle.clear_height)[-1]
+    for i in np.flatnonzero(np.abs(xs) > nave):
+        field[top+1:, :, i] = field[top, :, i]
     # Blur across a single cell to suppress Monte Carlo noise in the broad term.
     for axis in range(3):
         before = np.maximum(np.arange(field.shape[axis]) - 1, 0)

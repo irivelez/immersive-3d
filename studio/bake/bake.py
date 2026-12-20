@@ -44,7 +44,7 @@ def build(args):
     return bpy.context.scene, SHOTS.S5_reveal
 
 
-def density(points, normal):
+def density(points, normal, continuous):
     """Relative pixels/metre. Spend the most where feet or hands can reach."""
     hall = D.hall
     x, y, z = (sum(axis) / len(points) for axis in zip(*points))
@@ -56,6 +56,9 @@ def density(points, normal):
         return 1.
     if z > hall.column.height:
         return .42
+    # Avoid a density break across continuous, smoothly shaded shafts.
+    if continuous:
+        return 1.
     if z > hall.aisle.gallery_levels[0]:
         return .65
     return 1.
@@ -97,7 +100,8 @@ def geometry():
             indices.append(slots.setdefault(material, len(slots)))
             normals.extend(tuple((normal_matrix @ corner_normals[i].vector).normalized())
                            for i in list(poly.loop_indices)[::order])
-            weights.append(density([vertices[i] for i in face], (normal_matrix @ poly.normal).normalized()))
+            weights.append(density([vertices[i] for i in face], (normal_matrix @ poly.normal).normalized(),
+                                   poly.use_smooth))
         sources.add(source)
     if not faces:
         raise ValueError("No architecture found. Check the hall modules' collection names.")
