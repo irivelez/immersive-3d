@@ -76,7 +76,9 @@ def material(name):
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
     bsdf.inputs["Roughness"].default_value = 0.8 if name != "skin" else 0.5
-    if name == "skin":
+    if name == "skin":  # tone per figure through Object Info > Color, as the studio skin can do
+        info = mat.node_tree.nodes.new("ShaderNodeObjectInfo")
+        mat.node_tree.links.new(info.outputs["Color"], bsdf.inputs["Base Color"])
         try:
             bsdf.inputs["Subsurface Weight"].default_value = 0.15
             bsdf.inputs["Subsurface Radius"].default_value = (0.02, 0.008, 0.005)
@@ -176,6 +178,8 @@ def pose(arm, spec, rest):
         head = pbs[foot].head.copy()
         pbs[foot].matrix = Matrix.Translation(head) @ yaw @ rest_m
         update()
+    for side, deg in spec.get("foot_pitch", {}).items():  # + lowers the toes (heel up), - lifts them
+        rotate(arm, f"foot_{side}", 'X', deg)
     for bone, axis, deg in spec.get("fingers", []):
         rotate(arm, bone, axis, deg)
     return helpers
@@ -257,13 +261,11 @@ def offset_shell(name, basemesh, coords, keep, amount, mat, solid=0.004):
     return obj
 
 
-def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm):
+def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm, groups):
     """Hair as a sculpted shell over the scalp (enough at these distances), a beard shell, a bun.
 
     The scalp is chosen on the rest pose, relative to the head bone: u runs from the base of
     the skull (0) to the crown (1), w is front (-) to back (+)."""
-    if style == "none":
-        return []
     hb = arm.data.bones["head"]
     h0 = hb.head_local  # rest coordinates were taken with the armature at the origin
     length = (hb.tail_local - hb.head_local).length
@@ -282,14 +284,20 @@ def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm):
         if u > 0.45 and w > -0.01:
             return True
         return u > 0.05 and w > 0.028
-    made = [offset_shell(f"{fid}_hair", basemesh, coords, scalp, 0.008, material("hair"))]
+    eyes = {"helper-l-eye", "helper-r-eye"}
+    made = [submesh(f"{fid}_eyes", basemesh, coords, lambda i: bool(groups[i] & eyes), material("hair"))]
+    if style == "none":
+        return made
+    made.append(offset_shell(f"{fid}_hair", basemesh, coords, scalp, 0.008, material("hair")))
     if style in ("cap_beard",):
         def beard(i):
             if not is_body[i] or region[i] not in head_regions:
                 return False
             u, w, x = uw(i)  # chin (u -0.3) to the upper lip (u 0.15); eyes are at u 0.47
-            return -0.38 < u < 0.16 and w < -0.005 and (w < -0.05 or x > 0.03)
-        made.append(offset_shell(f"{fid}_beard", basemesh, coords, beard, 0.008, material("hair")))
+            if w > -0.005 or u < -0.38:
+                return False
+            return u < 0.12 if x > 0.028 else u < 0.15
+        made.append(offset_shell(f"{fid}_beard", basemesh, coords, beard, 0.005, material("hair"), solid=0.003))
     if style == "bun":
         back = max((i for i in range(len(rest)) if scalp(i) and 0.4 < uw(i)[0] < 0.6), key=lambda i: uw(i)[1])
         bm = bmesh.new()
@@ -346,13 +354,15 @@ def ray_hull(c, d, hull):
     return best
 
 
-def sections(coords, region, is_body, zs, regions_at, slab=0.022):
-    """Per height: (centre, hull) of the body section of the regions given by regions_at(z)."""
+def sections(coords, region, is_body, zs, regions_at, slab=0.022, extra=()):
+    """Per height: (centre, hull) of the body section of the regions given by regions_at(z),
+    plus any extra points (the garments already simulated) at that height."""
     by_z = []
     pts_all = [(c, r) for c, r, b in zip(coords, region, is_body) if b]
     for z in zs:
         allowed = regions_at(z)
         pts = [(c.x, c.y) for c, r in pts_all if r in allowed and abs(c.z - z) < slab]
+        pts += [(c.x, c.y) for c in extra if abs(c.z - z) < slab]
         hull = hull2d(pts)
         if len(hull) < 3:
             by_z.append(None)
@@ -387,12 +397,12 @@ def loft_garment(name, coords, region, is_body, g, avoid, rng, bvh=None):
     rows = max(8, int(round((z_top - z_hem) / g.get("dz", 0.025))))
     zs = [z_hem + (z_top - z_hem) * i / rows for i in range(rows + 1)]
     belt_row = min(range(len(zs)), key=lambda i: abs(zs[i] - z_belt)) if z_belt is not None else None
-    lower = TORSO | LEGS
+    lower = set(g.get("lower_regions", TORSO | LEGS))
     upper = set(g.get("upper_regions", TORSO))
 
     def regions_at(z):
         return upper if (z_belt is not None and z > z_belt + 0.02) else lower
-    secs = sections(coords, region, is_body, zs, regions_at)
+    secs = sections(coords, region, is_body, zs, regions_at, extra=g.get("extra_points", ()))
     n = g.get("around", 80)
     phase = rng.uniform(0, 2 * math.pi)
     verts, rowmap = [], []
@@ -424,27 +434,50 @@ def loft_garment(name, coords, region, is_body, g, avoid, rng, bvh=None):
             verts.append(p)
         rowmap.append(ring)
     # faces; open the armholes above the armpit
+    cut_kd = None
+    cut_pts = [c for c, r, b in zip(coords, region, is_body) if b and r in g.get("cut_regions", ())]
+    cut_pts += list(g.get("cut_points", ()))
+    if cut_pts:
+        cut_kd = KDTree(len(cut_pts))
+        for i, c in enumerate(cut_pts):
+            cut_kd.insert(c, i)
+        cut_kd.balance()
+    cut_r = g.get("cut_radius", 0.05)
     faces = []
+    has = [[False] * n for _ in range(len(zs) - 1)]
     for r in range(len(zs) - 1):
         for k in range(n):
             k2 = (k + 1) % n
             th = 2 * math.pi * (k + 0.5) / n
             quad = (rowmap[r][k], rowmap[r][k2], rowmap[r + 1][k2], rowmap[r + 1][k])
-            if zs[r] >= z_arm - 1e-6:  # armholes: no cloth beyond the shoulder joints
+            if g.get("arm_x") and zs[r] >= z_arm - 1e-6:  # armholes: no cloth beyond the shoulder joints
                 fx = sum(verts[i].x for i in quad) / 4
                 if abs(fx - secs[r][0][0]) > g["arm_x"]:
                     continue
             if not g["covers"](zs[r], th):
                 continue
+            if cut_kd is not None:
+                centre = sum((verts[i] for i in quad), Vector()) / 4
+                if cut_kd.find(centre)[2] < cut_r:
+                    continue
+            has[r][k] = True
             faces.append(quad)
     pins = {}
-    if belt_row is not None:
+    if belt_row is not None and g.get("belt_pin", True):
         for i in rowmap[belt_row]:
             pins[i] = 1.0
+    if g.get("pin_upper_edge"):  # the rolled upper edge of a mantle holds its place
+        for r in range(len(zs)):
+            for k in range(n):
+                below = r > 0 and (has[r - 1][k] or has[r - 1][k - 1])
+                above = r < len(zs) - 1 and (has[r][k] or has[r][k - 1])
+                if below and not above:
+                    th = 2 * math.pi * k / n
+                    pins[rowmap[r][k]] = g["pin_upper_edge"](zs[r], th)
     # shoulder pins and the strip over each shoulder
     top = rowmap[-1]
-    sh_lo, sh_hi = g["shoulder"]
-    for side in g.get("pin_sides", (-1, 1)):
+    sh_lo, sh_hi = g.get("shoulder") or (0.0, 0.0)
+    for side in (g.get("pin_sides", (-1, 1)) if g.get("shoulder") else ()):
         front = [i for i in top if verts[i].y < secs[-1][0][1] and sh_lo <= side * verts[i].x <= sh_hi]
         back = [i for i in top if verts[i].y >= secs[-1][0][1] and sh_lo <= side * verts[i].x <= sh_hi]
         for i in front + back:
@@ -622,9 +655,31 @@ def make_props(fid, arm, spec):
                 off = side * (0.04 * (j % 3 - 1)) + Vector((0, 0, -0.045 - 0.04 * (j // 3)))
                 cylinder(bm, base + off - axis * 0.05, axis, 0.027, 0.27)
             made.append(prop_object(f"{fid}_rolls", bm, material("papyrus")))
+        elif kind == "staff_r":  # a walking staff held upright in the right hand
+            g = bone_world(arm, "middle_01_r")
+            cylinder(bm, Vector((g.x, g.y, 0.0)), Vector((0, 0, 1)), 0.016, 1.86, 10)
+            made.append(prop_object(f"{fid}_staff", bm, material("wood_dark")))
+        elif kind == "roll_closed_l":  # a rolled-up roll across the left palm
+            g = bone_world(arm, "middle_01_l")
+            along = (bone_world(arm, "hand_l", "tail") - bone_world(arm, "lowerarm_l", "head")).normalized()
+            axis = along.cross(Vector((0, 0, 1))).normalized()
+            cylinder(bm, g - axis * 0.135, axis, 0.028, 0.27, 12)
+            made.append(prop_object(f"{fid}_roll", bm, material("papyrus")))
         else:
             bm.free()
     return made
+
+
+def dense_points(obj, step=0.02):
+    """Points along every edge and at every face centre: for cutting cloth round a prop."""
+    me, mw = obj.data, obj.matrix_world
+    pts = []
+    for e in me.edges:
+        a, b = mw @ me.vertices[e.vertices[0]].co, mw @ me.vertices[e.vertices[1]].co
+        n = max(1, int((b - a).length / step))
+        pts += [a.lerp(b, i / n) for i in range(n + 1)]
+    pts += [mw @ poly.center for poly in me.polygons]
+    return pts
 
 
 # ---------------------------------------------------------------- one figure
@@ -653,7 +708,7 @@ def build_figure(fid, spec, rng):
     body = submesh(f"{fid}_body", basemesh, coords, lambda i: is_body[i], skin)
     collider(body)
     parts = [body]
-    parts += make_hair(fid, spec.get("hair", "cap"), basemesh, coords, rc, region, is_body, arm)
+    parts += make_hair(fid, spec.get("hair", "cap"), basemesh, coords, rc, region, is_body, arm, groups)
     floor = bpy.data.meshes.new("floor")
     floor.from_pydata([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [], [(0, 1, 2, 3)])
     floor_obj = bpy.data.objects.new("floor", floor)
@@ -662,11 +717,19 @@ def build_figure(fid, spec, rng):
     fingers = {n for n in set(region) if n and n.startswith(("thumb", "index", "middle", "ring", "pinky"))}
     avoid_regions = ARMS | fingers
     avoid = [c for c, r, b in zip(coords, region, is_body) if b and r in avoid_regions]
+    props = make_props(fid, arm, spec)
+    for prop in props:  # held things collide with the cloth and cut holes where they pass through
+        collider(prop, 0.003)
+    prop_points = [p for prop in props for p in dense_points(prop)]
     bones_now = {b.name: (arm.matrix_world @ arm.pose.bones[b.name].head, arm.matrix_world @ arm.pose.bones[b.name].tail)
                  for b in arm.data.bones}
     report = {}
+    worn = []
     for gi, (kind, gspec) in enumerate(spec["dress"]):
         g = figures.garment(kind, gspec, bones_now, coords, region, is_body)
+        g["extra_points"] = worn
+        g.setdefault("cut_points", [])
+        g["cut_points"] = list(g["cut_points"]) + prop_points
         bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
         obj = loft_garment(f"{fid}_{kind}", coords, region, is_body, g, avoid, rng, bvh)
         obj.data.materials.append(material(g["material"]))
@@ -679,7 +742,8 @@ def build_figure(fid, spec, rng):
             sol.offset = 1.0
         collider(obj, 0.004)
         parts.append(obj)
-    parts += make_props(fid, arm, spec)
+        worn += [obj.matrix_world @ v.co for v in obj.data.vertices]
+    parts += props
     hide = spec.get("hidden_below_belt")
     if hide:  # drop body faces that a long garment hides (legs and hips between hem and belt)
         lo_z, hi_z = hide
@@ -766,6 +830,7 @@ def studio_render(fig, path):
         inst = bpy.data.objects.new(f"view{j}", fig.data)
         inst.location = ((j - 1) * 1.15, 0, 0)
         inst.rotation_euler = (0, 0, math.radians(heading))
+        inst.color = (*fig["skin_tone"][:3], 1.0)
         coll.objects.link(inst)
         made.append(inst)
     floor = bpy.data.meshes.new("studio_floor")
@@ -827,6 +892,9 @@ def studio_render(fig, path):
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mpfb_setup.enable()
+    import hashlib
+    for z in mpfb_setup.CACHE.glob("mpfb-*.zip"):
+        log("source", z.name, hashlib.sha256(z.read_bytes()).hexdigest())
     wanted = [f for f in args.only.split(",") if f] or list(figures.CAST)
     lib_coll = bpy.data.collections.new("cast")
     bpy.context.scene.collection.children.link(lib_coll)
