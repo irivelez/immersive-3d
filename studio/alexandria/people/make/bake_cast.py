@@ -484,12 +484,12 @@ def loft_garment(name, coords, region, is_body, g, avoid, rng, bvh=None):
     # drop vertices that no face uses
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    loose = [v for v in bm.verts if not v.link_faces]
-    keep_index = {v.index: True for v in bm.verts if v.link_faces}
-    pin_layer = bm.verts.layers.float.new("pinw")
+    pin_layer = bm.verts.layers.float.new("pinw")  # add layers before taking references
     for v in bm.verts:
         v[pin_layer] = pins.get(v.index, 0.0)
-    bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
     bm.to_mesh(mesh)
     bm.free()
     attr = mesh.attributes.get("pinw")
@@ -500,7 +500,6 @@ def loft_garment(name, coords, region, is_body, g, avoid, rng, bvh=None):
     for i, w in enumerate(weights):
         if w > 0:
             group.add([i], w, 'REPLACE')
-    del keep_index
     return obj
 
 
