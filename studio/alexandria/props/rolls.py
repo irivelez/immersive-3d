@@ -192,10 +192,12 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
             previous = ring
         b.fan(previous, b.v(P(run + 0.005, 0.0, 0.0)), mat)
 
-    # The title tag (sillybos), hanging from the rim of the front end.
+    # The title tag (sillybos), hanging from the rim of the front end: parchment on about half
+    # the tagged looks, a strip of papyrus on the others.
     tag = spec.get("tag")
     if tag is not None:
         alpha, w, h, tilt = tag
+        tag_mat = TAG if spec["seed"] % 2 else BODY_NEW
         ax, ay, az = P(-0.0012, radius * 0.97, alpha)
         dx, dz = -math.sin(tilt) * h, -math.cos(tilt) * h
         t = 0.0005
@@ -205,11 +207,11 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
                 pts.append((ax + dx * sz - depth_off, ay + sy, az + dz * sz))
         idx = [b.v(p) for p in pts]
         f, k = idx[:4], idx[4:]
-        b.quad(f[0], f[1], f[2], f[3], TAG)
-        b.quad(k[3], k[2], k[1], k[0], TAG)
+        b.quad(f[0], f[1], f[2], f[3], tag_mat)
+        b.quad(k[3], k[2], k[1], k[0], tag_mat)
         for i in range(4):
             j = (i + 1) % 4
-            b.quad(f[i], k[i], k[j], f[j], TAG)
+            b.quad(f[i], k[i], k[j], f[j], tag_mat)
 
 
 def tag_footprint(spec, radius, spin):
