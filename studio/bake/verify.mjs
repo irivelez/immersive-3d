@@ -172,6 +172,10 @@ async function verify(dir) {
   requireValid(Array.isArray(pages) && pages.length, 'No lightmap pages')
   const roles = new Map()
   for (const page of pages) {
+    if (bake.pages) {
+      requireValid(Number.isFinite(page.start) && Number.isFinite(page.end) && page.start < page.end,
+        'Invalid lightmap page interval')
+    }
     for (const role of ['mesh', 'light', 'preview']) {
       const key = page[role]
       if (role === 'preview' && key == null) continue
@@ -205,8 +209,8 @@ async function verify(dir) {
       }
     }
   }
-  // Direct-to-full skips preview EXRs. A progressive visit downloads both,
-  // then replaces the coarse textures. These are steady-state asset sizes.
+  // Direct-to-full skips previews. Walking keeps all previews for fallback
+  // and adds only nearby full maps. The all-resident value is an upper bound.
   const reports = pages.map(({ start, end, mesh, light, preview }) => {
     const model = bake.assets[mesh].bytes
     const fullDownloadBytes = model + bake.assets[light].bytes
@@ -229,13 +233,15 @@ async function verify(dir) {
   }
   const textureBytes = sharedTextureBytes + sum('textureBytes')
   const coarseTextureBytes = sharedTextureBytes + sum('coarseTextureBytes')
+  const previews = reports.filter(page => page.preview).reduce((n, page) => n + page.coarseTextureBytes, 0)
   return {
-    geometry, textures, pages: bake.pages ? reports : undefined,
+    geometry, textures, pages: bake.pages ? reports : undefined, manifestBytes: manifest.byteLength,
     firstFrameDownloadBytes: sharedDownloadBytes + sum('firstFrameDownloadBytes'),
     fullDownloadBytes: sharedDownloadBytes + sum('fullDownloadBytes'),
     downloadBytes: sharedDownloadBytes + sum('downloadBytes'),
     coarseTextureBytes, textureBytes, coarseAssetGpuBytes: geometry.bytes + coarseTextureBytes,
-    assetGpuBytes: geometry.bytes + textureBytes, warnings, errors,
+    assetGpuBytes: geometry.bytes + textureBytes,
+    allResidentAssetGpuBytes: geometry.bytes + textureBytes + previews, warnings, errors,
   }
 }
 

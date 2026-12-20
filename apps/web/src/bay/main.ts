@@ -99,7 +99,7 @@ async function start() {
     window.addEventListener('resize', resize)
     canvas.addEventListener('webglcontextrestored', resize)
     const mobile = matchMedia('(pointer:coarse)').matches
-    const refresh = tier === 'auto' ? stream(bake, residents, draw, mobile) : undefined
+    const refresh = tier === 'auto' ? stream(bake.assets, residents, draw, mobile) : undefined
     requestAnimationFrame(() => refresh?.(-camera.position.z))
     let previous = performance.now()
     function update(now: number) {

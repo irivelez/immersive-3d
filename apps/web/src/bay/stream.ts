@@ -1,6 +1,6 @@
 import { DataTexture, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat } from 'three'
 import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
-import type { Asset, Bake } from './lighting'
+import type { Asset } from './lighting'
 
 export interface Page {
   start: number
@@ -45,7 +45,7 @@ export function distanceTo(page: Page, y: number) {
   return Math.max(0, page.start - y, y - page.end)
 }
 
-export function stream(bake: Bake, pages: Resident[], redraw: () => void, mobile: boolean) {
+export function stream(assets: Record<string, Asset>, pages: Resident[], redraw: () => void, mobile: boolean, load = decode) {
   const bay = dimensions.hall.bay
   let busy = false
   let position = 0
@@ -63,13 +63,13 @@ export function stream(bake: Bake, pages: Resident[], redraw: () => void, mobile
         redraw()
       }
       if (busy || uniform.value !== coarse || distance > 2 * bay) continue
-      if (mobile && bake.assets[page.light]!.bytes > 12_000_000) continue
+      if (mobile && assets[page.light]!.bytes > 12_000_000) continue
       if (!candidate || distance < distanceTo(candidate.page, y)) candidate = item
     }
     if (!candidate) return
     const next = candidate
     busy = true
-    decode(bake.assets[next.page.light]!).then(texture => {
+    load(assets[next.page.light]!).then(texture => {
       if (distanceTo(next.page, position) > 3 * bay) texture.dispose()
       else {
         next.uniform.value = texture
