@@ -6,7 +6,7 @@
       "source": "https://extensions.blender.org/add-ons/mpfb/ (MPFB 2.0.18; downloaded on the farm by studio/alexandria/people/make/mpfb_setup.py)",
       "licence": "MakeHuman base mesh, targets, rigs and weights: CC0 1.0. MPFB add-on code: GPL-3.0-or-later, used as a tool on the farm and not redistributed.",
       "author": "Joel Palmius and the MakeHuman community",
-      "files": [{ "path": "mpfb-2.0.18.zip", "sha256": "pending: printed by the next bake" }],
+      "files": [{ "path": "mpfb-2.0.18.zip", "sha256": "c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad" }],
       "used_in": "studio/alexandria/people/make/bake_cast.py generates the bodies baked into people/cast-*.blend"
     },
     {
