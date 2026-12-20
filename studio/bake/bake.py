@@ -13,6 +13,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
 import air
+from sun import write_sky
 from colour import write_look
 from denoise import denoise
 from alexandria import lib, scene
@@ -231,15 +232,16 @@ def main():
     volume = air.sunlight(obj, args.out, vector)
     air.ambient(sc, volume, args.out)
     geometry_stats = export(args, obj)
+    solar = write_sky(sc, args.out, vector)
     manifest = {
-        "lut": lut, "volume": volume,
+        "solar": solar, "lut": lut, "volume": volume,
         "schema": 1, "shot": "S5_reveal", "camera": shot.camera, "sun": list(vector),
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,
         "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .55),
                  "colour": shot.get("haze_colour", [.92, .90, .86])},
         "detail": args.detail, "samples": args.samples, "denoised": not args.raw, "atlas": stats, "geometry": geometry_stats,
         "assets": {key: asset(args.out / file) for key, file in
-                   (("mesh", "hall.glb"), ("light", "light.exr"), ("lut", "agx.bin"),
+                   (("mesh", "hall.glb"), ("light", "light.exr"), ("lut", "agx.bin"), ("sky", "sky.exr"),
                     ("ambient", "ambient.bin"), ("visibility", "visibility.bin"))},
     }
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")
