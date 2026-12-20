@@ -28,23 +28,29 @@ DEFAULTS = dict(
     joints=None, bevel=0.004, grime=0.35, grime_dist=0.45, floor_grime=0.0, dust=0.0,
     dust_where="up", polish=0.0, sss=0.0, sss_radius=(1.0, 0.8, 0.6), sss_scale=0.01,
     sheen=0.0, specular=0.5, space="object",
+    blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
 )
 
 RECIPES = {
     # stone
-    "marble_white": dict(target=(0.585, 0.55, 0.50), rough=0.32, rough_var=0.06, asset="marble021",
-                         tile=2.2, chroma=0.5, contrast=1.0, relief=0.0006, joints="drums", grime=0.45,
-                         grime_dist=0.6, floor_grime=0.12, dust=0.35, sss=0.08, objvar=0.035, macro=0.04),
-    "limestone_ashlar": dict(target=(0.40, 0.33, 0.24), rough=0.78, asset="rock_boulder_dry", contrast=0.45,
-                             chroma=0.3,
-                             relief=0.0025, joints="ashlar", breakup=True, grime=0.4, floor_grime=0.22,
-                             dust=0.45, macro=0.08, objvar=0.03),
+    # columns: fine white marble, faint grey veins, honed rather than polished, drum to drum tone
+    "marble_white": dict(target=(0.585, 0.55, 0.50), rough=0.38, rough_var=0.06, asset="marble021",
+                         tile=2.2, chroma=0.5, contrast=1.5, relief=0.0006, joints="drums", grime=0.5,
+                         grime_dist=0.6, floor_grime=0.14, dust=0.35, sss=0.08, objvar=0.035, macro=0.05,
+                         blockvar=0.05, blockhue=0.02),
+    # walls: dressed limestone, tight Greek joints (anathyrosis) read by the worn arris, not by mortar
+    "limestone_ashlar": dict(target=(0.40, 0.33, 0.24), rough=0.78, asset="rock_boulder_dry", contrast=0.3,
+                             chroma=0.25, relief=0.002, joints="ashlar", breakup=True, grime=0.4,
+                             floor_grime=0.22, dust=0.45, macro=0.08, objvar=0.03, blockvar=0.11,
+                             blockhue=0.05, joint_dark=0.72, jitter=0.004, bedding=0.035),
     "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
                             relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
-    "paving_marble": dict(target=(0.265, 0.24, 0.21), rough=0.42, rough_var=0.05, asset="marble014", tile=2.4,
-                          chroma=0.35, contrast=0.8, relief=0.0004, joints="paving", breakup=True,
-                          grime=0.3, grime_dist=0.5, dust=0.5, dust_where="edges", polish=1.0, macro=0.07,
-                          bevel=None),
+    # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
+    "paving_marble": dict(target=(0.275, 0.24, 0.20), rough=0.42, rough_var=0.06, asset="marble014", tile=2.4,
+                          chroma=0.35, contrast=0.9, relief=0.0004, joints="paving", breakup=True,
+                          grime=0.3, grime_dist=0.5, dust=0.5, dust_where="edges", polish=0.6, macro=0.08,
+                          bevel=None, blockvar=0.13, blockhue=0.05, joint_dark=0.5, jitter=0.0015, odd=0.1,
+                          stains=0.12),
     "paving_limestone": dict(target=(0.36, 0.30, 0.22), rough=0.8, asset="rock_boulder_dry", contrast=0.8,
                              relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
                              macro=0.1, bevel=None),
@@ -66,8 +72,8 @@ RECIPES = {
     "stucco_blue": dict(target=(0.06, 0.16, 0.32), rough=0.72, asset="plastered_wall", chroma=0.0,
                         contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
     # wood: one oak scan, re-toned; cedar aged and slightly faded
-    "cedar": dict(target=(0.17, 0.085, 0.045), rough=0.66, rough_var=0.06, asset="oak_veneer_01", tile=1.6,
-                  chroma=0.5, contrast=1.1, relief=0.0008, grime=0.4, grime_dist=0.8, dust=0.2, macro=0.1,
+    "cedar": dict(target=(0.145, 0.088, 0.055), rough=0.66, rough_var=0.06, asset="oak_veneer_01", tile=1.6,
+                  chroma=0.3, contrast=0.8, relief=0.0008, grime=0.45, grime_dist=0.8, dust=0.2, macro=0.1,
                   objvar=0.06),
     "wood_oak": dict(target=(0.29, 0.17, 0.09), rough=0.55, asset="oak_veneer_01", chroma=0.7, relief=0.0006,
                      grime=0.35, dust=0.2, objvar=0.08),
@@ -170,6 +176,9 @@ def joints(g, spec):
         half = PAVING.joint / 2
         rb = g.white(g.join(g.floor(g.mul(sx, 1.0 / PAVING.slab)), g.floor(g.mul(y, 1.0 / PAVING.slab)), 5.0))
         arris = 0.006
+    if spec["jitter"]:                                     # chipped, uneven arrises
+        wobble = g.noise(g.world(), 9.0, detail=3.0)
+        d = g.math('MAXIMUM', g.madd(g.sub(wobble, 0.5), 2.0 * spec["jitter"], d), 0.0)
     mask = g.sub(1.0, g.smooth(half, half + 0.0015, d))
     depth = 0.006 if kind == "ashlar" else 0.003
     height = g.mul(g.smooth(half, half + arris, d), depth)  # worn arris rolling into the joint
@@ -225,9 +234,19 @@ def layered(g, spec):
     rough = g.add(spec["rough"], rough_off)
     if rb is not None:
         bx, by, bz = g.split(rb)
-        factor = g.mul(factor, g.madd(bx, 0.16, 0.92))     # block to block: +/- 8 %
-        colour = g.vmul(colour, g.vlerp((1.035, 1.0, 0.95), (0.965, 1.0, 1.05), by))
+        bv, bh = spec["blockvar"], spec["blockhue"]
+        factor = g.mul(factor, g.madd(bx, 2.0 * bv, 1.0 - bv))   # block to block tone
+        colour = g.vmul(colour, g.vlerp((1.0 + bh, 1.0, 1.0 - 1.4 * bh), (1.0 - bh, 1.0, 1.0 + 1.4 * bh), by))
         rough = g.madd(bz, 0.1, g.sub(rough, 0.05))
+        if spec["odd"]:                                    # the odd replaced slab or block, greyer
+            odd = g.smooth(1.0 - spec["odd"], 1.0 - spec["odd"] + 0.005, g.fract(g.mul(bz, 7.0)))
+            colour = g.vlerp(colour, g.vmul(colour, (0.8, 0.84, 0.9)), odd)
+    if spec["bedding"]:                                    # faint horizontal bedding in the stone
+        bed = g.wave(g.world(), 3.5, distortion=4.0, detail=4.0, direction='Z')
+        factor = g.mul(factor, g.madd(bed, 2.0 * spec["bedding"], 1.0 - spec["bedding"]))
+    if spec["stains"]:                                     # old spills and wear on a floor
+        stain = g.smooth(0.55, 0.78, g.noise(g.world(), 0.45, detail=4.0))
+        factor = g.mul(factor, g.madd(stain, -spec["stains"], 1.0))
     colour = g.vscale(colour, factor)
 
     nz = g.split(g.normal())[2]
@@ -246,6 +265,7 @@ def layered(g, spec):
         path = g.sub(1.0, g.smooth(1.8, 5.0, g.math('ABSOLUTE', x)))
         path = g.mul(path, g.madd(g.noise(g.world(), 0.35, detail=2.0), 0.6, 0.7))
         rough = g.mul(rough, g.madd(path, -0.3 * spec["polish"], 1.0))
+        rough = g.madd(g.noise(g.world(), 6.0, detail=3.0), 0.08, g.sub(rough, 0.04))   # scuffs
         colour = g.vscale(colour, g.madd(path, -0.05, 1.0))
     if spec["dust"]:                                       # dust settles on what faces up
         up = g.smooth(0.55, 0.95, nz)
@@ -257,7 +277,7 @@ def layered(g, spec):
         colour = g.vlerp(colour, (0.36, 0.33, 0.29), g.mul(dust, 0.55))
         rough = g.lerp(rough, 0.92, dust)
     if mask is not None:                                   # joints: dark and dull
-        colour = g.vlerp(colour, g.vscale(colour, 0.45), mask)
+        colour = g.vlerp(colour, g.vscale(colour, spec["joint_dark"]), mask)
         rough = g.lerp(rough, 0.95, mask)
     colour = g.vmath('MINIMUM', g.vmath('MAXIMUM', colour, (0.0, 0.0, 0.0)), (0.8, 0.8, 0.8))
     rough = g.math('MAXIMUM', g.clamp01(rough), 0.04)
