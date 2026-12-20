@@ -79,7 +79,7 @@
     ],
     "N1": [
       "John Tzetzes, Prolegomena de comoedia Aristophanis, Prooemium II (version Mb)",
-      "Twelfth-century Byzantine scholar: an outer library of 42,800 rolls and a palace library of 400,000 mixed and 90,000 unmixed rolls, catalogued by Callimachus. Read in the Greek of Mb (Kaibel, CGF I.1, 1899, p. 31) and S. Levin's translation (in Parsons 1952, p. 112) as printed by K. Pietruczuk, Prace Filologiczne. Literaturoznawstwo 8(11), pt. 2 (2018), pp. 29-31, which also reviews Pfeiffer's and Fraser's views of his source.",
+      "Twelfth-century Byzantine scholar: an outer library of 42,800 rolls and a palace library of 400,000 mixed and 90,000 unmixed rolls, catalogued by Callimachus. Read in the Greek of Mb (Kaibel, CGF I.1, 1899, p. 31) and S. Levin's translation (in Parsons 1952, p. 112) as printed by K. Pietruczuk, Prace Filologiczne. Literaturoznawstwo 8(11), pt. 2 (2018), pp. 29-31, which also reviews Pfeiffer's and Fraser's views of his source. Checked against Kaibel's edition (N9).",
       "https://journals.polon.uw.edu.pl/index.php/pfl/article/download/65/17"
     ],
     "N2": [
@@ -99,7 +99,7 @@
     ],
     "N5": [
       "Seneca, De tranquillitate animi 9.5, Latin",
-      "First century AD: forty thousand books burned at Alexandria, with Livy's praise of the collection quoted and disputed. The Latin Library's text, which names no edition. No critical apparatus was consulted.",
+      "First century AD: forty thousand books burned at Alexandria, with Livy's praise of the collection quoted and disputed. The Latin Library's text, which names no edition; checked against Gertz's critical edition (N10).",
       "https://www.thelatinlibrary.com/sen/sen.tranq.shtml"
     ],
     "N6": [
@@ -119,7 +119,7 @@
     ],
     "R1": [
       "Rufinus, Ecclesiastical History 11.23, Amidon translation",
-      "Written AD 402: the Serapeum raised by human work and reached by a hundred or more steps, with porticoes round a rectangular court. P. R. Amidon, The Church History of Rufinus of Aquileia (Oxford 1997), pp. 80-82, as transcribed by Roger Pearse. The Latin (Mommsen, GCS 1908) was not consulted.",
+      "Written AD 402: the Serapeum raised by human work and reached by a hundred or more steps, with porticoes round a rectangular court. P. R. Amidon, The Church History of Rufinus of Aquileia (Oxford 1997), pp. 80-82, as transcribed by Roger Pearse. Checked against Mommsen's Latin (R5).",
       "https://roger-pearse.com/weblog/2014/04/17/rufinus-account-of-the-fall-of-the-temple-of-serapis-in-alexandria"
     ],
     "R2": [
@@ -129,7 +129,7 @@
     ],
     "R3": [
       "Aphthonius, Progymnasmata 12, ekphrasis of the acropolis of Alexandria, English excerpt",
-      "Late fourth century AD: colonnades round a court, rooms within them, some holding books open to study, and a tall column at the centre. Excerpt by an unnamed translator on Encyclopaedia Romana, The Library in the Serapeum, which also dates the temple to Ptolemy III by its gold foundation plaques. The Greek (Rabe 1926) was not consulted.",
+      "Late fourth century AD: colonnades round a court, rooms within them, some holding books open to study, and a tall column at the centre. Excerpt by an unnamed translator on Encyclopaedia Romana, The Library in the Serapeum, which also dates the temple to Ptolemy III by its gold foundation plaques. Checked against Rabe's Greek (R6).",
       "https://penelope.uchicago.edu/~grout/encyclopaedia_Romana/greece/paganism/daughter.html"
     ],
     "R4": [
@@ -154,7 +154,7 @@
     ],
     "P4": [
       "Wikipedia, Lighthouse of Alexandria, read 2026-12-20",
-      "Secondary summary: built under Ptolemy II; at least 100 m high (citing Clayton 2013); 103 to 118 m on a square base of about 30 m, from medieval Arab descriptions (citing McKenzie 2011, p. 42).",
+      "Secondary summary: built under Ptolemy II; at least 100 m high (citing Clayton 2013); 103 to 118 m on a square base of about 30 m, from medieval Arab descriptions (citing McKenzie 2011, p. 42); al-Idrisi's 1154 reckoning of 300 cubits, given as 162 m.",
       "https://en.wikipedia.org/wiki/Lighthouse_of_Alexandria"
     ],
     "M1": [
@@ -201,6 +201,31 @@
       "Wikipedia, Library of Celsus, read 2026-12-20",
       "Roman library at Ephesus completed under Hadrian, about AD 117-135: an interior of about 180 m², wall niches about 2.55 by 1.1 by 0.58 m on two or three levels for cupboards of rolls, an upper gallery. The facade was re-erected in 1970-78.",
       "https://en.wikipedia.org/wiki/Library_of_Celsus"
+    ],
+    "N9": [
+      "G. Kaibel, Comicorum Graecorum Fragmenta I.1 (Berlin 1899), pp. 19, 24-25 and 31",
+      "Critical text of Tzetzes' three versions. Pb and Mb give the outer library 42,800 rolls and the library inside the palace 400,000 mixed and 90,000 unmixed rolls; Ma gives no figures. None names the Serapeum. Scan on the Internet Archive.",
+      "https://archive.org/details/comicorumgraecor11kaib"
+    ],
+    "N10": [
+      "M. C. Gertz, L. Annaei Senecae Dialogorum libros XII (Copenhagen 1886), De tranquillitate animi 9.5",
+      "Critical edition from the Ambrosian manuscript. Text: quadraginta milia. Apparatus: the manuscript writes the number as a numeral, Pincianus conjectured quadringenta (400,000), and Gertz notes that the number looks far too small, citing Gellius 7.17.3 and Ammianus 22.16.13. Scan on the Internet Archive.",
+      "https://archive.org/details/lannaeisenecaed00ambrgoog"
+    ],
+    "R5": [
+      "Rufinus, Historia ecclesiastica 11.23, Latin, ed. Th. Mommsen",
+      "Critical text in Eusebius Werke II.2 (GCS, Leipzig 1908), pp. 1026-1029: the site raised by hand per centum aut eo amplius gradus, porticoes in square rows round the whole circuit, a temple on precious columns at the centre. The chapter does not mention books. Scan on the Internet Archive.",
+      "https://archive.org/details/p2eusebiuswerke02euse"
+    ],
+    "R6": [
+      "Aphthonius, Progymnasmata 12, Greek, ed. H. Rabe",
+      "Critical text in Rhetores Graeci X (Leipzig: Teubner 1926), pp. 38-40: a description of the temple of Alexandria with its acropolis; a stair that does not end before a hundred steps; a peristyle court with stoas; chambers built along the stoas, some storerooms for books open to those who study, others for the gods; a very tall column in the middle. Scan on the Internet Archive.",
+      "https://archive.org/details/aphthonii-progymnasmata-rabe"
+    ],
+    "D3": [
+      "H. W. Parke, The temple of Apollo at Didyma: the building and its function, Journal of Hellenic Studies 106 (1986), pp. 121-131",
+      "Where a door to the interior would be, a blank wall 1.495 m high with a colossal opening 5.63 m wide above it. Read in the publisher's extract. DOI 10.2307/629647.",
+      "https://www.cambridge.org/core/journals/journal-of-hellenic-studies/article/temple-of-apollo-at-didyma-the-building-and-its-function/2A035720615E1A158D935BA960C4052B"
     ]
   },
   "records": [
@@ -274,16 +299,18 @@
       "id": "collection",
       "refs": [
         "N1",
+        "N9",
         "N2",
         "N3",
         "N4",
         "N5",
+        "N10",
         "N6",
         "N7",
         "N8"
       ],
       "basis": "Four later authors give numbers. Tzetzes, a Byzantine scholar of the twelfth century, writes of two libraries under Ptolemy II: an outer one with 42,800 rolls and one inside the palace with 400,000 'mixed' and 90,000 'unmixed' rolls, figures he ties to the catalogue of Callimachus. Seneca says that 40,000 books burned at Alexandria (De tranquillitate animi 9.5). Aulus Gellius gives nearly 700,000 volumes, burned in the first Alexandrian war (7.17.3). Ammianus gives 700,000, burned when the city was sacked under Caesar, and places the libraries in the Serapeum (22.16.13).",
-      "limit": "All four wrote between about three and fourteen centuries after 240 BCE, and their numbers disagree: Seneca's 40,000 burned books and the 700,000 that Gellius and Ammianus say burned in Caesar's war differ more than seventeenfold, though Seneca names no occasion. Only Tzetzes ties a count to the third century BCE, some fourteen centuries after the fact, and scholars weigh all of these figures cautiously. 'Mixed' probably means rolls holding several works, which is Bevan's reading. Tzetzes' Greek calls it the outer library and does not name the Serapeum; placing its 42,800 rolls there is a modern identification (Bevan 1927). Seneca's number was checked in two modern texts, not against a critical apparatus.",
+      "limit": "All four wrote between about three and fourteen centuries after 240 BCE, and their numbers disagree: Seneca's 40,000 burned books and the 700,000 that Gellius and Ammianus say burned in Caesar's war differ more than seventeenfold, though Seneca names no occasion. Only Tzetzes ties a count to the third century BCE, some fourteen centuries after the fact, and scholars weigh all of these figures cautiously. 'Mixed' probably means rolls holding several works, which is Bevan's reading. In both of Tzetzes' versions that give numbers it is simply the outer library; placing its 42,800 rolls in the Serapeum is a modern identification (Bevan 1927). Seneca's own number is insecure: his manuscript writes it as a numeral, Pincianus proposed 400,000, and Gertz, who prints 40,000, thought it far too small.",
       "invented": "Walls of rolls receding out of sight give the impression of a collection in the hundreds of thousands. The build claims no count and equates its shelves with none of the reported figures.",
       "allowed": [
         "show_record"
@@ -294,13 +321,15 @@
       "refs": [
         "N3",
         "S3",
+        "R5",
         "R1",
         "R2",
+        "R6",
         "R3",
         "R4"
       ],
-      "basis": "Ammianus ranks the Serapeum, with its columned halls and statues, second only to the Capitol in Rome (22.16.12). Rufinus, writing in AD 402, describes it raised by human work, reached by a hundred or more steps, with porticoes round a rectangular court (Ecclesiastical History 11.23). Aphthonius describes an acropolis, which modern readers identify with the Serapeum, with colonnades round a court and rooms inside them, some holding books open to study (Progymnasmata 12). McKenzie, Gibson and Reyes (2004) reconstruct a Ptolemaic and a Roman phase from the excavations. Strabo names the Sarapium among old precincts he found almost abandoned (17.1.10).",
-      "limit": "These descriptions show the Roman-era precinct of the fourth century AD, more than six centuries after 240 BCE. The Ptolemaic sanctuary was a different building; Encyclopaedia Romana dates it to Ptolemy III (246-222 BCE) by its foundation plaques, so in 240 BCE it may have been new or not yet built. The steps, the height of the platform and the book rooms are not attested for our date. Rufinus was read in Amidon's translation, Aphthonius in an excerpt by an unnamed translator, and the 2004 article in its extract and notes only.",
+      "basis": "Ammianus ranks the Serapeum, with its columned halls and statues, second only to the Capitol in Rome (22.16.12). Rufinus, writing in AD 402, describes it raised by human work, reached by a hundred or more steps, with porticoes round a rectangular court (Ecclesiastical History 11.23). Aphthonius describes the temple and acropolis of Alexandria, which modern readers identify with the Serapeum: a stair of a hundred steps, a court surrounded by stoas, and chambers built along them, some storing books open to those who study (Progymnasmata 12). McKenzie, Gibson and Reyes (2004) reconstruct a Ptolemaic and a Roman phase from the excavations. Strabo names the Sarapium among old precincts he found almost abandoned (17.1.10).",
+      "limit": "These descriptions show the Roman-era precinct of the fourth century AD, more than six centuries after 240 BCE. The Ptolemaic sanctuary was a different building; Encyclopaedia Romana dates it to Ptolemy III (246-222 BCE) by its foundation plaques, so in 240 BCE it may have been new or not yet built. The steps, the height of the platform and the book rooms are not attested for our date. Rufinus' chapter does not mention books. Rufinus and Aphthonius were checked in Mommsen's Latin and Rabe's Greek; the 2004 article was read in its extract and notes only.",
       "invented": "Any raised precinct, stair or colonnade in our city that recalls the Serapeum is our design. The visit does not present a library in the Serapeum in 240 BCE.",
       "allowed": [
         "show_record"
@@ -315,7 +344,7 @@
         "P4"
       ],
       "basis": "Strabo describes a tower of white marble with many storeys on a rock at the end of the island, dedicated by Sostratus of Cnidus, a friend of the kings, for the safety of sailors (17.1.6). Pliny says a king built it at the harbour entrance, that it was said to have cost 800 talents, that the architect Sostratus was allowed to put his name on it, and that its fires warned ships at night (Natural History 36.83). Ancient chronographers date it under the first two Ptolemies, and modern summaries put its completion under Ptolemy II (280-247 BCE), so it stood by c. 240 BCE.",
-      "limit": "Neither Strabo nor Pliny gives a height. Jones's note to Strabo cites later claims of 306 fathoms (Stephanus of Byzantium) and of visibility at 300 stadia (Josephus); we do not treat either as a measurement. The modern estimates come from medieval Arab descriptions: at least 100 m, or 103 to 118 m on a square base of about 30 m (McKenzie 2011, as cited by Wikipedia). These are modern estimates, not ancient measurements. We found no source for the 140 m upper figure in our brief. The three-tier form also comes from those later descriptions and from Roman-era coins.",
+      "limit": "Neither Strabo nor Pliny gives a height. Jones's note to Strabo cites later claims of 306 fathoms (Stephanus of Byzantium) and of visibility at 300 stadia (Josephus); we do not treat either as a measurement. The modern estimates come from medieval Arab descriptions: at least 100 m, or 103 to 118 m on a square base of about 30 m (McKenzie 2011, as cited by Wikipedia). These are modern estimates, not ancient measurements, and the medieval figures themselves vary: al-Idrisi reckoned 300 cubits, given as 162 m. We could not confirm the 140 m upper figure in our brief; the one summary that gives it refused automated access. The three-tier form also comes from those later descriptions and from Roman-era coins.",
       "invented": "Our tower is 110 m high on a 30 m base, 1,500 m from the quay at a bearing of 315 degrees. Its tiers, finish, statue and fire in the morning light are our design.",
       "allowed": [
         "show_record"
@@ -328,13 +357,14 @@
         "S3",
         "D1",
         "D2",
+        "D3",
         "H1",
         "L2",
         "M1"
       ],
       "basis": "Strabo says that the Museum, part of the royal palaces, had a public walk (peripatos), an exedra with seats and a large house in which its scholars took their meals together (17.1.8).",
       "limit": "No source gives the library's plan, area or height, and no remains have been identified. Strabo wrote more than two centuries after 240 BCE, gives no measurements, and does not say where the rolls were kept.",
-      "invented": "The great hall at cathedral scale is our interpretation: 162 m long in 30 bays of 5.4 m; a nave 16 m between column axes with aisles of 8.5 m; Ionic columns 19.7 m high under an entablature reaching 23.7 m; clerestory openings 3.0 m wide from 24.2 to 29.4 m; a cedar ceiling 30 m above the floor; aisles 21 m high with galleries at 7.2 and 14.2 m; tiers of roll cupboards 2.9 m high with 0.46 m pigeonholes; a door 6.2 by 13.6 m; a shrine of the Muses at the far end. Analogies: the columns follow Didyma's 19.70 m columns and the door its 14 m portal; the length follows the Gymnasium porticoes 'more than a stadium in length' (Strabo 17.1.10, Jones), a different building; the galleries and cupboard niches follow the Roman Library of Celsus. The 16 m nave is wider than the largest Greek clear spans we found, about 11 to 13 m. Milan Cathedral, with a nave about 45 m high, is a reference for the feeling of scale, not evidence.",
+      "invented": "The great hall at cathedral scale is our interpretation: 162 m long in 30 bays of 5.4 m; a nave 16 m between column axes with aisles of 8.5 m; Ionic columns 19.7 m high under an entablature reaching 23.7 m; clerestory openings 3.0 m wide from 24.2 to 29.4 m; a cedar ceiling 30 m above the floor; aisles 21 m high with galleries at 7.2 and 14.2 m; tiers of roll cupboards 2.9 m high with 0.46 m pigeonholes; a door 6.2 by 13.6 m; a shrine of the Muses at the far end. Analogies: the columns follow Didyma's 19.70 m columns and the door its portal, 5.63 m wide and 14 m high; the length follows the Gymnasium porticoes 'more than a stadium in length' (Strabo 17.1.10, Jones), a different building; the galleries and cupboard niches follow the Roman Library of Celsus. The 16 m nave is wider than the largest Greek clear spans we found, about 11 to 13 m. Milan Cathedral, with a nave about 45 m high, is a reference for the feeling of scale, not evidence.",
       "allowed": [
         "show_record"
       ]
@@ -344,6 +374,7 @@
       "refs": [
         "D1",
         "D2",
+        "D3",
         "K2",
         "K3",
         "K4",
@@ -351,8 +382,8 @@
         "L2",
         "V2"
       ],
-      "basis": "Real buildings lend the architecture its scale and fittings. The Hellenistic temple of Apollo at Didyma has Ionic columns 19.70 m high and a portal 14 m high. The Great Hypostyle Hall at Karnak, built under Seti I and Ramesses II and standing in 240 BCE, raised its central nave on twelve columns about 20 to 21 m high, lit through clerestory grilles: Egyptian monumental scale inside the Ptolemies' own kingdom. The library at Pergamon, built under Eumenes II (197-160 BCE), had shelving set off the walls of a main room about 13.6 by 15.2 m. The Library of Celsus at Ephesus (about AD 117-135) set cupboards of rolls in wall niches on two or three levels below an upper gallery.",
-      "limit": "Each analogy ends with its building. Didyma is a temple in Ionia with an inner court open to the sky, still being built in 240 BCE and never finished. Karnak is Egyptian, about a thousand years older, roofed with stone slabs on closely set columns, and the project's own pages give both 20 and 21 m for its central columns. Pergamon's rooms are small and later than our date. Celsus is a Roman building with one room of about 180 m², nearly four centuries after our date, and its facade was re-erected in 1970-78. The figures come from secondary summaries, not from excavation reports.",
+      "basis": "Real buildings lend the architecture its scale and fittings. The Hellenistic temple of Apollo at Didyma has Ionic columns 19.70 m high and a portal 5.63 m wide and 14 m high. The Great Hypostyle Hall at Karnak, built under Seti I and Ramesses II and standing in 240 BCE, raised its central nave on twelve columns about 20 to 21 m high, lit through clerestory grilles: Egyptian monumental scale inside the Ptolemies' own kingdom. The library at Pergamon, built under Eumenes II (197-160 BCE), had shelving set off the walls of a main room about 13.6 by 15.2 m. The Library of Celsus at Ephesus (about AD 117-135) set cupboards of rolls in wall niches on two or three levels below an upper gallery.",
+      "limit": "Each analogy ends with its building. Didyma is a temple in Ionia with an inner court open to the sky, still being built in 240 BCE and never finished, and its portal stands over a wall 1.495 m high, so no one walked through it. Karnak is Egyptian, about a thousand years older, roofed with stone slabs on closely set columns, and the project's own pages give both 20 and 21 m for its central columns. Pergamon's rooms are small and later than our date. Celsus is a Roman building with one room of about 180 m², nearly four centuries after our date, and its facade was re-erected in 1970-78. The figures come from secondary summaries, not from excavation reports.",
       "invented": "Combining a Greek order, Egyptian height and Roman library fittings in one Alexandrian hall is our design. No source says that the Library of Alexandria resembled any of these buildings.",
       "allowed": [
         "show_record"
