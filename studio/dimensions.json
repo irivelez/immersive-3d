@@ -77,7 +77,7 @@
     "porch_columns": 6,
     "_porch_columns_note": "Changed from 8 by the approach session (the brief asked it to choose): a hexastyle eustyle front, side bays 6.4 m on axis and an 8.4 m middle bay that clears the 6.2 m door (Vitruvius 3.3.6 after Hermogenes; analogy). Eight columns across 37.8 m leave 4.3 m bays and a middle bay twice as wide.",
     "porch": { "_label": "Our design; spacing and pediment after Vitruvius (analogy).", "corner_axis": 17.0, "middle_bay": 8.4, "return_bay": 6.4, "pediment_ratio": 0.1111 },
-    "plinth": { "_label": "Invention: the two plinths that flank the flight, red granite on a limestone base.", "width": 4.4, "front": 0.3, "top": 1.25 },
+    "plinth": { "_label": "Invention: the two plinths that flank the flight, red granite on a limestone base.", "width": 4.4, "front": 0.3, "top": 1.9 },
     "forecourt": { "width": 64.0, "depth": 48.0 },
     "court": {
       "_label": "Invention: a low Doric colonnade round the court; the sun-side one is open on both faces (Middle Stoa, Athenian Agora, c. 180 BCE; analogy). width above is between the enclosing wall faces.",

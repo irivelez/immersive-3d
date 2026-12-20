@@ -346,8 +346,8 @@ def forecourt(ctx, coll, at):
                 and max(ya, yb) < edge + 0.5)
 
     floor = Builder("forecourt_paving", seed=31).use(PAVING)
-    pave(floor, -gutter, gutter, y_n + 0.6, y_s, height, rng, row=(1.3, 2.2), length=(1.5, 2.8),
-         bevel=0.012 if detail else 0.0, wear=0.004 if detail else 0.0, skip=hidden)
+    pave(floor, -gutter, gutter, y_n + 0.6, y_s, height, rng, row=(1.3, 2.2), length=(1.5, 2.8), joint=0.012,
+         bevel=0.028 if detail else 0.0, wear=0.007 if detail else 0.0, skip=hidden)
     run(floor, -sty_edge, sty_edge, y_n, y_n + 0.6, g - 0.3, g + 0.025, rng, along="x", length=(2.0, 3.0))
     for s in (-1, 1):
         xa, xb = s * gutter, s * sty_edge
@@ -459,6 +459,8 @@ def furniture(ctx, coll, at, g, detail):
         hx, hy = tx + 0.62 * math.cos(a + math.pi / 3), ty + 0.62 * math.sin(a + math.pi / 3)
         ring(b, (hx, hy, z + 2.95), 0.28, 0.035, a + math.pi / 3 + math.pi / 2, 16 if detail else 8)
 
+    exedra(b, -21.0, -38.0, g, detail)
+
     # stone benches along the court, facing the axis
     b.use(ROUGH)
     for x, y in ((-22.6, -63.0), (-22.6, -53.0), (-22.6, -43.0), (22.6, -64.0), (22.6, -33.0)):
@@ -466,6 +468,32 @@ def furniture(ctx, coll, at, g, detail):
             b.block().cbox(x - 0.25, x + 0.25, y + dy - 0.2, y + dy + 0.2, g - 0.02, g + 0.38, 0.015)
         b.block().cbox(x - 0.32, x + 0.32, y - 1.35, y + 1.35, g + 0.38, g + 0.49, 0.012)
     lib.add("forecourt_furniture", b.mesh(), coll)
+
+
+def exedra(b, cx, cy, g, detail, radius=4.2):
+    """Strabo's exedra with seats (17.1.8, attested; form ours): a half-round stone bench
+    with a high back, open towards the court axis (+X)."""
+    seg = 28 if detail else 12
+    b.use(ASHLAR).block().cbox(cx - radius - 1.0, cx + 0.6, cy - radius - 1.0, cy + radius + 1.0, g - 0.1, g + 0.2, 0.02)
+
+    def arc(r0, r1, z0, z1, a0=-math.pi / 2, a1=math.pi / 2):
+        for i in range(seg):
+            t0 = a0 + (a1 - a0) * i / seg
+            t1 = a0 + (a1 - a0) * (i + 1) / seg
+            pts = []
+            for z in (z0, z1):
+                for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1)):
+                    pts.append((cx - r * math.cos(t), cy + r * math.sin(t), z))
+            b.block().hexa(pts)
+
+    b.use(MARBLE)
+    arc(radius - 0.55, radius, g + 0.2, g + 0.62)        # seat
+    arc(radius - 0.48, radius - 0.05, g + 0.62, g + 0.66)  # seat lip
+    arc(radius, radius + 0.35, g + 0.2, g + 1.45)        # back
+    arc(radius - 0.05, radius + 0.42, g + 1.45, g + 1.58)  # back coping
+    for s in (-1, 1):                                    # scrolled ends
+        b.block().cbox(cx - 0.35, cx + 0.35, cy + s * (radius + 0.05) - 0.3, cy + s * (radius + 0.05) + 0.3,
+                       g + 0.2, g + 1.05, 0.03)
 
 
 def rod(b, p0, p1, r, sides=6):
@@ -543,8 +571,8 @@ def walk(ctx, coll, at):
 
     for s in (-1, 1):
         x0, x1 = sorted((s * lip, s * kerb))
-        pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.9, 1.5), length=(1.1, 2.0),
-             bevel=0.012 if detail else 0.0, wear=0.005 if detail else 0.0)
+        pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.9, 1.5), length=(1.1, 2.0), joint=0.012,
+             bevel=0.03 if detail else 0.0, wear=0.008 if detail else 0.0)
     run(floor, -lip, lip, y_n, y_s, g - 0.4, fall(lip, 0) - 0.075, rng, length=(1.0, 1.6))
     floor.use(ASHLAR)
     for s in (-1, 1):
@@ -643,9 +671,42 @@ def beyond(ctx, coll, at):
     y_n = at.walk_far
     b = Builder("beyond", seed=41)
 
+    def openings(x0, x1, y0, y1, h, stone):
+        """Storeys marked by string courses and rows of shuttered windows: at a distance
+        these human-sized openings are what tell the eye how big a building is."""
+        storey = rng.uniform(4.0, 4.6)
+        levels = int((h - 1.5) // storey)
+        for level in range(1, levels + 1):
+            z = g + level * storey
+            b.use(stone).block().box(x0 - 0.14, x1 + 0.14, y0 - 0.14, y1 + 0.14, z - 0.13, z + 0.13)
+        b.use("wood_dark")
+        faces = ((x0, x1, y0, "y"), (x0, x1, y1, "y"), (y0, y1, x0, "x"), (y0, y1, x1, "x"))
+        for level in range(levels + 1):
+            sill = g + level * storey + (2.2 if level == 0 else 1.0)
+            tall = 1.2 if level == 0 else rng.uniform(1.4, 1.8)
+            if sill + tall > g + h - 0.8:
+                continue
+            for a0, a1, at_, normal in faces:
+                count = int((a1 - a0 - 2.4) // 3.4)
+                if count < 1:
+                    continue
+                step = (a1 - a0) / (count + 1)
+                for i in range(1, count + 1):
+                    if rng.random() < 0.18:
+                        continue
+                    c = a0 + i * step + rng.uniform(-0.15, 0.15)
+                    wide = rng.uniform(0.8, 1.15)
+                    if normal == "y":
+                        b.block().box(c - wide / 2, c + wide / 2, at_ - 0.04, at_ + 0.04, sill, sill + tall)
+                    else:
+                        b.block().box(at_ - 0.04, at_ + 0.04, c - wide / 2, c + wide / 2, sill, sill + tall)
+
     def block(x0, x1, y0, y1, h, roof="flat"):
-        stone = rng.choice(("stucco_white", "stucco_white", ASHLAR))
+        stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", ASHLAR, ROUGH, "stucco_ochre"))
         b.use(stone).block().box(x0, x1, y0, y1, g - 0.5, g + h)
+        if detail:
+            openings(x0, x1, y0, y1, h, stone)
+            b.use(stone)
         if roof == "flat":
             b.block().box(x0 - 0.3, x1 + 0.3, y0 - 0.3, y1 + 0.3, g + h - 0.45, g + h)
             if detail:
