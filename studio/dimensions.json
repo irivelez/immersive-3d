@@ -83,8 +83,8 @@
     "forecourt": { "width": 64.0, "depth": 48.0 },
     "court": {
       "_label": "Invention: a low Doric colonnade round the court; the sun-side one is open on both faces (Middle Stoa, Athenian Agora, c. 180 BCE; analogy). width above is between the enclosing wall faces.",
-    "east_side": "open double colonnade",
-    "_east_side_label": "Our design: the east (left, sun-side) court stoa has no back wall; its outer row stands stoa_depth outside the inner row, on the line of the enclosing wall, under one roof.",
+      "east_side": "open double colonnade",
+      "_east_side_label": "Our design: the east (left, sun-side) court stoa has no back wall; its outer row stands stoa_depth outside the inner row, on the line of the enclosing wall, under one roof.",
       "stoa_depth": 6.0, "bay": 3.6, "stylobate": 0.3, "fall": 0.003,
       "column": { "order": "doric", "height": 7.2, "lower_diameter": 0.95, "upper_diameter": 0.76, "flutes": 20, "drums": 5, "base_height": 0.0, "capital_height": 0.45 },
       "entablature": { "architrave": 0.62, "frieze": 0.68, "cornice": 0.5 }
