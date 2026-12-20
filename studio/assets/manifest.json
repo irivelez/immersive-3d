@@ -1,0 +1,558 @@
+{
+ "_doc": "Every third-party file the studio downloads. CC0 only: studio/scripts/fetch_assets.py refuses any other licence. Files are fetched per preset (texture_k 1, 2, 4 -> 1k, 2k, 4k) into studio/.cache/assets/<id>/<res>/<map>.jpg and checked against sha256 (pinned after the first fetch; until then against the upstream md5 where the source gives one). Nothing binary is committed.",
+ "licence_policy": [
+  "CC0-1.0"
+ ],
+ "assets": [
+  {
+   "id": "rock_boulder_dry",
+   "title": "Rock Boulder Dry",
+   "source": "Poly Haven",
+   "source_id": "rock_boulder_dry",
+   "source_page": "https://polyhaven.com/a/rock_boulder_dry",
+   "api_record": "https://api.polyhaven.com/files/rock_boulder_dry",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": {
+    "url": "https://polyhaven.com/license",
+    "read": "2026-12-20"
+   },
+   "author": "Dimitrios Savva (Photography), Rico Cilliers (Processing)",
+   "origin": "scan",
+   "upstream_version": "d0ca2468d0a2b2453c93e504016641249b400e4d",
+   "real_size_m": 1.8,
+   "used_by": [
+    "limestone_ashlar",
+    "limestone_rough",
+    "paving_limestone"
+   ],
+   "files": {
+    "1k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.jpg",
+      "bytes": 859211,
+      "md5": "da794cd9be3db91e3160cf081109f322",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_rough_1k.jpg",
+      "bytes": 668127,
+      "md5": "0c8b15df3e31c15256da5f8e1b0d0759",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_disp_1k.jpg",
+      "bytes": 246228,
+      "md5": "a1d49d14ad2948ccdeb692d53b0664a8",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_boulder_dry/rock_boulder_dry_nor_gl_1k.jpg",
+      "bytes": 802497,
+      "md5": "6f1c575ceed560ae253f65518cf748e2",
+      "sha256": null
+     }
+    ],
+    "2k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.jpg",
+      "bytes": 3437626,
+      "md5": "fbc9cf377db427f54381f463c0639e1f",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_rough_2k.jpg",
+      "bytes": 2706723,
+      "md5": "f69a2caafb58d427cb17cab31c202e0e",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_disp_2k.jpg",
+      "bytes": 785931,
+      "md5": "bea116eb30df0faed0748c69d57b460d",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_boulder_dry/rock_boulder_dry_nor_gl_2k.jpg",
+      "bytes": 3307320,
+      "md5": "513ef3fdaadd106c38a9c40919918cc0",
+      "sha256": null
+     }
+    ],
+    "4k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rock_boulder_dry/rock_boulder_dry_diff_4k.jpg",
+      "bytes": 14349759,
+      "md5": "7a678cbefc5d377b11fa9784e5493bde",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rock_boulder_dry/rock_boulder_dry_rough_4k.jpg",
+      "bytes": 11371523,
+      "md5": "000fcb86c9ce366103512c359414831a",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rock_boulder_dry/rock_boulder_dry_disp_4k.jpg",
+      "bytes": 2567374,
+      "md5": "1ff8279fd4742f5e0082bc68d5968761",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/rock_boulder_dry/rock_boulder_dry_nor_gl_4k.jpg",
+      "bytes": 13596569,
+      "md5": "535242d10d5fdc139157c8d4165cef37",
+      "sha256": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "oak_veneer_01",
+   "title": "Oak Veneer 01",
+   "source": "Poly Haven",
+   "source_id": "oak_veneer_01",
+   "source_page": "https://polyhaven.com/a/oak_veneer_01",
+   "api_record": "https://api.polyhaven.com/files/oak_veneer_01",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": {
+    "url": "https://polyhaven.com/license",
+    "read": "2026-12-20"
+   },
+   "author": "Jenelle van Heerden (All)",
+   "origin": "scan",
+   "upstream_version": "a443b579da009eae524d5d318fc999faf964671a",
+   "real_size_m": 1.83,
+   "used_by": [
+    "cedar",
+    "wood_oak",
+    "wood_dark"
+   ],
+   "files": {
+    "1k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_diff_1k.jpg",
+      "bytes": 641756,
+      "md5": "39a99df4e328d62d74f3122722a64a95",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_rough_1k.jpg",
+      "bytes": 865194,
+      "md5": "a19b44176a078b9ae93314133848c9aa",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_disp_1k.jpg",
+      "bytes": 23526,
+      "md5": "4f7dff5974628568e056edd33c0df9b3",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg",
+      "bytes": 484844,
+      "md5": "d05406f5fdaf51f0d7b115b35d9af1b7",
+      "sha256": null
+     }
+    ],
+    "2k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_diff_2k.jpg",
+      "bytes": 2831117,
+      "md5": "0ad13b8daf8dc00318a437f56e54c484",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_rough_2k.jpg",
+      "bytes": 3968436,
+      "md5": "cacab0148320161ceced18ae909e3ada",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_disp_2k.jpg",
+      "bytes": 72499,
+      "md5": "6982aa32d3b152f0edd1fb5f56eab221",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_01/oak_veneer_01_nor_gl_2k.jpg",
+      "bytes": 2429019,
+      "md5": "a6b8dd99a4407aa5dd24d5eee25492d3",
+      "sha256": null
+     }
+    ],
+    "4k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/oak_veneer_01/oak_veneer_01_diff_4k.jpg",
+      "bytes": 12587069,
+      "md5": "d4c13847045d1a10475a23b0787bf384",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/oak_veneer_01/oak_veneer_01_rough_4k.jpg",
+      "bytes": 18638525,
+      "md5": "b63d5e096d3f8a18b2725659be233121",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/oak_veneer_01/oak_veneer_01_disp_4k.jpg",
+      "bytes": 246156,
+      "md5": "a6ac04722289c8ad5a83a9ce23f39ac5",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/oak_veneer_01/oak_veneer_01_nor_gl_4k.jpg",
+      "bytes": 11584844,
+      "md5": "03b22c26ed6dc71c46ba5f7a19ccc80a",
+      "sha256": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "plastered_wall",
+   "title": "Plastered Wall",
+   "source": "Poly Haven",
+   "source_id": "plastered_wall",
+   "source_page": "https://polyhaven.com/a/plastered_wall",
+   "api_record": "https://api.polyhaven.com/files/plastered_wall",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": {
+    "url": "https://polyhaven.com/license",
+    "read": "2026-12-20"
+   },
+   "author": "Amal Kumar (All)",
+   "origin": "scan",
+   "upstream_version": "5d40616b58828fe643021ca57a6182d2342973aa",
+   "real_size_m": 2.0,
+   "used_by": [
+    "stucco_white",
+    "stucco_red",
+    "stucco_ochre",
+    "stucco_blue"
+   ],
+   "files": {
+    "1k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_diff_1k.jpg",
+      "bytes": 617080,
+      "md5": "9f64cd14ded4938e64ab6c6bb3de3c19",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_rough_1k.jpg",
+      "bytes": 387134,
+      "md5": "5c5f8e9c43bf183b45274575a7eac318",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_disp_1k.jpg",
+      "bytes": 843692,
+      "md5": "89e23974607d5799d14ee23507efb080",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_nor_gl_1k.jpg",
+      "bytes": 1072153,
+      "md5": "e3e00c5d9a589621bf3cc541d9fb7d81",
+      "sha256": null
+     }
+    ],
+    "2k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plastered_wall/plastered_wall_diff_2k.jpg",
+      "bytes": 2434531,
+      "md5": "1cacf2ddbccc137473e717f23db200a9",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plastered_wall/plastered_wall_rough_2k.jpg",
+      "bytes": 1475662,
+      "md5": "ea87198fa3a427908ee20e3a33dc0b71",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plastered_wall/plastered_wall_disp_2k.jpg",
+      "bytes": 2759435,
+      "md5": "8b19e2237494d826fe336c2d6a158f8b",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/plastered_wall/plastered_wall_nor_gl_2k.jpg",
+      "bytes": 4505457,
+      "md5": "ccfd96ad464ed339f2df9d5d1bca878b",
+      "sha256": null
+     }
+    ],
+    "4k": [
+     {
+      "map": "color",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/plastered_wall/plastered_wall_diff_4k.jpg",
+      "bytes": 9029403,
+      "md5": "97a3208fd3897be42071dbb55d7042aa",
+      "sha256": null
+     },
+     {
+      "map": "rough",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/plastered_wall/plastered_wall_rough_4k.jpg",
+      "bytes": 5190864,
+      "md5": "393809c64954ba5f36999eda95c3a12e",
+      "sha256": null
+     },
+     {
+      "map": "height",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/plastered_wall/plastered_wall_disp_4k.jpg",
+      "bytes": 8104065,
+      "md5": "9d30a2bacc0589ff356436e325613561",
+      "sha256": null
+     },
+     {
+      "map": "normal",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/plastered_wall/plastered_wall_nor_gl_4k.jpg",
+      "bytes": 17633142,
+      "md5": "2f1b81100c4d3f68ef3f85654e43375f",
+      "sha256": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "marble021",
+   "title": "Marble 021",
+   "source": "ambientCG",
+   "source_id": "Marble021",
+   "source_page": "https://ambientcg.com/a/Marble021",
+   "api_record": "https://ambientcg.com/api/v2/full_json?id=Marble021",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": {
+    "url": "https://docs.ambientcg.com/license/",
+    "read": "2026-12-20"
+   },
+   "author": "Lennart Demes (ambientCG)",
+   "origin": "procedural PBR set (PBRProcedural)",
+   "real_size_m": 2.0,
+   "real_size_note": "ambientCG gives no physical size for this set: tile width is our assumption.",
+   "used_by": [
+    "marble_white"
+   ],
+   "files": {
+    "1k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Marble021_1K-JPG.zip",
+      "bytes": 4141632,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ],
+    "2k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Marble021_2K-JPG.zip",
+      "bytes": 11433854,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ],
+    "4k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Marble021_4K-JPG.zip",
+      "bytes": 34538120,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "marble014",
+   "title": "Marble 014",
+   "source": "ambientCG",
+   "source_id": "Marble014",
+   "source_page": "https://ambientcg.com/a/Marble014",
+   "api_record": "https://ambientcg.com/api/v2/full_json?id=Marble014",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": {
+    "url": "https://docs.ambientcg.com/license/",
+    "read": "2026-12-20"
+   },
+   "author": "Lennart Demes (ambientCG)",
+   "origin": "procedural PBR set (PBRProcedural)",
+   "real_size_m": 2.0,
+   "real_size_note": "ambientCG gives no physical size for this set: tile width is our assumption.",
+   "used_by": [
+    "paving_marble"
+   ],
+   "files": {
+    "1k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Marble014_1K-JPG.zip",
+      "bytes": 4631674,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ],
+    "2k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Marble014_2K-JPG.zip",
+      "bytes": 14837586,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ],
+    "4k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Marble014_4K-JPG.zip",
+      "bytes": 59973050,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "travertine009",
+   "title": "Travertine 009",
+   "source": "ambientCG",
+   "source_id": "Travertine009",
+   "source_page": "https://ambientcg.com/a/Travertine009",
+   "api_record": "https://ambientcg.com/api/v2/full_json?id=Travertine009",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": {
+    "url": "https://docs.ambientcg.com/license/",
+    "read": "2026-12-20"
+   },
+   "author": "Lennart Demes (ambientCG)",
+   "origin": "procedural PBR set (PBRProcedural)",
+   "real_size_m": 1.5,
+   "real_size_note": "ambientCG gives no physical size for this set: tile width is our assumption.",
+   "used_by": [
+    "alabaster"
+   ],
+   "files": {
+    "1k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Travertine009_1K-JPG.zip",
+      "bytes": 3292870,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ],
+    "2k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Travertine009_2K-JPG.zip",
+      "bytes": 9116254,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ],
+    "4k": [
+     {
+      "map": "zip",
+      "url": "https://ambientcg.com/get?file=Travertine009_4K-JPG.zip",
+      "bytes": 32850019,
+      "md5": null,
+      "sha256": null,
+      "members": {
+       "color": "_Color.jpg",
+       "rough": "_Roughness.jpg",
+       "height": "_Displacement.jpg",
+       "normal": "_NormalGL.jpg"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
