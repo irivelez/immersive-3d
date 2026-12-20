@@ -1,6 +1,7 @@
+import { illuminateFabric, illuminateMetal } from './actor-surface'
 import {
-  BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute,
-  Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
+  BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DataTexture, DoubleSide, Float32BufferAttribute,
+  LinearFilter, LinearMipMapLinearFilter, Mesh, MeshStandardMaterial, RingGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3,
   type Material, type Object3D,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -50,7 +51,7 @@ function cord(radius:number, ...knots:Point[]) {
 export function createHand(parent:Object3D, side:-1|1, skin:Material) {
   const grip = side < 0
   const palm = shape([
-    [0,13,0,18,25], [0,1,0,21,28], [0,-13,0,20,30], [0,-31,0,19,34],
+    [0,13,0,0,0], [0,9,0,16,22], [0,1,0,21,28], [0,-13,0,20,30], [0,-31,0,19,34],
     [0,-53,1,16,37], [0,-70,2,14,36], [0,-81,1,12,34], [0,-88,-1,7,27], [0,-89,-1,0,0],
   ], 16)
   const flesh = [palm, pearl(-5*side,-41,-22,16,28,16)]
@@ -58,7 +59,7 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material) {
   const lengths = [81,82,75,61]
   const digitStates:{offset:number,open:Float32Array,closed:Float32Array}[]=[]
   for (let i=0; i<4; ++i) {
-    const z = -25+i*17, f = 1-i*.065, span = lengths[i]!, bend = 9+i*8
+    const z = -25+i*17, f = 1-i*.065, span = lengths[i]!
     if (grip) {
       // Close the hand around the sloping axis of the roll.
       const cy = -91 - .47*z
@@ -71,25 +72,34 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material) {
     } else {
       const dy = 86 + span - i*3
       const offset=flesh.reduce((n,g)=>n+g.getAttribute('position').count,0)
-      const finger=shape([
-        [0,-69,z,10*f,10*f], [1,-85,z,10*f,9*f], [2,-100,z,8*f,8*f],
-        [0,-115,z*1.08,8*f,8*f], [-.3*bend,-130,z*1.14,7*f,7*f],
-        [-.7*bend,-dy+7,z*1.19,6.5*f,7*f], [-bend,-dy+2,z*1.2,5*f,6*f],
-        [-bend-3,-dy,z*1.2,0,0],
+      const length=dy-69
+      // Move the knuckles along a continuous arc with each finger's own
+      // span. This keeps the little finger rounded at the end of its curl.
+      const finger=i===0?shape([
+        [0,-69,z,10,10], [1,-85,z,10,9], [2,-100,z,8,8], [0,-115,z*1.08,8,8],
+        [-2.7,-130,z*1.14,7,7], [-6.3,-dy+7,z*1.19,6.5,7],
+        [-9,-dy+2,z*1.2,5,6], [-12,-dy,z*1.2,0,0]
+      ]):shape([
+        [0,-69,z,10*f,10*f], [1,-69-.16*length,z,10*f,9*f], [1,-69-.33*length,z,8*f,8*f],
+        [-1,-69-.51*length,z*1.05,8*f,8*f], [-5,-69-.71*length,z*1.08,7*f,7*f],
+        [-11,-69-.89*length,z*1.11,6.5*f,7*f], [-15,-dy+3,z*1.14,5*f,6*f],
+        [-18,-dy,z*1.14,0,0]
+      ])
+      // Leave a little daylight between the middle, ring and little fingers.
+      const spread=z+(i-1)*3+2
+      const curled=i===0?shape([
+        [0,-69,z,10,10], [1,-85,z,10,9], [1,-100,z,8,8], [-3,-114,z*1.07,8,8],
+        [-10,-128,z*1.11,7,7], [-23,-145,z*1.14,6.5,7],
+        [-30,-151,z*1.15,5,6], [-34,-154,z*1.15,0,0]
+      ]):shape([
+        [0,-69,z,10*f,10*f], [1,-69-.14*length,z,9*f,9*f], [-1,-69-.29*length,.5*(z+spread),8*f,7.5*f],
+        [-.07*length,-69-.46*length,spread,7.6*f,7.5*f], [-.21*length,-69-.6*length,spread,7*f,7*f],
+        [-.37*length,-69-.61*length,spread,6.5*f,7*f], [-.47*length,-69-.50*length,spread,5*f,6*f],
+        [-.48*length,-69-.45*length,spread,0,0]
       ])
       const open=new Float32Array(finger.getAttribute('position').array)
-      const closed=open.slice()
-      // Bend the distal joints toward the palm. The index relaxes during the
-      // walk, then straightens while the neighbouring fingers curl inward.
-      const angle=i===0?.63:.98+i*.095
-      for(let j=0;j<closed.length;j+=3) {
-        const y=closed[j+1]!+99
-        if(y>=0) continue
-        const x=closed[j]!-2
-        const a=Math.min(-y/43,1)*angle
-        closed[j]=2+x*Math.cos(a)+y*Math.sin(a)
-        closed[j+1]=-99+y*Math.cos(a)-x*Math.sin(a)
-      }
+      const closed=new Float32Array(curled.getAttribute('position').array)
+      curled.dispose()
       digitStates.push({offset,open,closed})
       flesh.push(finger)
     }
@@ -116,6 +126,19 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material) {
     return mesh
   }
   const hand=batch(flesh,skin,grip ? 'Papyrus grip' : 'Reading hand')
+  const colors=hand.geometry.getAttribute('color')
+  const position=hand.geometry.getAttribute('position')
+  for(let i=0;i<colors.count;i++) {
+    const x=position.getX(i)*side, y=position.getY(i)
+    const between=.84+.16*Math.min(1,Math.abs(x)/7)
+    const joint=.08*Math.exp(-(((y+88)/8)**2))
+    const v=(y< -62?between:1)*(.92+.08*Math.min(1,Math.max(0,x)/12))
+    colors.setXYZ(i,v,v-.029-joint,v-.056-joint)
+  }
+  // Tint the dorsal pad in the same topology as the flexing fingers.
+  for(const {offset} of digitStates) {
+    for(const j of [57,58,67,68])colors.setXYZ(offset+j,1.21,1.26,1.32)
+  }
   if (!grip) {
     const vertices=hand.geometry.getAttribute('position')
     let previous=NaN
@@ -139,7 +162,9 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material) {
       .translate(23*Math.cos(t),-6+4*Math.sin(t),31*Math.sin(t)))
   }
   silver.push(new TorusGeometry(3, .8, 4, 9).translate(-12,-7,29), pearl(-12,-14,30,4.5,5.5,1.8))
-  batch(silver, new MeshStandardMaterial({color:0xefe5d5, metalness:.62, roughness:.25}), 'Silver charm bracelet')
+  const metal=new MeshStandardMaterial({color:0xefe5d5, metalness:.53, roughness:.29})
+  illuminateMetal(metal, 'silver')
+  batch(silver,metal,'Silver charm bracelet')
 
   const paper:BufferGeometry[] = []
   function add(g:BufferGeometry, tint:number) {
@@ -151,7 +176,11 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material) {
   }
   add(new CylinderGeometry(22,22,304,28,1,true).rotateX(Math.PI/2),0xe6bd83)
   for (const end of [-1,1]) {
-    add(new CylinderGeometry(20,20,38,28,1,true).rotateX(Math.PI/2).translate(0,0,end*133),0x865326)
+    add(new CylinderGeometry(8,8,38,28,1,true).rotateX(Math.PI/2).translate(0,0,end*133),0x865326)
+    for(let i=0;i<6;i++){
+      const r=8+i*2.3
+      add(new RingGeometry(r,r+2.3,28).translate(0,0,end*(151.4+.19*Math.sin(i))),i%2?0xc6945b:0xedcaa3)
+    }
     add(new CylinderGeometry(21,21,1,28).rotateX(Math.PI/2).translate(0,0,end*114),0x512e1d)
     add(new TorusGeometry(21,1.2,6,28).translate(0,0,end*152),0xf1ca8c)
     add(new TorusGeometry(22.1,1.3,5,22).translate(0,0,59+end*2),0x936133)
@@ -160,5 +189,19 @@ export function createHand(parent:Object3D, side:-1|1, skin:Material) {
   add(cord(1.4,[-21,0,59],[-30,18,65],[-40,11,67],[-33,4,65],[-21,0,59],[-38,-17,65],[-43,-9,62],[-22,0,59]),0xaa713b)
   add(cord(1.2,[-21,0,59],[-26,-16,72],[-28,-42,89]),0x9a592b)
   add(cord(1.3,[-21,0,59],[-36,-17,59],[-44,-35,65]),0xb47c42)
-  batch(paper,new MeshStandardMaterial({vertexColors:true,roughness:.82,side:DoubleSide}), 'Papyrus and flax cord')
+  const fibre=new Uint8Array(128*256*4)
+  for(let y=0;y<256;y++)for(let x=0;x<128;x++) {
+    const tint=226+11*Math.sin(x*315.3+Math.sin(y*.056))+5*Math.sin(y*4.33)+4*Math.cos((y+x)*23)
+    const i=4*(y*128+x)
+    fibre[i]=fibre[i+1]=fibre[i+2]=tint
+    fibre[i+3]=255
+  }
+  const map=new DataTexture(fibre,128,256)
+  map.generateMipmaps=true
+  map.minFilter=LinearMipMapLinearFilter
+  map.magFilter=LinearFilter
+  map.needsUpdate=true
+  const wrap=new MeshStandardMaterial({vertexColors:true,roughness:.82,side:DoubleSide,map})
+  illuminateFabric(wrap, 'plain')
+  batch(paper,wrap, 'Papyrus and flax cord')
 }

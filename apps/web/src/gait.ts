@@ -23,3 +23,16 @@ export function readerPath(t:number) {
 
 const touchA=last+.79, touchB=touchA+1.32, release=touchB+.67
 export const readerTiming = {first,last,step,touchA,touchB,release,settled:release+1.04}
+
+// Sample the axial path at mid-stance, then offset to the appropriate track.
+// The pose, impact emitter and floor contact all use this same footprint.
+export const heelOffset=.062
+export function footprint(time:number, side:-1|1) {
+  const {x,z,yaw}=readerPath(time+first)
+  return {x:x+side*.065*cos(yaw), z:z-side*.065*sin(yaw), yaw}
+}
+
+export function readerFoot(time:number,foot:'left'|'right') {
+  const {x,z,yaw}=footprint(time,foot==='left'?-1:1)
+  return {x:x+heelOffset*sin(yaw), z:z+heelOffset*cos(yaw)}
+}

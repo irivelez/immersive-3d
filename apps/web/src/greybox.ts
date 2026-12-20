@@ -1,45 +1,78 @@
 import * as T from 'three'
-import { hall } from './world'
+import { hall, type Point, type Pose } from './world'
+import { footprints } from './layout'
+import { bodyRadius, separation } from './navigation'
 
+// In-memory floor study. The warm outlines show the limit for the visitor's
+// centre. The same outlines work from overhead and from the visitor's eye.
 export function greybox(scene: T.Scene) {
-  const grey = new T.MeshStandardMaterial({color:0xa29e94})
-  const white = new T.MeshStandardMaterial({color:0xdddcd7})
-  const box = (x:number,y:number,z:number,w:number,h:number,d:number,m=grey)=>{
-    const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m)
-    mesh.position.set(x,y,z)
-    scene.add(mesh)
-  }
-  const post = (x:number,y:number,z:number,r:number,h:number,m=white)=>{
-    const mesh=new T.Mesh(new T.CylinderGeometry(r,r,h,32),m)
-    mesh.position.set(x,y,z)
-    scene.add(mesh)
-    return mesh
-  }
-  scene.background = new T.Color(0xb5cbd5)
+  const stone = new T.MeshStandardMaterial({color:0xbdb7a5})
+  const wood = new T.MeshStandardMaterial({color:0x896851})
+  const copper = new T.LineBasicMaterial({color:0xe79139})
   const sun = new T.DirectionalLight(0xfff5dc,2)
   sun.position.set(-8,7,1)
+  scene.background = new T.Color(0xb5cbd5)
   scene.add(sun, new T.HemisphereLight(0xffffff,0xd7b999,1.5))
-  box(0,-.15,-12, hall.width,.3,32)
-  box(0,hall.ceiling+.15,-12,10,.3,32)
-  box(0,hall.lintel+.25,0,5,.5,5.8)
-  for (const s of [-1,1]) box(2.3*s,1.7,0,.4,3.4,5.8)
-  box(4.78,3.5,-14,.46,7,28)
-  for(let z=-2.6;z>-28;z-=4) {
-    post(-4.42,4,z,.54,8)
-    box(0,7.84,z,10,.32,.52,white)
+  const floor=new T.Mesh(new T.PlaneGeometry(11,32),new T.MeshStandardMaterial({color:0x64594e}))
+  floor.rotation.x=-Math.PI/2
+  floor.position.z=-12
+  scene.add(floor)
+
+  const heights:Record<string,number>={
+    base:.21, bronze:hall.tableY, desk:.76, seat:1.36, listener:1.66,
+    rail:1, sea:.85, garden:.85, observer:1.7, scroll:1.28, stacks:5.6,
   }
-  for(let z=0;z>=-18;z--) box(0,.001,z,1.4,.002,.018,white)
-  post(0,.4,hall.tableZ,.4,.8)
-  post(0,hall.tableY-.065,hall.tableZ,hall.radius,.13)
-  const blue = new T.MeshStandardMaterial({ color:0x375297 })
-  post(0,hall.tableY+hall.needle/2,hall.tableZ,.006,hall.needle,blue)
-  const shadow = hall.needle * Math.tan(hall.sunAngle * Math.PI/180)
-  box(shadow/2,hall.tableY+.0005,hall.tableZ,shadow,.001,.01,blue)
-  const ring = new T.Mesh(new T.RingGeometry(1.36,2.1,64),grey)
-  ring.rotation.x=Math.PI/2
-  ring.position.set(0,4,hall.tableZ)
-  scene.add(ring)
-  const person = new T.Mesh(new T.CapsuleGeometry(.2,1.3),blue)
-  scene.add(person)
-  person.position.set(hall.readerX,.85,-hall.readerLead)
+  for (const f of footprints) {
+    const group=new T.Group()
+    group.name=f.kind
+    group.position.set(f.x,0,f.z)
+    group.rotation.y=f.angle
+    scene.add(group)
+    const height=heights[f.kind]??hall.lintel
+    const material=['seat','desk','stacks','ladder','leaf'].includes(f.kind)?wood:stone
+    const profile=(rim:number)=>{
+      const shape=new T.Shape()
+      const turn=Math.PI/2
+      for (let i=0;i<4;i++) {
+        const x=(i===0||i===3?1:-1)*f.width/2
+        const y=(i<2?1:-1)*f.depth/2
+        shape.absarc(x,y,rim,i*turn,(i+1)*turn,false)
+      }
+      return shape
+    }
+    const geo=f.rim
+      ?new T.ExtrudeGeometry(profile(f.rim),{depth:height,bevelEnabled:false}).rotateX(-Math.PI/2)
+      :new T.BoxGeometry(f.width,height,f.depth).translate(0,height/2,0)
+    group.add(new T.Mesh(geo,material))
+    if (f.kind==='base') {
+      const shaft=new T.Mesh(new T.CylinderGeometry(.39,.465,hall.ceiling,24),stone)
+      shaft.position.y=hall.ceiling/2
+      group.add(shaft)
+    }
+    const limit=new T.BufferGeometry().setFromPoints(profile(f.rim+bodyRadius).getPoints(12))
+    const stroke=new T.LineLoop(limit,copper)
+    stroke.rotation.x=-Math.PI/2
+    stroke.position.y=.009
+    group.add(stroke)
+  }
+
+  const marker=(tint:number)=>{
+    const disc=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshBasicMaterial({color:tint}))
+    disc.rotation.x=-Math.PI/2
+    scene.add(disc)
+    return disc
+  }
+  const visitor=marker(0xd9efe4), figure=marker(0x3058b1)
+  const gaze=new T.ArrowHelper(new T.Vector3(0,0,-1),new T.Vector3(),.55,0x44ecc5,.1,.08)
+  scene.add(gaze)
+  function update(p:Pose, reader:Point) {
+    visitor.position.set(p.x,.015,p.z)
+    visitor.scale.setScalar(bodyRadius)
+    gaze.position.set(p.x,.03,p.z)
+    gaze.setDirection(new T.Vector3(Math.sin(p.yaw),0,-Math.cos(p.yaw)))
+    figure.position.set(reader.x,.015,reader.z)
+    figure.scale.setScalar(separation(reader)-bodyRadius)
+  }
+  update({x:0,z:hall.approachZ,yaw:0,pitch:0},{x:hall.readerX,z:-hall.readerLead})
+  return { update, visitor, figure }
 }

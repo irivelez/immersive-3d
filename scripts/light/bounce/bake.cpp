@@ -29,7 +29,7 @@ void block(V center,V size,V color,float radius=0,bool floor=false){
   objects.push_back({{center-size*.5f,center+size*.5f},color,radius,floor});
 }
 const V sunDir=unit({-1,.75f,-.6f}), sunRGB={6.f,4.522f,2.773f};
-const V stone={.59f,.503f,.397f}, floorRed={.292f,.082f,.051f},
+const V stone={.59f,.503f,.397f}, floorRed={.3270f,.1302f,.0734f},
   wood={.15f,.067f,.034f},brass={.254f,.124f,.044f},lapis={.031f,.067f,.092f};
 constexpr float xRing=-.5495318f,zRing=-19.15f,yRing=5.27f;
 void create(){
@@ -221,7 +221,7 @@ Probe trace(V p,int i){
       if(depth==MAX_BOUNCES)break;
       const auto& s=objects[hit.id];
       rho=rho*s.reflectance;
-      gray=gray*(s.floor?V{.12441f,.12441f,.12441f}:s.reflectance);
+      gray=gray*(s.floor?V{.16792f,.16792f,.16792f}:s.reflectance);
       V origin=r.p+r.d*hit.t+hit.normal*.0005f;
       float cosineSun=dot(hit.normal,sunDir);
       if(cosineSun>0 && cast<true>(Ray(origin,sunDir)).id<0){

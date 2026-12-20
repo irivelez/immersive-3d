@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alejandría · Sound in the Meridian Hall</title>
+<style>
+:root{color-scheme:dark;--cream:#fff6df;--gold:#f2cb86;--blue:#8fdfed;--muted:#d5caba;--line:#f3d5a849;--dark:#181714;font:16px/1.56 system-ui,sans-serif;background:var(--dark);color:var(--cream)}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 88% 5%,#10323b,transparent 42%),linear-gradient(180deg,#171817,#191713)}
+main{max-width:1030px;margin:auto;padding:clamp(20px,5vw,60px)}
+header{padding-bottom:clamp(24px,4vw,42px)}
+h1,h2,p{margin:0;text-wrap:pretty}
+h1,h2{font:normal clamp(42px,6vw,76px)/1.07 Georgia,serif;letter-spacing:-.035em}
+h1{margin:.25em 0}
+h2{font-size:clamp(31px,3.3vw,42px);margin:.25em 0 .42em}
+header p{max-width:40em;font-size:clamp(16px,2vw,19px)}
+p{color:var(--muted)}
+small,.sup{color:var(--gold);font-size:.705rem;font-weight:650;text-transform:uppercase;letter-spacing:.16em}
+.sup,.line,.choose,.legend,nav,footer{display:flex;gap:8px 22px;align-items:center;flex-wrap:wrap}
+.sup:before{content:'';width:37px;height:1px;background:var(--gold)}
+nav{margin-top:20px}
+a{color:var(--gold);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:var(--cream)}
+a,button,audio{outline-offset:5px;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--blue)}
+button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:3px;padding:.44em 1em;color:inherit;background:#15161487;font:500 .89rem/1.35 system-ui,sans-serif;cursor:pointer}
+button:hover{background:#ffffff1a}
+button[aria-pressed="true"]{background:var(--gold);border-color:transparent;color:#191510}
+section{display:grid;grid-template-columns:3fr 5fr;gap:20px clamp(20px,4.5vw,56px);border-top:1px solid var(--line);padding:clamp(26px,4vw,42px) 0;scroll-margin-top:20px}
+section>div{min-width:0}
+section p{font-size:.935rem}
+section p+p{margin-top:.7em}
+.line{justify-content:space-between}
+.choose{gap:6px}
+#challenge .choose{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;max-width:350px}
+#challenge button{min-width:40px;padding:.5em .2em}
+audio{width:100%;display:block;min-height:46px;margin:18px 0 12px;accent-color:var(--gold)}
+.jump{display:flex;flex-wrap:wrap;gap:3px 16px;margin-bottom:8px}
+.jump button{background:transparent;border:none;color:var(--gold);font-size:.81rem;padding:0;min-height:40px;text-decoration:underline;text-underline-offset:4px}
+.jump button:hover{color:var(--cream)}
+.hint,footer{font-size:.8rem;color:var(--muted)}
+.wave{margin-top:15px;border:1px solid var(--line);border-radius:3px;background:#0002;padding:12px 16px}
+.wave svg{width:100%;display:block}
+.legend{gap:18px;font-size:.78rem;font-weight:600}
+.legend span:before{display:inline-block;content:'';width:.66em;height:.66em;margin-right:7px;border-radius:50%;background:currentColor}
+.honey{color:var(--gold)}
+.sea{color:var(--blue)}
+output{display:block;color:var(--cream);font-size:.87rem;min-height:1.6em;margin-top:12px}
+output+audio{margin-top:4px}
+footer{border-top:1px solid var(--line);padding:24px 0 0}
+@media(max-width:720px){section{grid-template-columns:1fr}.choose{gap:6px}.wave{padding:10px}button{padding:.5em .75em}.jump button{min-height:44px}}
+@media(forced-colors:active){button[aria-pressed="true"]{outline:3px solid currentColor}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="sup">Alejandría · The Meridian Hall</div>
+<h1>Listen to the footsteps</h1>
+<p>Walk into the library behind the reader in blue. When you stop, her sandals carry on towards the shelves.</p>
+<nav aria-label="Listening studies"><a href="#compare">Before and after</a><a href="#duet">Two walkers</a><a href="#hall">The shelf pause</a><a href="#movement">Movement</a><a href="#challenge">Listen blind</a></nav>
+</header>
+<section id="compare" data-player>
+<div>
+<small>01 · Same walk</small>
+<h2>Before and after</h2>
+<p>Both recordings follow the original 22.4-second camera path. Switch versions while listening to stay at the same point in the walk.</p>
+<p>At 11 seconds the visitor stops. In the new mix, listen for the last sandal, two touches of paper and the return of the visitor’s step.</p>
+</div>
+<div>
+<div class="line">
+<div class="choose" role="group" aria-label="Version">
+<button data-src="before">Before</button><button data-src="after" aria-pressed="true">After</button>
+</div>
+<div class="choose" role="group" aria-label="Channel format">
+<button data-mode="" aria-pressed="true">Stereo</button><button data-mode="-mono">Mono</button>
+</div>
+</div>
+<output aria-live="polite"></output>
+<audio controls preload="metadata" src="audio/after.wav"></audio>
+<div class="jump">
+<button data-time="0">Beginning</button><button data-time="10.4">Just before the stop</button><button data-time="13.65">Paper</button><button data-time="15.5">Walk on</button>
+</div>
+<p class="hint">We matched each version to −29 LUFS in stereo and −32 LUFS in mono. The original uses the archived AAC mix. The new recording uses the browser’s sound engine.</p>
+</div>
+</section>
+<section id="duet" data-player>
+<div>
+<small>02 · Simultaneous step</small>
+<h2>Who is walking?</h2>
+<p>Start with the visitor. Listen for a low heel and the sole settling just afterwards. The reader’s lighter sandal leaves a longer, brighter brush.</p>
+<p>Their feet land together at 1.35 seconds. Try the two parts together in mono.</p>
+</div>
+<div>
+<div class="line">
+<div class="choose" role="group" aria-label="Walker">
+<button data-src="solo-visitor">Visitor</button><button data-src="solo-reader">Reader</button><button data-src="together" aria-pressed="true">Together</button><button data-src="duet">In the hall</button>
+</div>
+<div class="choose" role="group" aria-label="Channel format">
+<button data-mode="" aria-pressed="true">Stereo</button><button data-mode="-mono">Mono</button>
+</div>
+</div>
+<output aria-live="polite"></output>
+<audio controls preload="metadata" src="audio/together.wav"></audio>
+<div class="wave">
+<div class="legend"><span class="honey">Visitor</span><span class="sea">Reader</span></div>
+<svg viewBox="0 0 640 132" role="img" aria-label="Relative amplitude of the visitor above and the reader below. Both make contact at 1.35 seconds, marked with a vertical dotted line.">
+<path fill="none" stroke="#f2cb86" stroke-width="1.6" d="%%VISITOR%%"/>
+<path fill="none" stroke="#8fdfed" stroke-width="1.6" d="%%READER%%"/>
+<path fill="none" stroke="#ffffffae" stroke-width="2" stroke-dasharray="4 4" d="M132.923 0V132"/>
+<path id="playhead" fill="none" stroke="#fff7e6" stroke-width="2.4" d="M0 0V132"/>
+</svg>
+<div class="jump"><button data-time=".95">Replay the overlap</button></div>
+<p class="hint">Each trace shows relative peaks in its own solo. Together adds the loudness-matched solos. In the hall restores perspective and ambient sound at the original mix levels.</p>
+</div>
+</div>
+</section>
+<section id="hall" data-player>
+<div>
+<small>03 · Guided walk</small>
+<h2>The shelf pause</h2>
+<p>In this 24-second study the reader plants her last foot at 12.69 seconds. Her fingers touch the labels at 13.48 and 14.80. Your steps resume at %%START%% seconds.</p>
+</div>
+<div>
+<div class="choose" role="group" aria-label="Guided walk component">
+<button data-src="guide" aria-pressed="true">Full mix</button><button data-src="guide-visitor">Visitor</button><button data-src="guide-reader">Reader</button><button data-src="guide-field">Room</button><button data-src="guide-mono">Mono mix</button>
+</div>
+<output aria-live="polite"></output>
+<audio controls preload="metadata" src="audio/guide.wav"></audio>
+<div class="jump"><button data-time="0">Doorway</button><button data-time="11.35">Last footsteps</button><button data-time="13.2">Fingertips</button><button data-time="15.15">Towards bronze</button></div>
+<p class="hint">Each isolated part keeps its level from the full mix. With the walkers muted, listen for the sea, a bird over the water and reeds scratching on papyrus.</p>
+</div>
+</section>
+<section id="movement" data-player data-reset>
+<div>
+<small>04 · Movement</small>
+<h2>Turn towards the sea</h2>
+<p>Stand in the doorway. Turn halfway round as the reader walks away. Her steps and the waves change sides. Headphones make this easier to hear.</p>
+</div>
+<div>
+<div class="choose" role="group" aria-label="Movement study">
+<button data-src="reader" aria-pressed="true">At the door</button><button data-src="visitor">At a wall</button><button data-src="blocked">Make way</button><button data-src="transfer">Interruptions</button>
+</div>
+<output aria-live="polite"></output>
+<audio controls preload="metadata" src="audio/reader.wav"></audio>
+<p class="hint" data-caption="reader">Only the reader walks. The listener turns between 3.7 and 5.7 seconds, then turns back between 8.5 and 10.5.</p>
+<p class="hint" data-caption="visitor" hidden>The reader has settled. Walk forwards, back up, step sideways into the wall and keep pressing. When travel stops, the steps stop too.</p>
+<p class="hint" data-caption="blocked" hidden>From the table, step into the reader’s path. She waits from %%WAIT%% to %%RELEASE%% seconds. Step aside and hear her final, weighted left foot at %%PLANT%% seconds.</p>
+<p class="hint" data-caption="transfer" hidden">Pause at 2 seconds and resume at 3. Take over the guide, inspect the roll, return, skip to the dial and rejoin. Sound is deliberately muted from 12.1 to 13.6 seconds.</p>
+</div>
+</section>
+<section id="challenge" data-player data-reset data-blind>
+<div>
+<small>05 · Six excerpts</small>
+<h2>Listen blind</h2>
+<p>Which walker do you hear in each clip? Write down your guesses before opening the key. The clips are mono and matched for loudness.</p>
+</div>
+<div>
+<div class="choose" role="group" aria-label="Unlabelled excerpt">
+<button data-src="1" aria-pressed="true">1</button><button data-src="2">2</button><button data-src="3">3</button><button data-src="4">4</button><button data-src="5">5</button><button data-src="6">6</button>
+</div>
+<output aria-live="polite"></output>
+<audio controls preload="metadata" src="blind/1.wav"></audio>
+<a href="blind/answers.txt">Reveal the answers</a>
+</div>
+</section>
+<footer>
+<span>48 kHz · 16-bit WAV</span>
+<a href="Listen.md">Methods and limits</a><a href="evidence/summary.json">Measurements</a><a href="evidence/guide.events.json">Contact log</a>
+</footer>
+<noscript><p><a href="audio/before.wav">Before</a> and <a href="audio/after.wav">After</a> are available as WAV files. Enable JavaScript to switch tracks.</p></noscript>
+</main>
+<script>
+const players=[...document.querySelectorAll('audio')]
+for (const section of document.querySelectorAll('[data-player]')) {
+  const audio=section.querySelector('audio')
+  const needle=section.querySelector('#playhead')
+  let pending=0
+  const chosen=key=>section.querySelector('['+key+'][aria-pressed="true"]')
+  function describe(){
+    const label=(section.hasAttribute('data-blind')?'Excerpt ':'')+chosen('data-src').textContent
+    const mode=chosen('data-mode')
+    const text=label+(mode?' · '+mode.textContent:'')
+    section.querySelector('output').textContent=text
+    audio.setAttribute('aria-label',section.querySelector('h2').textContent+' · '+text)
+    for(const p of section.querySelectorAll('[data-caption]'))p.hidden=p.dataset.caption!==chosen('data-src').dataset.src
+  }
+  function play(){
+    audio.play().catch(()=>{})
+  }
+  function seek(t){
+    pending=t
+    if(audio.readyState>0)audio.currentTime=t
+  }
+  audio.addEventListener('loadedmetadata',()=>{if(pending)audio.currentTime=Math.min(pending,audio.duration);pending=0})
+  audio.addEventListener('play',()=>{for(const other of players)if(other!==audio)other.pause()})
+  if(needle)audio.addEventListener('timeupdate',()=>needle.setAttribute('transform','translate('+(audio.currentTime*640/6.5)+' 0)'))
+  for(const button of section.querySelectorAll('button')) {
+    if(button.hasAttribute('data-time')){
+      button.onclick=()=>{seek(Number(button.dataset.time));play()}
+      continue
+    }
+    const key=button.hasAttribute('data-src')?'data-src':'data-mode'
+    if(!button.hasAttribute('aria-pressed'))button.setAttribute('aria-pressed','false')
+    button.onclick=()=>{
+      if(chosen(key)===button)return
+      const time=section.hasAttribute('data-reset')||audio.ended?0:audio.readyState?audio.currentTime:pending
+      const active=!audio.paused
+      chosen(key).setAttribute('aria-pressed','false')
+      button.setAttribute('aria-pressed','true')
+      const folder=section.hasAttribute('data-blind')?'blind/':'audio/'
+      const next=chosen('data-src').dataset.src+(chosen('data-mode')?.dataset.mode||'')
+      pending=time
+      audio.src=folder+next+'.wav'
+      describe()
+      if(active)play()
+    }
+  }
+  describe()
+}
+</script>
+</body>
+</html>

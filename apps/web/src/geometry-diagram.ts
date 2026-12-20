@@ -50,4 +50,5 @@ export const geometryDiagram = `
     <text x="212" y="186" fill="#fff6de" font-size="13">Earth’s centre</text>
     <text x="212" y="203" font-size="12" fill="#c4beaa">Angles enlarged for clarity</text>
   </g>
-</svg>`
+</svg>
+<p class="note">Assume a spherical Earth, parallel rays and both cities on one meridian. At noon on the summer solstice the Sun stands directly over Syene.</p>`

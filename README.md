@@ -1,38 +1,28 @@
-# Alejandría · The Meridian Hall
+# Alejandría · The Living Library
 
-A browser visit to the Library of Alexandria imagined in 2026. Walk behind the reader in blue, measure a shadow and compare two accounts of Earth's circumference. The [daylight study](docs/daylight-study.md) adds a second encounter, shared illumination and an early start. The [first visit](docs/first-visit.md) records the earlier prototype.
+A first-person visit to an imagined Library of Alexandria. Enter the hall, stand still and let the woman in blue walk on. The Mediterranean is through the columns on your left. The reader has her own destination.
 
-## Run in the prepared workspace
+**Play offline.** Open `Alejandria.html` from the release in a browser that runs local HTML. Sound starts off. The full hall uses WebGL 2. The illustrated route, the experiment and the lost book work without it. The portable `Web` folder is the same visit for a static HTTP server. Keep its contents together.
 
-Use the Node version in [`.node-version`](.node-version) and run these commands from the repository root with the existing dependencies.
+- [Visiting the hall](docs/first-visit.md) covers walking, touch, the tour, the two encounters and their sources.
+- [Engineering and reproduction](docs/living-library.md) covers clocks, geometry, interactions, audio, checks and release files.
+- [Daylight and surfaces](docs/daylight-study.md) explains the lighting model, study controls and how to regenerate the static assets.
+
+## Work in the prepared checkout
+
+Use the version in [`.node-version`](.node-version) with the matching existing workspaces and Playwright Chromium. Run commands from the repository root.
 
 ```sh
 npm run dev --workspace @immersive-3d/web
 ```
 
-Run `npm run check` to type-check and run the Playwright tests. Run `npm run offline --workspace @immersive-3d/web` to build the production app and create `apps/web/dist/Alejandria.html`. Open that file directly in a recent browser. The visit runs offline. Following an external citation requires a connection.
-
-## Start a cloud workspace
-
-Use a cloud agent with a clean checkout of `main`, or [open the Codespaces configuration](https://github.com/codespaces/new?repo=1499971630). The dev container installs dependencies on creation. For a different Linux workspace, use the Node version in [`.node-version`](.node-version) and run the following from the repository root.
+For verification and a portable build, run the following separately from the development server.
 
 ```sh
-./scripts/setup
 npm run check
+npm run offline --workspace @immersive-3d/web
 ```
 
-The setup requires npm registry and Playwright browser download access. A minimal Linux image may need the system libraries installed with `npx playwright install-deps chromium` after setup. No project secrets, local files or external services are required at runtime.
+The build writes `apps/web/dist/index.html`, its relative assets and the standalone `apps/web/dist/Alejandria.html`. The standalone file embeds the display font, opening images, scripts, styles and licences. The [static packaging steps](docs/living-library.md#build-and-recover) include both notices.
 
-## Verify the environment
-
-[GitHub Actions](https://github.com/irivelez/immersive-3d/actions/workflows/check.yml) runs `./scripts/check` on a clean Ubuntu runner for pull requests, pushes to `main` and manual runs. This installs the locked dependencies and runs the checks. The independent environment test bundles a Three.js import in memory with Vite and checks WebGL 2 in Chromium at desktop and touch-phone sizes. Software rendering checks compatibility in CI. It cannot measure real-device GPU performance.
-
-## Where work belongs
-
-- [`apps/web`](apps/web) contains the browser experience. Three.js is the only runtime dependency.
-- [`tests`](tests) contains the standalone environment probe, evidence tests and automated visits.
-- [`AGENTS.md`](AGENTS.md) has the instructions for cloud agents. Track changes in issues and pull requests.
-
-## Release and rollback
-
-The build is local. There is no automatic deployment. The [visit notes](docs/first-visit.md) list the greybox and first integrated checkpoints.
+The original scene, models, movement and sound are generated locally. Three.js is the only runtime dependency. There is no account, API service or persistent player profile. Only the source links a visitor chooses to open require internet access. The checks include a standalone [WebGL environment probe](tests/environment.spec.ts).
