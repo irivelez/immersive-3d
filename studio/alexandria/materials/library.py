@@ -429,15 +429,19 @@ def papyrus(g, name, colour, roughness):
 
 def sea_water(g, name, colour, roughness):
     """Deep clear water: a glossy, refracting surface over an absorbing, faintly scattering body."""
+    # The harbour mesh carries the waves down to a few centimetres. The shader adds only the
+    # capillary ripples it cannot: as roughness, rising with distance from the camera so the
+    # far water smears reflections into streaks and the glitter path widens, and as a faint
+    # few-centimetre bump that only shows near the camera.
     w = g.world()
-    swell = g.add(g.noise(g.vmul(w, (0.04, 0.09, 0.04)), 1.0, detail=3.0),
-                  g.mul(g.noise(g.vmul(w, (0.6, 1.1, 0.6)), 1.0, detail=4.0), 0.25))
+    ripples = g.noise(g.vmul(w, (14.0, 19.0, 14.0)), 1.0, detail=3.0)   # capillary, 3-7 cm
+    far = g.smooth(20.0, 300.0, g.node("ShaderNodeCameraData").outputs["View Distance"])
     bsdf = g.node("ShaderNodeBsdfPrincipled")
     g.set(bsdf, "Base Color", (1.0, 1.0, 1.0))
-    g.set(bsdf, "Roughness", 0.025)
+    g.set(bsdf, "Roughness", g.madd(far, 0.07, 0.05))      # 0.05 near .. 0.12 beyond 300 m
     g.set(bsdf, "IOR", 1.333)
     g.set(bsdf, ("Transmission Weight", "Transmission"), 1.0)
-    g.set(bsdf, "Normal", g.bump(swell, 0.25))
+    g.set(bsdf, "Normal", g.bump(ripples, 0.006))
     absorb = g.node("ShaderNodeVolumeAbsorption")
     g.set(absorb, "Color", (0.18, 0.55, 0.55))
     g.set(absorb, "Density", 0.35)
