@@ -1,0 +1,88 @@
+// The bake and the field are in studio metres, +Z up and +Y down the nave.
+uniform highp sampler3D agx;
+uniform highp sampler3D ambient;
+uniform sampler2D shadowHeight;
+uniform sampler2D sky;
+uniform float exposure;
+uniform vec3 lutRange;
+uniform vec3 sun;
+uniform vec3 solarIrradiance;
+uniform float discRadius;
+uniform vec3 minimum;
+uniform vec3 maximum;
+uniform vec2 low;
+uniform vec2 span;
+uniform vec3 extinction;
+uniform float g;
+uniform bool airEnabled;
+
+const float pi = 3.14159265359;
+
+vec3 studio(vec3 v) {
+  return vec3(v.x, -v.z, v.y);
+}
+
+// The LUT contains display sRGB codes from the studio's AgX and active look.
+vec3 display(vec3 radiance) {
+  vec3 stops = log2(max(radiance * exposure, vec3(1e-8)));
+  vec3 unit = clamp((stops - lutRange.x) / (lutRange.y - lutRange.x), 0., 1.);
+  return texture(agx, (unit * (lutRange.z - 1.) + .5) / lutRange.z).rgb;
+}
+
+vec3 background(vec3 viewRay) {
+  vec2 uv = vec2(.5 + atan(viewRay.x, viewRay.y) / (2. * pi),
+                 .5 + asin(clamp(viewRay.z, -1., 1.)) / pi);
+  vec3 colour = texture(sky, uv).rgb;
+  if (dot(viewRay, sun) > cos(discRadius)) {
+    colour += solarIrradiance / (pi * sin(discRadius) * sin(discRadius));
+  }
+  return colour;
+}
+
+// Clip the march to the studio's haze box even when the ray ends on sky.
+vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
+  if (!airEnabled) return surface;
+  vec3 inv = 1. / mix(ray, vec3(1e-7), lessThan(abs(ray), vec3(1e-7)));
+  vec3 t0 = (minimum - origin) * inv, t1 = (maximum - origin) * inv;
+  vec3 entry = min(t0, t1), leave = max(t0, t1);
+  float a = max(0., max(max(entry.x, entry.y), entry.z));
+  float b = min(distanceToSurface, min(min(leave.x, leave.y), leave.z));
+  float path = b - a;
+  if (path <= .0001) return surface;
+  vec3 start = origin + ray * a;
+  vec3 result = surface * exp(-extinction * path);
+
+  // Omnidirectional sky and indirect bounce, sampled at a lower frequency.
+  const int intervals = 8;
+  vec3 trans = vec3(1.);
+  vec3 segmentT = exp(-extinction * (path / float(intervals)));
+  for (int i = 0; i < intervals; ++i) {
+    vec3 p = start + ray * (path * (float(i) + .5) / float(intervals));
+    vec3 incoming = textureLod(ambient, (p - minimum) / (maximum - minimum), 0.).rgb;
+    result += trans * (1. - segmentT) * incoming;
+    trans *= segmentT;
+  }
+
+  // Single scattering. Parallel rays shear onto the same floor coordinate
+  // for every point between the clerestory and its cast pool of light.
+  int steps = int(clamp(ceil(path * 1.65), 5., 96.));
+  float stride = path / float(steps);
+  float shift = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  float cosine = dot(ray, sun);
+  float phase = (1. - g*g) / (4. * pi * pow(1. + g*g - 2.*g*cosine, 1.5));
+  vec2 slope = sun.xy / sun.z;
+  vec2 sheet = (start.xy - start.z * slope - low) / span;
+  vec2 delta = (ray.xy - ray.z * slope) / span;
+  vec3 energy = vec3(0.);
+  for (int i = 0; i < 96; ++i) {
+    if (i >= steps) break;
+    float t = (float(i) + shift) * stride;
+    float z = start.z + t * ray.z;
+    float blocker = textureLod(shadowHeight, sheet + delta * t, 0.).r;
+    if (z > blocker) {
+      float fromSun = (maximum.z - z) / sun.z;
+      energy += exp(-extinction * (t + fromSun));
+    }
+  }
+  return result + energy * (stride * phase) * extinction * solarIrradiance;
+}

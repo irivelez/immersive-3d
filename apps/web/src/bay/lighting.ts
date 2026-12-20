@@ -1,0 +1,113 @@
+import {
+  BackSide, BoxGeometry, Data3DTexture, DataTexture, HalfFloatType, LinearFilter,
+  Mesh, RedFormat, RepeatWrapping, ShaderMaterial, Vector3,
+  type Color,
+} from 'three'
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import lighting from './lighting.glsl?raw'
+
+type XYZ = [number, number, number]
+type Asset = { file: string, bytes: number, sha256: string }
+export interface Bake {
+  schema: number
+  exposure: number
+  sun: XYZ
+  camera: { pos: XYZ, look_at: XYZ, focal: number }
+  lut: { low: number, high: number, size: number }
+  solar: { irradiance: XYZ, angularDiameter: number }
+  volume: {
+    minimum: XYZ, maximum: XYZ, low: [number, number], span: [number, number],
+    shadowSize: [number, number], gridSize: XYZ,
+  }
+  haze: { density: number, anisotropy: number, colour: XYZ }
+  assets: Record<'mesh' | 'light' | 'sky' | 'lut' | 'ambient' | 'visibility', Asset>
+}
+
+async function data(asset: Asset) {
+  const response = await fetch('./bake/' + asset.file)
+  if (!response.ok) throw new Error('Could not load ' + asset.file)
+  const buffer = await response.arrayBuffer()
+  if (buffer.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)
+  return buffer
+}
+
+export async function illumination(bake: Bake, airEnabled: boolean) {
+  const { assets, lut, solar, volume, haze } = bake
+  const [light, sky, table, shadow, probes] = await Promise.all([
+    new EXRLoader().loadAsync('./bake/' + assets.light.file),
+    new EXRLoader().loadAsync('./bake/' + assets.sky.file),
+    data(assets.lut), data(assets.visibility), data(assets.ambient),
+  ])
+  const agx = new Data3DTexture(new Uint8Array(table), lut.size, lut.size, lut.size)
+  const ambient = new Data3DTexture(new Uint16Array(probes), ...volume.gridSize)
+  ambient.type = HalfFloatType
+  const shadowHeight = new DataTexture(new Uint16Array(shadow), ...volume.shadowSize, RedFormat, HalfFloatType)
+  shadowHeight.needsUpdate = true
+  sky.wrapS = RepeatWrapping
+  for (const map of [light, sky, ambient, agx]) {
+    map.magFilter = map.minFilter = LinearFilter
+    map.generateMipmaps = false
+    map.needsUpdate = true
+  }
+  const shared = {
+    agx: { value: agx }, ambient: { value: ambient }, sky: { value: sky }, shadowHeight: { value: shadowHeight },
+    exposure: { value: 2 ** bake.exposure }, lutRange: { value: [lut.low, lut.high, lut.size] },
+    sun: { value: bake.sun }, solarIrradiance: { value: solar.irradiance },
+    discRadius: { value: solar.angularDiameter / 2 },
+    minimum: { value: volume.minimum }, maximum: { value: volume.maximum },
+    low: { value: volume.low }, span: { value: volume.span },
+    extinction: { value: new Vector3(...haze.colour).multiplyScalar(haze.density) },
+    g: { value: haze.anisotropy }, airEnabled: { value: airEnabled },
+  }
+
+  const environment = new Mesh(new BoxGeometry(2, 2, 2), new ShaderMaterial({
+    side: BackSide, depthWrite: false, uniforms: shared,
+    vertexShader: `
+      varying vec3 direction;
+      void main() {
+        direction = position;
+        vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
+        gl_Position = clip.xyww;
+      }`,
+    fragmentShader: lighting + `
+      varying vec3 direction;
+      void main() {
+        vec3 ray = studio(normalize(direction));
+        gl_FragColor = vec4(display(aerial(background(ray), studio(cameraPosition), ray, 500.)), 1.);
+      }`,
+  }))
+  environment.frustumCulled = false
+  environment.renderOrder = 100
+
+  function surface(name: string, colour: Color) {
+    return new ShaderMaterial({
+      name, defines: { USE_UV1: 1 },
+      uniforms: { ...shared, albedo: { value: colour }, irradiance: { value: light } },
+      vertexShader: `
+        varying vec3 point;
+        varying vec2 chart;
+        void main() {
+          vec4 world = modelMatrix * vec4(position, 1.);
+          point = world.xyz;
+          // glTF UVs start at top left, EXRLoader starts at bottom left.
+          chart = vec2(uv1.x, 1. - uv1.y);
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }`,
+      fragmentShader: lighting + `
+        varying vec3 point;
+        varying vec2 chart;
+        uniform vec3 albedo;
+        uniform sampler2D irradiance;
+        void main() {
+          vec3 path = studio(point - cameraPosition);
+          // DIFFUSE without Color is irradiance/pi, already including the sun.
+          vec3 lit = albedo * texture(irradiance, chart).rgb;
+          vec3 radiance = aerial(lit, studio(cameraPosition), normalize(path), length(path));
+          gl_FragColor = vec4(display(radiance), 1.);
+        }`,
+    })
+  }
+  const lightBytes = light.image.data!.byteLength
+  const textureBytes = lightBytes + sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
+  return { environment, surface, lightBytes, textureBytes }
+}
