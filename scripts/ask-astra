@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Optional, user-invoked Codex CLI review. No service, hooks, installer or stored credentials.
+set -euo pipefail
+usage() {
+  printf '%s\n' 'Usage: scripts/ask-astra [--print] "Review question" [approved-game-render.png ...]' \
+    'Use approved project data only. --print produces a portable question without contacting a service.' \
+    'A live call opens a fresh read-only review. Set ALEJANDRIA_REVIEW_MODEL to select another available model.'
+}
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
+export_only=false
+if [[ ${1:-} == --print ]]; then export_only=true; shift; fi
+if [[ -z ${1:-} ]]; then usage >&2; exit 2; fi
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+question="$1"
+shift
+model="${ALEJANDRIA_REVIEW_MODEL:-gpt-6.3-astra}"
+images=()
+for file in "$@"; do
+  case "$file" in
+    *.png|*.jpg|*.jpeg|*.webp) ;;
+    *) printf '%s\n' 'Attach only approved PNG, JPEG or WebP game captures.' >&2; exit 2 ;;
+  esac
+  [[ -f "$file" && -r "$file" ]] || { printf '%s\n' 'Cannot read a selected capture.' >&2; exit 2; }
+  if [[ "$file" != /* ]]; then file="$PWD/$file"; fi
+  images+=(--image "$file")
+done
+cd "$root"
+revision=$(git rev-parse HEAD)
+scope="The tracked checkout is clean at the time of the request."
+if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+  scope="This checkout has local changes. The link identifies only the base commit. Verify you have the matching worktree, approved patch or captures before assessing those changes."
+fi
+if [[ "$export_only" == true ]]; then
+  command_line=(cat)
+  if (( ${#images[@]} )); then echo 'Attach the approved images separately.' >&2; fi
+else
+  command -v codex >/dev/null || { echo 'Codex CLI unavailable. Retry with --print for a portable review question.' >&2; exit 127; }
+  printf 'Requesting a fresh %s review at %s\n' "$model" "$revision" >&2
+  command_line=(codex exec --ephemeral --sandbox read-only --model "$model" ${images[@]+"${images[@]}"} -)
+fi
+"${command_line[@]}" <<EOF
+Independently review irivelez/immersive-3d based on revision $revision. Confirm what version and evidence you can access.
+https://github.com/irivelez/immersive-3d/tree/$revision
+$scope
+Answer only the review question. Do not edit files, request another review, install,
+publish, contact other services, read secrets, or run the production prompt.
+Report what you could actually inspect. Cite a file and line or a visible region,
+give a falsifiable retest, and state uncertainties. Stills cannot establish motion.
+Do not infer human approval or real-device performance.
+
+$question
+EOF
