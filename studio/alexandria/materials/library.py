@@ -122,7 +122,7 @@ RECIPES = {
 
 def build(material, name, colour, roughness, metallic, scans_allowed=True):
     g = G(material)
-    if name == "clay":
+    if name in ("clay", "ink"):                            # ink: thin strokes, nothing to weather
         return simple(g, colour, roughness, metallic)
     special = {"bronze": bronze, "bronze_patina": bronze, "papyrus": papyrus, "papyrus_aged": papyrus,
                "sea_water": sea_water, "flame": flame}
@@ -404,10 +404,6 @@ def papyrus(g, name, colour, roughness):
     blotch = g.madd(g.noise(vec, 18.0, detail=4.0), 0.24, 0.88)
     base = g.vscale(target, g.mul(g.mul(fibre, shade), blotch))
     base = g.vlerp(base, g.vmul(base, (0.72, 0.64, 0.55)), old)
-    # Darker, handled ends. A roll lies along its object X (props/rolls.py), so its ends face
-    # along X; the wound layers there are modelled, and ambient occlusion shades their grooves.
-    end = g.smooth(0.7, 0.95, g.math('ABSOLUTE', g.split(g.texcoord().outputs["Normal"])[0]))
-    base = g.vlerp(base, g.vmul(base, (0.8, 0.76, 0.7)), end)
     occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
     base = g.vscale(base, g.madd(occl, -0.5, 1.0))
     bsdf = g.node("ShaderNodeBsdfPrincipled")
