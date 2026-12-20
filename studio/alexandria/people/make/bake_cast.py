@@ -3,6 +3,15 @@
     $BLENDER --background --factory-startup --python studio/alexandria/people/make/bake_cast.py -- \
         --out $OUT --version v1 [--only reader,walker] [--no-library]
 
+The cast can be baked in parts, in parallel jobs on one pod, and joined (a part listed earlier
+wins when two parts hold the same figure):
+    ... bake_cast.py -- --out $OUT --part a --only reader,walker,talker_a,talker_b,looker
+    ... bake_cast.py -- --out $OUT --part b --only priest,reacher,woman,seated,kneeler
+    ... bake_cast.py -- --out $OUT --merge a,b --version v5
+Parts live in studio/.cache/people/parts/ (the pod's shared cache). Publish the library as a
+new file on the orphan branch studio-assets and pin its name and SHA-256 in people/cast.py.
+To render a fresh bake before publishing it: build.py ... --set people_library=$OUT/cast-v5.blend
+
 For every figure in figures.CAST:
   1. MPFB2 builds a MakeHuman body from macro settings (gender, age, build, ancestry) and
      adds its game-engine skeleton.

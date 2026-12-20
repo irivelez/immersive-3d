@@ -18,8 +18,12 @@ Dress, by what we know (evidence), what we borrow (analogy) and what we chose (i
   kilt      evidence for Egyptian dress: the linen shendyt and the long priest's kilt, bare
             torso, shaved heads (temple reliefs, Ptolemaic period). That Egyptian priests and
             scribes worked in the Mouseion is analogy (the Ptolemies employed both traditions).
-  hair      invention at these distances: short caps, beards on the older men, a bun on the
-            woman, none on the priest.
+  dress     the woman's ankle-length one-shoulder dress clasped on the right shoulder is the
+            reader of the original build (docs/production/DIRECTION.md): a peplos-like wool
+            dress is evidence for Greek women; one shoulder bare and the lapis colour are
+            invention kept for continuity.
+  hair      invention at these distances: short caps, short beards that follow the jaw on the
+            older men, loose dark hair on the woman, none on the priest.
 """
 import math
 
