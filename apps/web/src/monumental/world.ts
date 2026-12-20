@@ -93,8 +93,9 @@ export function createWorld(d:Dimensions = D) {
   const halfCourt = approach.forecourt.width / 2
 
   const boxes:Box[] = []
+  // Corners may come in either order; a box with no volume is skipped.
   const add = (name:string, tone:Tone, x0:number, x1:number, y0:number, y1:number, z0:number, z1:number, solid=false) => {
-    if (z1 - z0 <= 1e-9 || x1 - x0 <= 1e-9 || y1 - y0 <= 1e-9) return
+    if (z1 - z0 <= 1e-9 || abs(x1 - x0) <= 1e-9 || abs(y1 - y0) <= 1e-9) return
     boxes.push({ name, tone, solid, x0:min(x0,x1), x1:max(x0,x1), y0:min(y0,y1), y1:max(y0,y1), z0, z1 })
   }
   const pair = (name:string, tone:Tone, a:number, b:number, y0:number, y1:number, z0:number, z1:number, solid=false) => {
@@ -202,10 +203,16 @@ export function createWorld(d:Dimensions = D) {
     const x0 = x - cl.pier_depth / 2, x1 = x + cl.pier_depth / 2
     add('clerestory', 'stone', x0, x1, 0, length, ent.top, cl.sill)
     add('clerestory', 'stone', x0, x1, -t, length + t, cl.head, roofTop)
-    for (let k = 0; k <= hall.bays; k++) {
-      const y0 = k === 0 ? 0 : (k - 0.5) * hall.bay + cl.opening_width / 2
-      const y1 = k === hall.bays ? length : (k + 0.5) * hall.bay - cl.opening_width / 2
-      add('clerestory pier', 'stone', x0, x1, y0, y1, cl.sill, cl.head)
+    // The outer half of each pier holds the opening's width; the inner half
+    // is cut back by the reveal splay, a stepped stand-in for the slope.
+    const mid = x, inward = side > 0 ? x0 : x1, outward = side > 0 ? x1 : x0
+    for (const [name, a, b, open] of [
+      ['clerestory pier', mid, outward, cl.opening_width],
+      ['clerestory reveal', inward, mid, cl.opening_width + 2 * cl.reveal_splay],
+    ] as const) for (let k = 0; k <= hall.bays; k++) {
+      const y0 = k === 0 ? 0 : (k - 0.5) * hall.bay + open / 2
+      const y1 = k === hall.bays ? length : (k + 0.5) * hall.bay - open / 2
+      add(name, 'stone', a, b, y0, y1, cl.sill, cl.head)
     }
     // Aisle roof from the clerestory wall to the outer wall.
     add('aisle roof', 'timber', side * (nave - cl.pier_depth / 2), side * outer, 0, length, hall.aisle.clear_height, hall.aisle.clear_height + 0.6)

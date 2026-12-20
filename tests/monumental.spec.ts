@@ -55,21 +55,28 @@ test('the hall is built to dimensions.json', () => {
     close(b.z1, hall.entablature.top)
   }
   close(Math.min(...named('ceiling beam').map(b => b.z0)), hall.ceiling.clear_height)
-  // Thirty clerestory openings a side: the gaps between the piers.
+  // Thirty clerestory openings a side: the gaps between the piers, splayed
+  // on the inner half of the wall.
   const cl = hall.clerestory
-  for (const side of [-1, 1]) {
-    const piers = named('clerestory pier').filter(b => Math.sign(b.x0 + b.x1) === side).sort((a, b) => a.y0 - b.y0)
+  for (const side of [-1, 1]) for (const [name, width] of [
+    ['clerestory pier', cl.opening_width], ['clerestory reveal', cl.opening_width + 2 * cl.reveal_splay],
+  ] as const) {
+    const piers = named(name).filter(b => Math.sign(b.x0 + b.x1) === side).sort((a, b) => a.y0 - b.y0)
     const gaps = piers.slice(1).map((b, i) => [piers[i]!.y1, b.y0] as const)
     expect(gaps).toHaveLength(hall.bays)
     gaps.forEach(([y0, y1], k) => {
-      close(y1 - y0, cl.opening_width)
+      close(y1 - y0, width)
       close((y0 + y1) / 2, (k + 0.5) * hall.bay)
     })
     for (const p of piers) { close(p.z0, cl.sill); close(p.z1, cl.head) }
+    close(Math.max(...piers.map(p => Math.abs(p.x0) > Math.abs(p.x1) ? Math.abs(p.x0) : Math.abs(p.x1))) - Math.min(...piers.map(p => Math.min(Math.abs(p.x0), Math.abs(p.x1)))), cl.pier_depth / 2)
   }
   // Galleries at their levels along both aisle walls.
-  const levels = [...new Set(named('gallery').map(b => b.z1))].sort((a, b) => a - b)
-  expect(levels).toEqual(hall.aisle.gallery_levels)
+  for (const side of [-1, 1]) {
+    const galleries = named('gallery').filter(b => Math.sign(b.x0 + b.x1) === side)
+    expect(galleries.map(b => b.z1).sort((a, b) => a - b)).toEqual(hall.aisle.gallery_levels)
+    for (const b of galleries) close(b.x1 - b.x0, hall.aisle.gallery_depth)
+  }
   // Aisle walls: inner faces 8.5 m beyond the nave column axes.
   const walls = named('aisle wall')
   expect(walls.map(b => Math.min(Math.abs(b.x0), Math.abs(b.x1))).every(x => Math.abs(x - inner) < 1e-9)).toBe(true)
