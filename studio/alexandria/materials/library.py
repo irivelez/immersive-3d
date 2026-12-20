@@ -44,13 +44,17 @@ RECIPES = {
     # walls: dressed limestone, tight Greek joints (anathyrosis) read by the worn arris, not by mortar
     # Dressed faces: the boulder scan's relief reads as crumpled foil under grazing clerestory
     # light, so it gives colour only; the tooling bump stands in for a dressed surface.
-    "limestone_ashlar": dict(target=(0.36, 0.33, 0.28), rough=0.8, asset="rock_boulder_dry", contrast=0.22,
-                             chroma=0.15, relief=0.0, joints="ashlar", breakup=True, grime=0.4,
-                             floor_grime=0.2, dust=0.4, macro=0.04, objvar=0.03, blockvar=0.07,
-                             blockhue=0.025, joint_dark=0.82, jitter=0.002, bedding=0.015, normal=0.0,
-                             tooling=0.0015),
-    "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
-                            relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
+    # Block to block +/-4 % with no hue shift, a 5 mm hairline joint barely darker, no arris
+    # shadow and short-range grime, so that from 20 m a wall reads as one surface with a fine
+    # grid (Didyma), not as tiles.
+    "limestone_ashlar": dict(target=(0.37, 0.335, 0.28), rough=0.8, asset="rock_boulder_dry", contrast=0.12,
+                             chroma=0.1, relief=0.0, joints="ashlar", breakup=True, grime=0.25,
+                             grime_dist=0.15, floor_grime=0.15, dust=0.35, macro=0.05, objvar=0.02,
+                             blockvar=0.04, blockhue=0.004, blockrough=0.03, joint_dark=0.9, jitter=0.001,
+                             bedding=0.008, normal=0.0, tooling=0.0015),
+    "limestone_rough": dict(target=(0.37, 0.31, 0.23), rough=0.86, asset="rock_boulder_dry", contrast=0.6,
+                            relief=0.005, breakup=True, grime=0.3, grime_dist=0.2, floor_grime=0.2, dust=0.45,
+                            macro=0.06, objvar=0.035, normal=0.35),
     # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
     "paving_marble": dict(target=(0.275, 0.24, 0.20), rough=0.54, rough_var=0.04, asset="marble014", tile=2.4,
                           chroma=0.35, contrast=0.9, relief=0.0003, joints="paving", breakup=True,
@@ -59,10 +63,11 @@ RECIPES = {
                           stains=0.1, normal=0.0, vast=0.12, batches=0.06, aisle_dark=0.1, blockrough=0.06),
     "paving_limestone": dict(target=(0.36, 0.31, 0.24), rough=0.8, asset="rock_boulder_dry", contrast=0.6,
                              relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
-                             macro=0.1, bevel=None, normal=0.25, vast=0.1, batches=0.05),
+                             macro=0.08, bevel=None, normal=0.25, vast=0.1, batches=0.05, blockvar=0.05,
+                             blockhue=0.01),
     # Aswan rose granite: pink feldspar, grey quartz, black mica, crystals of 1 to 3 cm (procedural)
-    "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.3, grain=38.0, relief=0.0002, grime=0.3, dust=0.25,
-                        minerals=((0.02, 0.016, 0.014, 0.17), (0.13, 0.12, 0.12, 0.29), (0.29, 0.12, 0.09, 1.0))),
+    "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.32, grain=22.0, relief=0.0002, grime=0.3, dust=0.25,
+                        minerals=((0.02, 0.016, 0.014, 0.11), (0.15, 0.14, 0.135, 0.27), (0.27, 0.115, 0.085, 1.0))),
     "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.34, grain=45.0, relief=0.0002, grime=0.25, dust=0.3,
                          minerals=((0.015, 0.015, 0.015, 0.3), (0.08, 0.08, 0.085, 0.4), (0.17, 0.17, 0.165, 1.0))),
     # Also the honed bands of the hall floor (#14): tile to tile +/-8 %, a soft sheen like the slabs.
@@ -179,9 +184,9 @@ def joints(g, spec):
         u = g.madd(odd, ASHLAR.block_length * 0.5, u)
         block = g.floor(g.mul(u, 1.0 / ASHLAR.block_length))
         d = g.math('MINIMUM', g.edge(u, ASHLAR.block_length), g.edge(z, ASHLAR.course_height))
-        half = ASHLAR.joint / 2
+        half = min(ASHLAR.joint, 0.005) / 2               # a hairline
         rb = g.white(g.join(course, block, g.mul(across, 3.0)))
-        arris = ASHLAR.bevel
+        arris = 0.004
     else:                                                  # paving slabs on the shared module
         sx = g.add(x, PAVING.slab / 2)                     # a slab is centred on the axis
         d = g.math('MINIMUM', g.edge(sx, PAVING.slab), g.edge(y, PAVING.slab))
@@ -192,10 +197,8 @@ def joints(g, spec):
         wobble = g.noise(g.world(), 9.0, detail=3.0)
         d = g.math('MAXIMUM', g.madd(g.sub(wobble, 0.5), 2.0 * spec["jitter"], d), 0.0)
     mask = g.sub(1.0, g.smooth(half, half + 0.0015, d))
-    depth = 0.006 if kind == "ashlar" else 0.003
+    depth = 0.0015 if kind == "ashlar" else 0.003
     height = g.mul(g.smooth(half, half + arris, d), depth)  # worn arris rolling into the joint
-    if kind == "ashlar":                                   # faces dressed slightly proud of their edges
-        height = g.add(height, g.mul(g.smooth(half, 0.25, d), 0.002))
     # Faces tagged with `ax_random` belong to blocks a module modelled itself: they have real
     # joints, so draw none, and take each block's variation from its own random value.
     fr = g.face_random()
