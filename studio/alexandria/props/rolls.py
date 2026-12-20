@@ -32,7 +32,9 @@ def _material_list():
     return [materials.get(name) for name in SLOTS]
 
 
-def _mesh(name, verts, faces, mats, smooth=40.0):
+def _mesh(name, verts, faces, mats, smooth=40.0, tones=None):
+    """`tones`: one value in 0..1 per face, written as the face attribute `ax_random` so that
+    every roll in a merged pile takes its own shade from the material library."""
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.validate(clean_customdata=False)
@@ -43,6 +45,9 @@ def _mesh(name, verts, faces, mats, smooth=40.0):
     bm.free()
     for material in _material_list():
         mesh.materials.append(material)
+    if tones is not None and len(mesh.polygons) == len(tones):
+        attr = mesh.attributes.new("ax_random", "FLOAT", "FACE")
+        attr.data.foreach_set("value", tones)
     if len(mesh.polygons):
         mesh.polygons.foreach_set("material_index", mats[:len(mesh.polygons)])
         mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
@@ -58,7 +63,8 @@ class Builder:
     """Collects vertices and faces with a material index per face."""
 
     def __init__(self):
-        self.verts, self.faces, self.mats = [], [], []
+        self.verts, self.faces, self.mats, self.tones = [], [], [], []
+        self.tone = 0.0          # the shade of the roll being built, 0..1
 
     def v(self, p):
         self.verts.append(tuple(p))
@@ -73,16 +79,19 @@ class Builder:
             k = (j + 1) % n
             self.faces.append((a[j], a[k], b[k], b[j]))
             self.mats.append(mat)
+            self.tones.append(self.tone)
 
     def fan(self, ring, centre, mat):
         n = len(ring)
         for j in range(n):
             self.faces.append((ring[j], ring[(j + 1) % n], centre))
             self.mats.append(mat)
+            self.tones.append(self.tone)
 
     def quad(self, a, b, c, d, mat):
         self.faces.append((a, b, c, d))
         self.mats.append(mat)
+        self.tones.append(self.tone)
 
 
 def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=None):
@@ -328,8 +337,9 @@ def pile_meshes(specs, piles, seed):
         for y, z, r in circles:
             spec = rng.choice(tagged if (z - r > 0.06 and rng.random() < 0.16) else plain)
             p = _protrusion(rng)
+            b.tone = rng.random()
             roll_into(b, spec, "lo", at=(p, y, z), radius=r, end_only=0.16)
-        meshes.append(_mesh(f"pile_lo_{i:03d}", b.verts, b.faces, b.mats, smooth=50.0))
+        meshes.append(_mesh(f"pile_lo_{i:03d}", b.verts, b.faces, b.mats, smooth=50.0, tones=b.tones))
     return meshes
 
 
