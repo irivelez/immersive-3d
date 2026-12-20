@@ -88,7 +88,8 @@ CAST = {
                                ("neck_01", 'X', 7.0), ("head", 'X', 11.0), ("head", 'Z', -4.0)],
             "ik": dict(STAND_R, lowerarm_l=(0.205, -0.25, 1.11), lowerarm_r=(-0.215, -0.26, 1.12)),
         },
-        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_blue", "drape": "hips"})],
+        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_blue", "drape": "hips",
+                                                             "below_knee": 0.28})],
         "props": ["roll_open"],
         "note": "Greek scholar reading an open roll; long chiton, blue himation.",
     },
@@ -118,7 +119,8 @@ CAST = {
             "rot": CONTRA_L + [("spine_02", 'X', 2.0), ("neck_01", 'X', 4.0), ("head", 'Z', 6.0), ("head", 'X', 3.0)],
             "ik": dict(STAND_L, lowerarm_r=(-0.25, -0.30, 1.13), lowerarm_l=(0.21, -0.03, 0.86)),
         },
-        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_red", "wrap": ("l",)})],
+        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_red", "wrap": ("l",),
+                                                             "below_knee": 0.27})],
         "props": [],
         "note": "Older scholar speaking, right hand open; long chiton, red himation.",
     },
@@ -128,11 +130,12 @@ CAST = {
         "pose": {
             "pelvis": (-0.02, 0.0, -0.012),
             "rot": CONTRA_R + [("spine_02", 'X', 3.0), ("neck_01", 'X', 6.0), ("head", 'Y', 5.0), ("head", 'X', 4.0)],
-            "ik": dict(STAND_R, lowerarm_l=(0.07, -0.18, 0.94), lowerarm_r=(-0.07, -0.19, 0.96)),
+            "ik": dict(STAND_R, lowerarm_l=(0.21, -0.02, 0.88), lowerarm_r=(-0.28, -0.05, 0.90)),
         },
-        "dress": [("chiton", {"long": True}), ("himation", {"material": "linen", "wrap": ("l", "r")})],
+        "dress": [("chiton", {"long": True}), ("himation", {"material": "linen", "wrap": ("l",),
+                                                             "below_knee": 0.27})],
         "props": [],
-        "note": "Scholar listening, hands together; long chiton, undyed himation.",
+        "note": "Scholar listening, his left arm in the mantle; long chiton, undyed himation.",
     },
     # Standing still, head tilted back, looking up at the ceiling.
     "looker": {
@@ -254,8 +257,8 @@ def garment(kind, s, bones, coords, region, is_body):
     arm_x = (abs(tail("clavicle_l").x) + abs(tail("clavicle_r").x)) / 2
     # Blender's cloth mass is per vertex: about 0.4 kg of linen and 1.2 kg of wool spread over
     # 3 to 4 thousand vertices. Heavier settings stretch the cloth onto the floor.
-    linen = dict(mass=0.02, tension=40.0, bending=0.6, air=2.0, quality=8, self=True)
-    wool = dict(mass=0.035, tension=45.0, bending=2.0, air=2.0, quality=8, self=True)
+    linen = dict(mass=0.02, tension=40.0, bending=1.5, air=10.0, quality=8, self=True)
+    wool = dict(mass=0.035, tension=45.0, bending=2.0, air=10.0, quality=8, self=True)
     hands = set(FINGERS_L) | set(FINGERS_R) | {"hand_l", "hand_r"}
     if kind == "chiton":
         hem = ankle + 0.14 if s.get("long", True) else knee + 0.05
@@ -317,7 +320,7 @@ def garment(kind, s, bones, coords, region, is_body):
                  pin_upper_edge=lambda z, th: 1.0, upper_regions=upper,
                  lower_regions=torso | {"thigh_l", "thigh_r", "calf_l", "calf_r"} | wrap,
                  material=s.get("material", "wool_blue"), around=88, dz=0.025, cloth=wool,
-                 cut_regions=free - wrap, cut_radius=0.04, cut_props=True)
+                 cut_regions=free - wrap, cut_radius=0.03, cut_props=True)
         if s.get("dress"):                     # belted, so it has a waist
             g.update(belt=waist + s.get("belt_lift", 0.0), belt_pin=True)
         return g

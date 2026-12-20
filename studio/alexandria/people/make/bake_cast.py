@@ -620,7 +620,7 @@ def simulate(obj, cloth, frames):
     c.use_self_collision = cloth.get("self", False)
     if c.use_self_collision:
         c.self_distance_min = 0.004
-        c.self_friction = 5.0
+        c.self_friction = 2.0
     mod.point_cache.frame_start = 1
     mod.point_cache.frame_end = frames
     t0 = time.time()

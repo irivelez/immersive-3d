@@ -74,7 +74,7 @@ REVEAL = [
                                                  # at y 38, head turned to his left
     ("woman", 3.0, 74.2, FLOOR, 350),            # 70 m: the lapis reader walking from shade into the
                                                  # pool at y 75.8
-    ("talker_b", 4.6, 76.2, FLOOR, 205),         # 72 m: standing in that pool
+    ("reader", 4.6, 76.2, FLOOR, 215, {"wool_blue": "linen"}),   # 72 m: reading in that pool
     ("walker", -2.6, 104.0, FLOOR, 178),         # the far hall
     ("priest", -3.0, 128.0, FLOOR, 20),
     ("talker_a", PARAPET, 92.0, G1, 268),        # at the gallery parapets
@@ -113,7 +113,7 @@ SHOTS = {
     ],
     "S4_threshold": [
         ("walker", -0.95, 7.6, FLOOR, 8),        # two silhouettes inside the door
-        ("talker_b", 1.35, 10.8, FLOOR, 356),
+        ("looker", 1.35, 10.8, FLOOR, 356),
     ] + REVEAL,
     "S5_reveal": REVEAL,
     "S6_looking_up": LOOKING_UP,
