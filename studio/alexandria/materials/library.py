@@ -36,10 +36,10 @@ RECIPES = {
     # stone
     # columns: fine white marble, faint grey veins, honed rather than polished, drum to drum tone
     "marble_white": dict(target=(0.585, 0.55, 0.50), rough=0.38, rough_var=0.06, asset="marble021",
-                         tile=2.2, chroma=0.5, contrast=1.5, relief=0.0004, joints="drums", grime=0.65,
+                         tile=3.2, chroma=0.4, contrast=0.7, relief=0.0004, joints="drums", grime=0.65,
                          grime_dist=0.5, grime_tint=(0.30, 0.27, 0.23), floor_grime=0.14, dust=0.55,
                          sss=0.08, objvar=0.035, macro=0.05, blockvar=0.05, blockhue=0.02, normal=0.0,
-                         veins=0.16),
+                         veins=0.22),
     # walls: dressed limestone, tight Greek joints (anathyrosis) read by the worn arris, not by mortar
     "limestone_ashlar": dict(target=(0.36, 0.33, 0.28), rough=0.8, asset="rock_boulder_dry", contrast=0.22,
                              chroma=0.15, relief=0.0015, joints="ashlar", breakup=True, grime=0.4,
@@ -52,7 +52,7 @@ RECIPES = {
                           chroma=0.35, contrast=0.9, relief=0.0003, joints="paving", breakup=True,
                           grime=0.3, grime_dist=0.5, dust=0.5, dust_where="edges", polish=0.6, macro=0.08,
                           bevel=None, blockvar=0.13, blockhue=0.05, joint_dark=0.5, jitter=0.0015, odd=0.1,
-                          stains=0.12, normal=0.0, vast=0.12, batches=0.06, aisle_dark=0.1),
+                          stains=0.12, normal=0.0, vast=0.17, batches=0.08, aisle_dark=0.1),
     "paving_limestone": dict(target=(0.36, 0.31, 0.24), rough=0.8, asset="rock_boulder_dry", contrast=0.6,
                              relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
                              macro=0.1, bevel=None, normal=0.25, vast=0.1, batches=0.05),
@@ -64,16 +64,18 @@ RECIPES = {
     "basalt_black": dict(target=(0.065, 0.065, 0.068), rough=0.42, grain=30.0, grain_amp=0.35,
                          relief=0.0006, grime=0.2, dust=0.35),
     "alabaster": dict(target=(0.50, 0.44, 0.34), rough=0.3, asset="travertine009", chroma=0.8,
-                      relief=0.0004, sss=0.25, sss_radius=(1.0, 0.85, 0.6), sss_scale=0.02, grime=0.3, dust=0.25),
+                      relief=0.0004, sss=0.25, sss_radius=(1.0, 0.85, 0.6), sss_scale=0.02, grime=0.3, dust=0.25,
+                      normal=0.0),
     # plaster
     "stucco_white": dict(target=(0.58, 0.55, 0.49), rough=0.8, asset="plastered_wall", chroma=0.2,
-                         contrast=0.8, relief=0.0015, grime=0.35, floor_grime=0.2, dust=0.3, macro=0.07),
+                         contrast=0.8, relief=0.0015, grime=0.35, floor_grime=0.2, dust=0.3, macro=0.07,
+                         normal=0.35),
     "stucco_red": dict(target=(0.30, 0.05, 0.035), rough=0.7, asset="plastered_wall", chroma=0.0,
-                       contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
+                       contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25, normal=0.35),
     "stucco_ochre": dict(target=(0.50, 0.32, 0.10), rough=0.72, asset="plastered_wall", chroma=0.0,
-                         contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
+                         contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25, normal=0.35),
     "stucco_blue": dict(target=(0.06, 0.16, 0.32), rough=0.72, asset="plastered_wall", chroma=0.0,
-                        contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
+                        contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25, normal=0.35),
     # wood: one oak scan, re-toned; cedar aged and slightly faded
     "cedar": dict(target=(0.125, 0.08, 0.055), rough=0.66, rough_var=0.06, asset="oak_veneer_01", tile=1.6,
                   chroma=0.25, contrast=0.8, relief=0.0008, grime=0.45, grime_dist=0.8, dust=0.4, macro=0.1,
@@ -364,8 +366,12 @@ def bronze(g, name, colour, roughness):
     green = g.vlerp((0.05, 0.08, 0.06), (0.12, 0.22, 0.17), g.noise(vec, 9.0, detail=3.0))
     occl = g.smooth(0.05, 0.7, g.sub(1.0, g.ao(0.3)))
     up = g.smooth(0.5, 0.95, g.split(g.normal())[2])
-    # dark oxide over most of it; bright metal only where hands and cloths wear it
-    worn = g.smooth(0.58, 0.7, g.noise(vec, 1.6, detail=5.0, rough=0.6))
+    # Dark oxide over most of it; bright metal only on arrises and raised parts that hands,
+    # cloths and keys rub. Edges: where a bevelled normal leaves the true one.
+    edge = g.smooth(0.01, 0.1, g.sub(1.0, g.vmath('DOT_PRODUCT', g.bevel(0.004, samples=8), g.normal())))
+    rub = g.smooth(0.4, 0.7, g.noise(vec, 7.0, detail=5.0, rough=0.6))      # broken, not a clean line
+    sheen = g.mul(g.smooth(0.55, 0.8, g.noise(vec, 1.1, detail=3.0)), 0.3)  # oiled, faintly lighter
+    worn = g.math('MAXIMUM', g.mul(edge, rub), sheen)
     oxidised = g.sub(1.0, g.mul(worn, 0.0 if heavy else 1.0))
     verdigris = g.smooth(0.5, 0.75, g.add(g.mul(g.noise(vec, 3.0, detail=6.0), 0.6),
                                           g.add(g.mul(occl, 0.5), g.mul(up, 0.2 if heavy else 0.1))))
