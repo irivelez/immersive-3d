@@ -241,6 +241,16 @@
       "Strabo, Geography 17.1.6, 17.1.8 and 17.1.10, Greek, ed. A. Meineke (Leipzig: Teubner 1877), on Perseus",
       "Critical Greek text. 17.1.6: a tower of white stone with many storeys, dedicated by Sostratus of Cnidus, with no height. 17.1.8: the Museum has a peripatos, an exedra and a large house for the common meal of its scholars, and a priest. 17.1.10: the Gymnasium's stoas longer than a stadium; the Sarapeion and other old precincts somewhat abandoned.",
       "https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.01.0197:book=17:chapter=1:section=8"
+    ],
+    "P6": [
+      "Suda, phi 114 (Pharos), Suda On Line, translated by D. Whitehead from Adler's edition",
+      "The Pharos at Alexandria, set up by Sostratos of Knidos when Ptolemy was king of Egypt, at the time Pyrrhus took power in Epirus. The translators' note dates this to the 290s, under Ptolemy I, and says modern scholars think Ptolemy I began the tower and his son finished it about twenty years later.",
+      "https://www.cs.uky.edu/~raphael/sol/sol-entries/phi/114"
+    ],
+    "P7": [
+      "Jerome, Chronicle (Eusebius' Chronicle in Latin), translated by R. Pearse and others, on ToposText",
+      "At the accession of Ptolemy II Philadelphus, dated 284 BCE in this edition: Sostratus of Cnidus built the Pharos at Alexandria. Read in translation, not in Helm's Latin.",
+      "https://topostext.org/work/530"
     ]
   },
   "records": [
@@ -360,9 +370,11 @@
         "G1",
         "P2",
         "P3",
-        "P4"
+        "P4",
+        "P6",
+        "P7"
       ],
-      "basis": "Strabo describes a tower of white marble with many storeys on a rock at the end of the island, dedicated by Sostratus of Cnidus, a friend of the kings, for the safety of sailors (17.1.6). Pliny says a king built it at the harbour entrance, that it was said to have cost 800 talents, that the architect Sostratus was allowed to put his name on it, and that its fires warned ships at night (Natural History 36.83). Ancient chronographers date it under the first two Ptolemies, and modern summaries put its completion under Ptolemy II (280-247 BCE), so it stood by c. 240 BCE.",
+      "basis": "Strabo describes a tower of white marble with many storeys on a rock at the end of the island, dedicated by Sostratus of Cnidus, a friend of the kings, for the safety of sailors (17.1.6). Pliny says a king built it at the harbour entrance, that it was said to have cost 800 talents, that the architect Sostratus was allowed to put his name on it, and that its fires warned ships at night (Natural History 36.83). The Suda sets its building in the years when Pyrrhus took power in Epirus, in the 290s BCE, and Jerome's version of Eusebius' Chronicle at the start of Ptolemy II's reign; modern summaries put its completion under Ptolemy II (280-247 BCE), so it stood by c. 240 BCE.",
       "limit": "Neither Strabo nor Pliny gives a height. Jones's note to Strabo cites later claims of 306 fathoms (Stephanus of Byzantium) and of visibility at 300 stadia (Josephus); we do not treat either as a measurement. The modern estimates come from medieval Arab descriptions: at least 100 m, or 103 to 118 m on a square base of about 30 m (McKenzie 2011, as cited by Wikipedia). These are modern estimates, not ancient measurements, and the medieval figures themselves vary: al-Idrisi reckoned 300 cubits, given as 162 m. We could not confirm the 140 m upper figure in our brief: the only summary we found that gives it, World History Encyclopedia, refused automated access. The three-tier form also comes from those later descriptions and from Roman-era coins.",
       "invented": "Our tower is 110 m high on a 30 m base, 1,500 m from the quay at a bearing of 315 degrees. Its tiers, finish, statue and fire in the morning light are our design.",
       "allowed": [
