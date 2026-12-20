@@ -69,6 +69,23 @@ def porch_edge(at):
     return at.steps_foot + round(ap.podium_height / ap.step_rise) * ap.step_tread
 
 
+def base_profile(z, p):
+    """An Attic base moulding for a pedestal, `p` its projection: plinth, torus, scotia, fillet."""
+    k = p / 0.3
+    return [(0.30 * k, z), (0.30 * k, z + 0.22), (0.26 * k, z + 0.24), (0.29 * k, z + 0.28), (0.30 * k, z + 0.33),
+            (0.29 * k, z + 0.38), (0.26 * k, z + 0.42), (0.15 * k, z + 0.44), (0.09 * k, z + 0.50),
+            (0.07 * k, z + 0.57), (0.06 * k, z + 0.61), (0.02 * k, z + 0.63), (0.0, z + 0.74)]
+
+
+def crown_profile(z, p):
+    """A crowning moulding, `p` its projection: cyma reversa, corona, cyma recta."""
+    k = p / 0.33
+    return [(0.0, z), (0.02 * k, z + 0.02), (0.05 * k, z + 0.06), (0.09 * k, z + 0.11), (0.14 * k, z + 0.14),
+            (0.18 * k, z + 0.16), (0.20 * k, z + 0.19), (0.20 * k, z + 0.36), (0.22 * k, z + 0.37),
+            (0.24 * k, z + 0.38), (0.27 * k, z + 0.41), (0.31 * k, z + 0.46), (0.33 * k, z + 0.52),
+            (0.33 * k, z + 0.60)]
+
+
 def run(b, x0, x1, y0, y1, z0, z1, rng, along="y", length=(1.6, 2.6), bevel=0.01, joint=0.006):
     """A course of long dressed blocks (kerbs, steps, stylobates) along one axis."""
     lo, hi = (y0, y1) if along == "y" else (x0, x1)
@@ -103,7 +120,7 @@ def gable_end(b, x0, x1, y0, y1, eave, pitch):
     """The triangular end wall under a gable."""
     xm = (x0 + x1) / 2
     ridge = eave + abs(xm - x0) * math.tan(math.radians(pitch))
-    b.block().prism([(x0, eave - 0.05), (x1, eave - 0.05), (xm, ridge - 0.1)], "y", y0, y1)
+    b.plain().prism([(x0, eave - 0.05), (x1, eave - 0.05), (xm, ridge - 0.1)], "y", y0, y1)
 
 
 def antefixes(b, x, y0, y1, z, step=0.62, height=0.34, width=0.24):
@@ -298,19 +315,20 @@ def podium(ctx, coll, at):
     body = Builder("podium", seed=22)
     for s in (-1, 1):
         xo = s * half
-        body.use(ASHLAR).block().box(s * (half - 2.0), xo, edge + 0.4, wall, g - 0.3, -0.35)
+        body.use(ASHLAR).plain().box(s * (half - 2.0), xo, edge + 0.4, wall, g - 0.3, -0.35)
         body.use(MARBLE).block().cbox(xo - s * 0.3, xo + s * 0.18, edge + 0.4, wall, -0.45, 0.0, 0.02)
         body.use(ASHLAR).block().cbox(xo - s * 0.3, xo + s * 0.25, edge + 0.4, wall, g - 0.08, g + 0.55, 0.03)
 
     # the plinths that flank the flight
     pl = ap.plinth
     for s in (-1, 1):
-        xi, xo = s * half, s * (half + pl.width)
+        x0, x1 = sorted((s * half, s * (half + pl.width)))
         ya, yb = at.steps_foot - pl.front, edge + 0.6
-        body.use(ASHLAR).block().cbox(xi, xo + s * 0.22, ya - 0.22, yb, g - 0.08, g + 0.5, 0.04)
-        body.use(GRANITE).block().cbox(xi, xo, ya, yb, g + 0.5, pl.top - 0.45, 0.05)
-        body.use(MARBLE).block().cbox(xi - s * 0.25, xo + s * 0.25, ya - 0.25, yb, pl.top - 0.45, pl.top, 0.04)
-        body.use(MARBLE).block().cbox(xi - s * 0.05, xo + s * 0.05, ya - 0.05, yb, pl.top, pl.top + 0.18, 0.03)
+        flush = (1, 0, 1, 1) if s < 0 else (0, 1, 1, 1)      # the side against the flight stays flush
+        body.use(MARBLE).block().loft(x0, x1, ya, yb, base_profile(g - 0.08, 0.3), mask=flush)
+        body.use(GRANITE).block().cbox(x0, x1, ya, yb, g + 0.66, pl.top - 0.6, 0.03)
+        body.use(MARBLE).block().loft(x0, x1, ya, yb, crown_profile(pl.top - 0.6, 0.33))
+        body.block().cbox(x0 - 0.12, x1 + 0.12, ya - 0.12, yb + 0.12, pl.top, pl.top + 0.16, 0.02)
     lib.add("podium", body.mesh(), coll)
 
 
@@ -386,14 +404,20 @@ def forecourt(ctx, coll, at):
     top_wall = eave + 0.5
     if detail:
         ashlar(st, half, half + 0.45, y_n, y_s, z_sty, top_wall, rng)
-        st.block().box(half + 0.45, half + 0.9, y_n, y_s, z_sty, top_wall)
+        st.plain().box(half + 0.45, half + 0.9, y_n, y_s, z_sty, top_wall)
     else:
-        st.block().box(half, half + 0.9, y_n, y_s, z_sty, top_wall)
+        st.plain().box(half, half + 0.9, y_n, y_s, z_sty, top_wall)
     # end walls: the court's north wall and the south walls beside the hall
-    st.block().box(13.3, half + 0.9, y_n - 0.9, y_n, g - 0.2, top_wall)
-    st.block().box(-half - 1.35, -13.3, y_n - 0.9, y_n, g - 0.2, top_wall)
+    st.plain().box(13.3, half + 0.9, y_n - 0.9, y_n, g - 0.2, top_wall)
+    st.plain().box(-half - 1.35, -13.3, y_n - 0.9, y_n, g - 0.2, top_wall)
     for s in (-1, 1):
-        st.block().box(s * fh, s * (half + 0.9 + (0.45 if s < 0 else 0.0)), y_s, y_s + 0.9, g - 0.2, top_wall + 2.0)
+        x0, x1 = sorted((s * fh, s * (half + 0.9 + (0.45 if s < 0 else 0.0))))
+        if detail:
+            ashlar(st, x0, x1, y_s, y_s + 0.45, z_sty - 0.3, top_wall + 1.4, rng, along="x")
+            st.plain().box(x0, x1, y_s + 0.45, y_s + 0.9, g - 0.2, top_wall + 1.4)
+        else:
+            st.plain().box(x0, x1, y_s, y_s + 0.9, g - 0.2, top_wall + 1.4)
+        st.plain().cbox(x0, x1, y_s - 0.22, y_s + 0.95, top_wall + 1.4, top_wall + 1.85, 0.03)
 
     # roofs, ceilings and antefixes
     st.use("terracotta")
@@ -426,26 +450,28 @@ def furniture(ctx, coll, at, g, detail):
     seg = 20 if detail else 10
     ax_, ay, length, width = 10.5, -47.0, 6.4, 3.0
     b.use(ASHLAR)
-    b.block().cbox(ax_ - width / 2 - 0.9, ax_ + width / 2 + 0.9, ay - length / 2 - 0.9, ay + length / 2 + 0.9,
+    b.plain().cbox(ax_ - width / 2 - 0.9, ax_ + width / 2 + 0.9, ay - length / 2 - 0.9, ay + length / 2 + 0.9,
                    g - 0.12, g + 0.22, 0.02)
-    b.block().cbox(ax_ - width / 2 - 0.45, ax_ + width / 2 + 0.45, ay - length / 2 - 0.45, ay + length / 2 + 0.45,
+    b.plain().cbox(ax_ - width / 2 - 0.45, ax_ + width / 2 + 0.45, ay - length / 2 - 0.45, ay + length / 2 + 0.45,
                    g + 0.22, g + 0.44, 0.02)
     b.use(MARBLE)
-    b.block().cbox(ax_ - width / 2 - 0.12, ax_ + width / 2 + 0.12, ay - length / 2 - 0.12, ay + length / 2 + 0.12,
-                   g + 0.44, g + 0.64, 0.02)
-    b.block().cbox(ax_ - width / 2, ax_ + width / 2, ay - length / 2, ay + length / 2, g + 0.64, g + 1.72, 0.015)
-    b.block().cbox(ax_ - width / 2 - 0.14, ax_ + width / 2 + 0.14, ay - length / 2 - 0.14, ay + length / 2 + 0.14,
-                   g + 1.72, g + 1.94, 0.02)
+    rect = (ax_ - width / 2, ax_ + width / 2, ay - length / 2, ay + length / 2)
+    b.block().loft(*rect, base_profile(g + 0.44, 0.16))
+    b.block().cbox(*rect, g + 0.44 + 0.74, g + 1.6, 0.015)
+    b.block().loft(*rect, crown_profile(g + 1.6, 0.2))
+    b.block().cbox(rect[0] - 0.1, rect[1] + 0.1, rect[2] - 0.1, rect[3] + 0.1, g + 2.2, g + 2.28, 0.01)
     for sy in (-1, 1):
         b.block().lathe([(0.001, -width / 2 - 0.1), (0.3, -width / 2 - 0.1), (0.33, -width / 2 + 0.12),
                          (0.27, 0.0), (0.33, width / 2 - 0.12), (0.3, width / 2 + 0.1), (0.001, width / 2 + 0.1)],
-                        seg, centre=(ax_, ay + sy * (length / 2 - 0.34), g + 1.94 + 0.3), axis="x")
+                        seg, centre=(ax_, ay + sy * (length / 2 - 0.34), g + 2.28 + 0.3), axis="x")
 
     # a bronze tripod on a stepped base, beside the altar
     tx, ty = 15.5, -40.5
-    b.use(ASHLAR).block().cbox(tx - 1.0, tx + 1.0, ty - 1.0, ty + 1.0, g - 0.1, g + 0.4, 0.02)
-    b.use(MARBLE).block().cbox(tx - 0.8, tx + 0.8, ty - 0.8, ty + 0.8, g + 0.4, g + 1.15, 0.02)
-    z = g + 1.15
+    b.use(ASHLAR).block().cbox(tx - 1.0, tx + 1.0, ty - 1.0, ty + 1.0, g - 0.1, g + 0.25, 0.02)
+    b.use(MARBLE).block().loft(tx - 0.62, tx + 0.62, ty - 0.62, ty + 0.62, base_profile(g + 0.25, 0.16))
+    b.block().cbox(tx - 0.62, tx + 0.62, ty - 0.62, ty + 0.62, g + 0.99, g + 1.25, 0.01)
+    b.block().loft(tx - 0.62, tx + 0.62, ty - 0.62, ty + 0.62, crown_profile(g + 1.25, 0.14))
+    z = g + 1.85
     b.use("bronze")
     b.block().lathe([(0.001, 1.9), (0.3, 1.93), (0.55, 2.08), (0.68, 2.3), (0.7, 2.5), (0.66, 2.62),
                      (0.72, 2.66), (0.7, 2.69), (0.62, 2.62), (0.001, 2.2)], seg + 4, centre=(tx, ty, z))
@@ -474,7 +500,7 @@ def exedra(b, cx, cy, g, detail, radius=4.2):
     """Strabo's exedra with seats (17.1.8, attested; form ours): a half-round stone bench
     with a high back, open towards the court axis (+X)."""
     seg = 28 if detail else 12
-    b.use(ASHLAR).block().cbox(cx - radius - 1.0, cx + 0.6, cy - radius - 1.0, cy + radius + 1.0, g - 0.1, g + 0.2, 0.02)
+    b.use(ASHLAR).plain().cbox(cx - radius - 1.0, cx + 0.6, cy - radius - 1.0, cy + radius + 1.0, g - 0.1, g + 0.2, 0.02)
 
     def arc(r0, r1, z0, z1, a0=-math.pi / 2, a1=math.pi / 2):
         for i in range(seg):
@@ -596,14 +622,14 @@ def walk(ctx, coll, at):
     if detail:
         ashlar(st, outer, outer + 0.45, y_n, y_s, z_sty, top_wall, rng, holes=holes)
     else:
-        st.block().box(outer, outer + 0.45, y_n, y_s, z_sty, top_wall)
+        st.plain().box(outer, outer + 0.45, y_n, y_s, z_sty, top_wall)
     cuts = [y_n] + [c for y in doors for c in (y - door_w / 2, y + door_w / 2)] + [y_s]
     for ya, yb in zip(cuts[::2], cuts[1::2]):
-        st.block().box(outer + 0.45, outer + 0.9, ya, yb, z_sty, top_wall)
+        st.plain().box(outer + 0.45, outer + 0.9, ya, yb, z_sty, top_wall)
     for y in doors:
-        st.block().box(outer + 0.45, outer + 0.9, y - door_w / 2, y + door_w / 2, z_sty + door_h, top_wall)
+        st.plain().box(outer + 0.45, outer + 0.9, y - door_w / 2, y + door_w / 2, z_sty + door_h, top_wall)
         if not detail:
-            st.block().box(outer, outer + 0.45, y - door_w / 2, y + door_w / 2, z_sty + door_h, top_wall)
+            st.plain().box(outer, outer + 0.45, y - door_w / 2, y + door_w / 2, z_sty + door_h, top_wall)
     st.use(MARBLE)
     for y in doors:
         y0, y1 = y - door_w / 2, y + door_w / 2
@@ -645,7 +671,7 @@ def walk(ctx, coll, at):
     for x0, x1 in spans:
         gable_end(st, x0, x1, y_n, y_n + 0.3, eave, pitch)
         gable_end(st, x0, x1, y_s - 0.3, y_s, eave, pitch)
-    st.block().box(ax + w / 2, outer + 0.9, y_s - 0.9, y_s, z_sty, eave)
+    st.plain().box(ax + w / 2, outer + 0.9, y_s - 0.9, y_s, z_sty, eave)
     st.use("cedar")
     zc = z_sty + col.height + e.architrave + e.frieze
     for x0, x1 in ((ax + w / 2, outer), (-ax - w / 2, -outer + w / 2)):
@@ -703,7 +729,7 @@ def beyond(ctx, coll, at):
 
     def block(x0, x1, y0, y1, h, roof="flat"):
         stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", ASHLAR, ROUGH, "stucco_ochre"))
-        b.use(stone).block().box(x0, x1, y0, y1, g - 0.5, g + h)
+        b.use(stone).plain().box(x0, x1, y0, y1, g - 0.5, g + h)
         if detail:
             openings(x0, x1, y0, y1, h, stone)
             b.use(stone)
@@ -759,7 +785,7 @@ def beyond(ctx, coll, at):
 def temple(b, cx, cy, g, detail):
     """A prostyle temple as a mass: podium, cella, front columns, pediment roof."""
     w, l, h = 18.0, 34.0, 12.0
-    b.use(ASHLAR).block().box(cx - w / 2, cx + w / 2, cy - l / 2, cy + l / 2, g - 0.3, g + 2.0)
+    b.use(ASHLAR).plain().box(cx - w / 2, cx + w / 2, cy - l / 2, cy + l / 2, g - 0.3, g + 2.0)
     b.use("stucco_white").block().box(cx - w / 2 + 2.0, cx + w / 2 - 2.0, cy - l / 2 + 6, cy + l / 2 - 1.0, g + 2.0, g + h)
     b.use(MARBLE)
     for i in range(6):

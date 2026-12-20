@@ -39,7 +39,14 @@ class Builder:
         return self
 
     def block(self, value=None):
-        self.value = self.rng.random() if value is None else value
+        """A new modelled block: its faces share one value in 0.001..1. The material
+        library draws no joints on tagged ashlar and paving faces: these have real ones."""
+        self.value = 0.001 + 0.998 * self.rng.random() if value is None else value
+        return self
+
+    def plain(self):
+        """A mass modelled without joints: untagged (0), so the library draws its own."""
+        self.value = 0.0
         return self
 
     def verts(self, points):
