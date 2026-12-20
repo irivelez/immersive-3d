@@ -1045,7 +1045,8 @@ def clerestory_wall(length, bays, bay, z0, z1, thick, sill, head, width, splay, 
             g.merge(grille, xf=lambda p, yc=yc: (p[0] + 0.5 * (xo + xr), p[1] + yc, p[2] + sill))
         if frame:
             window_frame(g, xi, yc, hw + splay, sill, head + splay, frame_mat)
-    g.box(-t, t, y_lo, y_hi, z0, z1, skip=("x0", "x1"))
+    # no bottom face: the wall stands on the cornice (coplanar faces would flicker)
+    g.box(-t, t, y_lo, y_hi, z0, z1, skip=("x0", "x1", "z0"))
     return g
 
 
