@@ -1,0 +1,417 @@
+"""How each material is built. One layered recipe serves stone, wood, plaster and cloth:
+
+    scan (or procedural grain) -> normalised to the albedo target -> per object, per block
+    and large-scale variation -> joints -> grime in recesses (AO), near the floor, dust on
+    upward faces, foot polish -> bevelled edges and bump -> Principled BSDF
+
+Metals, papyrus, water and flame have their own recipes below. Targets are linear base
+colours chosen to the director's albedo bands (luminance before variation):
+white marble 0.50-0.60, limestone 0.28-0.38, honed paving 0.20-0.28, alabaster 0.40-0.50,
+cedar 0.08-0.14, dark wood 0.05-0.10, papyrus 0.30-0.42, linen 0.45-0.55, grey granite and
+basalt 0.06-0.12. Nothing in the hall above 0.65.
+"""
+from ..config import D
+from . import scans
+from .nodes import G
+
+ASHLAR = D.kit.ashlar
+PAVING = D.kit.paving
+COLUMN = D.hall.column
+DRUM = (COLUMN.height - COLUMN.base_height - COLUMN.capital_height) / COLUMN.drums
+
+# name: recipe parameters on top of DEFAULTS. Invented values are tuned by eye on the
+# material board under the hall sun; the albedo bands come from the director.
+DEFAULTS = dict(
+    target=(0.5, 0.5, 0.5), rough=0.6, rough_var=0.08, metallic=0.0,
+    asset=None, tile=None, chroma=0.6, contrast=1.0, rough_contrast=0.6, relief=0.002,
+    grain=3.0, grain_amp=0.18, breakup=False, objvar=0.04, macro=0.06,
+    joints=None, bevel=0.004, grime=0.35, grime_dist=0.45, floor_grime=0.0, dust=0.0,
+    dust_where="up", polish=0.0, sss=0.0, sss_radius=(1.0, 0.8, 0.6), sss_scale=0.01,
+    sheen=0.0, specular=0.5, space="object",
+    blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
+    normal=0.6,
+)
+
+RECIPES = {
+    # stone
+    # columns: fine white marble, faint grey veins, honed rather than polished, drum to drum tone
+    "marble_white": dict(target=(0.585, 0.55, 0.50), rough=0.38, rough_var=0.06, asset="marble021",
+                         tile=2.2, chroma=0.5, contrast=1.5, relief=0.0006, joints="drums", grime=0.5,
+                         grime_dist=0.6, floor_grime=0.14, dust=0.35, sss=0.08, objvar=0.035, macro=0.05,
+                         blockvar=0.05, blockhue=0.02),
+    # walls: dressed limestone, tight Greek joints (anathyrosis) read by the worn arris, not by mortar
+    "limestone_ashlar": dict(target=(0.40, 0.33, 0.24), rough=0.78, asset="rock_boulder_dry", contrast=0.3,
+                             chroma=0.25, relief=0.002, joints="ashlar", breakup=True, grime=0.4,
+                             floor_grime=0.22, dust=0.45, macro=0.08, objvar=0.03, blockvar=0.11,
+                             blockhue=0.05, joint_dark=0.72, jitter=0.004, bedding=0.035, normal=0.35),
+    "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
+                            relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
+    # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
+    "paving_marble": dict(target=(0.275, 0.24, 0.20), rough=0.42, rough_var=0.06, asset="marble014", tile=2.4,
+                          chroma=0.35, contrast=0.9, relief=0.0004, joints="paving", breakup=True,
+                          grime=0.3, grime_dist=0.5, dust=0.5, dust_where="edges", polish=0.6, macro=0.08,
+                          bevel=None, blockvar=0.13, blockhue=0.05, joint_dark=0.5, jitter=0.0015, odd=0.1,
+                          stains=0.12, normal=0.3),
+    "paving_limestone": dict(target=(0.36, 0.30, 0.22), rough=0.8, asset="rock_boulder_dry", contrast=0.8,
+                             relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
+                             macro=0.1, bevel=None),
+    # Aswan rose granite: pink feldspar, grey quartz, black mica, crystals of 1 to 3 cm (procedural)
+    "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.3, grain=38.0, relief=0.0002, grime=0.3, dust=0.25,
+                        minerals=((0.02, 0.016, 0.014, 0.17), (0.13, 0.12, 0.12, 0.29), (0.29, 0.12, 0.09, 1.0))),
+    "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.34, grain=45.0, relief=0.0002, grime=0.25, dust=0.3,
+                         minerals=((0.015, 0.015, 0.015, 0.3), (0.08, 0.08, 0.085, 0.4), (0.17, 0.17, 0.165, 1.0))),
+    "basalt_black": dict(target=(0.065, 0.065, 0.068), rough=0.42, grain=30.0, grain_amp=0.35,
+                         relief=0.0006, grime=0.2, dust=0.35),
+    "alabaster": dict(target=(0.50, 0.44, 0.34), rough=0.3, asset="travertine009", chroma=0.8,
+                      relief=0.0004, sss=0.25, sss_radius=(1.0, 0.85, 0.6), sss_scale=0.02, grime=0.3, dust=0.25),
+    # plaster
+    "stucco_white": dict(target=(0.58, 0.55, 0.49), rough=0.8, asset="plastered_wall", chroma=0.2,
+                         contrast=0.8, relief=0.0015, grime=0.35, floor_grime=0.2, dust=0.3, macro=0.07),
+    "stucco_red": dict(target=(0.30, 0.05, 0.035), rough=0.7, asset="plastered_wall", chroma=0.0,
+                       contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
+    "stucco_ochre": dict(target=(0.50, 0.32, 0.10), rough=0.72, asset="plastered_wall", chroma=0.0,
+                         contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
+    "stucco_blue": dict(target=(0.06, 0.16, 0.32), rough=0.72, asset="plastered_wall", chroma=0.0,
+                        contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25),
+    # wood: one oak scan, re-toned; cedar aged and slightly faded
+    "cedar": dict(target=(0.145, 0.088, 0.055), rough=0.66, rough_var=0.06, asset="oak_veneer_01", tile=1.6,
+                  chroma=0.3, contrast=0.8, relief=0.0008, grime=0.45, grime_dist=0.8, dust=0.2, macro=0.1,
+                  objvar=0.06),
+    "wood_oak": dict(target=(0.29, 0.17, 0.09), rough=0.55, asset="oak_veneer_01", chroma=0.7, relief=0.0006,
+                     grime=0.35, dust=0.2, objvar=0.08),
+    "wood_dark": dict(target=(0.11, 0.06, 0.035), rough=0.5, asset="oak_veneer_01", tile=1.2, chroma=0.5,
+                      relief=0.0006, grime=0.35, dust=0.25, objvar=0.08),
+    # organic and cloth
+    "parchment": dict(target=(0.55, 0.45, 0.32), rough=0.7, grain=40.0, grain_amp=0.12, relief=0.0002,
+                      bevel=None, objvar=0.1, grime=0.4),
+    "leather_red": dict(target=(0.25, 0.06, 0.04), rough=0.55, grain=120.0, grain_amp=0.15, relief=0.0004,
+                        bevel=None, objvar=0.08, grime=0.4),
+    "linen": dict(target=(0.55, 0.50, 0.42), rough=0.9, grain=400.0, grain_amp=0.1, relief=0.0003,
+                  bevel=None, sheen=0.4, objvar=0.06, grime=0.3),
+    "wool_blue": dict(target=(0.07, 0.12, 0.26), rough=0.95, grain=200.0, grain_amp=0.15, relief=0.0005,
+                      bevel=None, sheen=0.8, objvar=0.06, grime=0.3),
+    "wool_red": dict(target=(0.33, 0.065, 0.045), rough=0.95, grain=200.0, grain_amp=0.15, relief=0.0005,
+                     bevel=None, sheen=0.8, objvar=0.06, grime=0.3),
+    "wool_ochre": dict(target=(0.50, 0.33, 0.10), rough=0.95, grain=200.0, grain_amp=0.15, relief=0.0005,
+                       bevel=None, sheen=0.8, objvar=0.06, grime=0.3),
+    "rope": dict(target=(0.40, 0.32, 0.20), rough=0.9, grain=150.0, grain_amp=0.25, relief=0.001,
+                 bevel=None, objvar=0.08),
+    "skin": dict(target=(0.45, 0.28, 0.19), rough=0.5, grain=200.0, grain_amp=0.05, relief=0.0001, bevel=None,
+                 sss=0.3, sss_radius=(1.0, 0.35, 0.2), sss_scale=0.005, objvar=0.2, grime=0.0),
+    "hair": dict(target=(0.03, 0.02, 0.015), rough=0.45, grain=300.0, grain_amp=0.2, bevel=None,
+                 sheen=0.3, objvar=0.3, grime=0.0),
+    "foliage": dict(target=(0.05, 0.10, 0.03), rough=0.55, grain=8.0, grain_amp=0.3, bevel=None,
+                    sss=0.15, sss_radius=(0.4, 1.0, 0.2), objvar=0.15, grime=0.3),
+    "terracotta": dict(target=(0.45, 0.20, 0.11), rough=0.75, grain=20.0, grain_amp=0.2, relief=0.0008,
+                       objvar=0.08, grime=0.4, dust=0.3),
+    "earth": dict(target=(0.25, 0.19, 0.12), rough=0.95, grain=4.0, grain_amp=0.3, relief=0.01,
+                  bevel=None, macro=0.12, space="world", grime=0.2),
+    "sand": dict(target=(0.55, 0.46, 0.33), rough=0.95, grain=6.0, grain_amp=0.15, relief=0.004,
+                 bevel=None, macro=0.08, space="world", grime=0.2),
+    "iron": dict(target=(0.10, 0.10, 0.10), rough=0.55, metallic=1.0, grain=8.0, grain_amp=0.3,
+                 relief=0.0004, grime=0.4),
+    "gold_leaf": dict(target=(0.95, 0.68, 0.30), rough=0.28, rough_var=0.1, metallic=1.0, grain=25.0,
+                      grain_amp=0.12, relief=0.0002, grime=0.3, objvar=0.02),
+}
+
+
+def build(material, name, colour, roughness, metallic, scans_allowed=True):
+    g = G(material)
+    if name == "clay":
+        return simple(g, colour, roughness, metallic)
+    special = {"bronze": bronze, "bronze_patina": bronze, "papyrus": papyrus, "papyrus_aged": papyrus,
+               "sea_water": sea_water, "flame": flame}
+    if name in special:
+        return special[name](g, name, colour, roughness)
+    spec = dict(DEFAULTS)
+    spec.update(RECIPES.get(name, dict(target=colour, rough=roughness, metallic=metallic)))
+    if not scans_allowed:
+        spec["asset"] = None
+    return layered(g, spec)
+
+
+def simple(g, colour, roughness, metallic):
+    bsdf = g.node("ShaderNodeBsdfPrincipled")
+    g.set(bsdf, "Base Color", colour)
+    g.set(bsdf, "Roughness", roughness)
+    g.set(bsdf, "Metallic", metallic)
+    g.output(bsdf.outputs[0])
+    return bsdf
+
+
+# -- shared layers ------------------------------------------------------------------------
+
+def coords(g, spec):
+    """Texture space in metres: object space moved, flipped and stretched a little per object."""
+    if spec["space"] == "world":
+        return g.world()
+    jitter = g.white(w=g.random())                        # three random numbers per object
+    offset = g.vscale(jitter, 97.0)
+    stretch = g.madd(g.random(), 0.12, 0.94)              # 0.94 .. 1.06
+    return g.vadd(g.vscale(g.obj(), stretch), offset)
+
+
+def joints(g, spec):
+    """World-space masonry: (joint mask, joint height in metres, block random vector) or None."""
+    kind = spec["joints"]
+    if not kind:
+        return None
+    x, y, z = g.split(g.world())
+    if kind == "drums":                                    # column drums, in object space
+        _, _, oz = g.split(g.obj())
+        drum = g.floor(g.mul(g.sub(oz, COLUMN.base_height), 1.0 / DRUM))
+        rb = g.white(g.join(drum, g.mul(g.random(), 7.0), 1.7))
+        return None, None, rb
+    if kind == "ashlar":
+        nx, ny, _ = g.split(g.normal())
+        across = g.math('GREATER_THAN', g.math('ABSOLUTE', nx), g.math('ABSOLUTE', ny))
+        u = g.lerp(x, y, across)                           # run of the wall: y on x-facing faces
+        course = g.floor(g.mul(z, 1.0 / ASHLAR.course_height))
+        odd = g.mul(g.fract(g.mul(course, 0.5)), 2.0)      # 0 or 1: half-bond every other course
+        u = g.madd(odd, ASHLAR.block_length * 0.5, u)
+        block = g.floor(g.mul(u, 1.0 / ASHLAR.block_length))
+        d = g.math('MINIMUM', g.edge(u, ASHLAR.block_length), g.edge(z, ASHLAR.course_height))
+        half = ASHLAR.joint / 2
+        rb = g.white(g.join(course, block, g.mul(across, 3.0)))
+        arris = ASHLAR.bevel
+    else:                                                  # paving slabs on the shared module
+        sx = g.add(x, PAVING.slab / 2)                     # a slab is centred on the axis
+        d = g.math('MINIMUM', g.edge(sx, PAVING.slab), g.edge(y, PAVING.slab))
+        half = PAVING.joint / 2
+        rb = g.white(g.join(g.floor(g.mul(sx, 1.0 / PAVING.slab)), g.floor(g.mul(y, 1.0 / PAVING.slab)), 5.0))
+        arris = 0.006
+    if spec["jitter"]:                                     # chipped, uneven arrises
+        wobble = g.noise(g.world(), 9.0, detail=3.0)
+        d = g.math('MAXIMUM', g.madd(g.sub(wobble, 0.5), 2.0 * spec["jitter"], d), 0.0)
+    mask = g.sub(1.0, g.smooth(half, half + 0.0015, d))
+    depth = 0.006 if kind == "ashlar" else 0.003
+    height = g.mul(g.smooth(half, half + arris, d), depth)  # worn arris rolling into the joint
+    return mask, height, rb
+
+
+def sample(g, spec, vec):
+    """Colour ratio around 1 (vector), roughness offset around 0, height 0..1."""
+    paths = scans.find(spec["asset"]) if spec["asset"] else None
+    if paths:
+        images = {m: scans.image(p, m == "color") for m, p in paths.items() if m in ("color", "rough", "height")}
+        st = scans.stats(spec["asset"], images)
+        tile = spec["tile"] or scans.manifest().get(spec["asset"], {}).get("real_size_m", 2.0)
+        v = g.vscale(vec, 1.0 / tile)
+
+        def take(vv):
+            return {m: g.image(img, vv) for m, img in images.items()}
+
+        a = take(v)
+        nmap = None
+        if "normal" in paths and spec["normal"]:           # scan detail as a proper normal map
+            nmap = g.triplanar_normal(scans.image(paths["normal"], False), v, spec["normal"])
+        if spec["breakup"]:                                # a second, shifted and scaled copy,
+            b = take(g.vadd(g.vscale(v, 0.73), (0.31, 0.57, 0.11)))   # blended by large noise
+            w = g.smooth(0.42, 0.58, g.noise(g.world(), 0.09, detail=1.0))
+            a = {m: (g.vlerp(a[m], b[m], w) if m == "color" else g.lerp(a[m], b[m], w)) for m in a}
+        mean = [max(c, 1e-3) for c in st["color"]]
+        rgb = g.vmath('DIVIDE', a["color"], tuple(mean))
+        lum = g.mul(g.luma(a["color"]), 1.0 / max(sum(c * w for c, w in zip(mean, (0.2126, 0.7152, 0.0722))), 1e-3))
+        ratio = g.vlerp(lum, rgb, spec["chroma"])
+        ratio = g.vadd(g.vscale(g.vmath('SUBTRACT', ratio, (1.0, 1.0, 1.0)), spec["contrast"]), (1.0, 1.0, 1.0))
+        rough = g.mul(g.sub(a["rough"], st["rough"]), spec["rough_contrast"]) if "rough" in a else 0.0
+        height = a.get("height", 0.5)
+        return ratio, rough, height, nmap
+    if spec.get("minerals"):                              # crystalline stone: one mineral per cell
+        cell = g.voronoi(vec, spec["grain"], output="Color")
+        small = g.voronoi(vec, spec["grain"] * 2.8, output="Color")
+        pick = g.lerp(g.split(cell)[0], g.split(small)[0], g.smooth(0.45, 0.55, g.noise(vec, spec["grain"] * 0.6)))
+        colour, lower = (0.0, 0.0, 0.0), 0.0
+        for r, gg, b, upper in spec["minerals"]:
+            inside = g.mul(g.math('GREATER_THAN', pick, lower - 1e-4), g.math('LESS_THAN', pick, upper))
+            colour = g.vadd(colour, g.vscale((r, gg, b), inside))
+            lower = upper
+        colour = g.vscale(colour, g.madd(g.split(cell)[1], 0.4, 0.8))
+        rough = g.mul(g.sub(g.split(small)[2], 0.5), 0.12)
+        return colour, rough, g.split(cell)[2], None
+    fine = g.noise(vec, spec["grain"], detail=6.0, rough=0.6)
+    broad = g.noise(vec, spec["grain"] * 0.08, detail=3.0)
+    amp = spec["grain_amp"]
+    ratio = g.madd(fine, amp, 1.0 - amp * 0.5)
+    ratio = g.mul(ratio, g.madd(broad, amp * 0.8, 1.0 - amp * 0.4))
+    rough = g.mul(g.sub(fine, 0.5), spec["rough_var"] * 2.0)
+    return ratio, rough, fine, None
+
+
+def layered(g, spec):
+    vec = coords(g, spec)
+    mask, jheight, rb = joints(g, spec) or (None, None, None)
+    if rb is not None:                                     # every block shows another patch
+        vec = g.vadd(vec, g.vscale(rb, 23.0))
+    ratio, rough_off, height, nmap = sample(g, spec, vec)
+
+    colour = g.vmul(ratio, spec["target"])
+    factor = g.madd(g.random(), 2.0 * spec["objvar"], 1.0 - spec["objvar"])
+    if spec["macro"]:
+        big = g.noise(g.world(), 0.11, detail=2.0)
+        factor = g.mul(factor, g.madd(big, 2.0 * spec["macro"], 1.0 - spec["macro"]))
+    rough = g.add(spec["rough"], rough_off)
+    if rb is not None:
+        bx, by, bz = g.split(rb)
+        bv, bh = spec["blockvar"], spec["blockhue"]
+        factor = g.mul(factor, g.madd(bx, 2.0 * bv, 1.0 - bv))   # block to block tone
+        colour = g.vmul(colour, g.vlerp((1.0 + bh, 1.0, 1.0 - 1.4 * bh), (1.0 - bh, 1.0, 1.0 + 1.4 * bh), by))
+        rough = g.madd(bz, 0.1, g.sub(rough, 0.05))
+        if spec["odd"]:                                    # the odd replaced slab or block, greyer
+            odd = g.smooth(1.0 - spec["odd"], 1.0 - spec["odd"] + 0.005, g.fract(g.mul(bz, 7.0)))
+            colour = g.vlerp(colour, g.vmul(colour, (0.8, 0.84, 0.9)), odd)
+    if spec["bedding"]:                                    # faint horizontal bedding in the stone
+        bed = g.wave(g.world(), 3.5, distortion=4.0, detail=4.0, direction='Z')
+        factor = g.mul(factor, g.madd(bed, 2.0 * spec["bedding"], 1.0 - spec["bedding"]))
+    if spec["stains"]:                                     # old spills and wear on a floor
+        stain = g.smooth(0.55, 0.78, g.noise(g.world(), 0.45, detail=4.0))
+        factor = g.mul(factor, g.madd(stain, -spec["stains"], 1.0))
+    colour = g.vscale(colour, factor)
+
+    nz = g.split(g.normal())[2]
+    if spec["grime"]:                                      # dirt and shade in recesses
+        occl = g.sub(1.0, g.ao(spec["grime_dist"]))
+        occl = g.smooth(0.05, 0.75, occl)
+        colour = g.vscale(colour, g.madd(occl, -0.45 * spec["grime"], 1.0))
+        rough = g.madd(occl, 0.12 * spec["grime"], rough)
+    if spec["floor_grime"]:                                # splash and scuff along the floor
+        z = g.split(g.world())[2]
+        band = g.mul(g.sub(1.0, g.smooth(0.05, 0.7, g.madd(g.noise(g.world(), 1.3), 0.35, z))),
+                     g.sub(1.0, g.smooth(0.5, 0.9, nz)))
+        colour = g.vscale(colour, g.madd(band, -spec["floor_grime"], 1.0))
+    if spec["polish"]:                                     # foot polish down the middle of the nave
+        x = g.split(g.world())[0]
+        path = g.sub(1.0, g.smooth(1.8, 5.0, g.math('ABSOLUTE', x)))
+        path = g.mul(path, g.madd(g.noise(g.world(), 0.35, detail=2.0), 0.6, 0.7))
+        rough = g.mul(rough, g.madd(path, -0.3 * spec["polish"], 1.0))
+        rough = g.madd(g.noise(g.world(), 6.0, detail=3.0), 0.08, g.sub(rough, 0.04))   # scuffs
+        colour = g.vscale(colour, g.madd(path, -0.05, 1.0))
+    if spec["dust"]:                                       # dust settles on what faces up
+        up = g.smooth(0.55, 0.95, nz)
+        if spec["dust_where"] == "edges":                  # floors: only where nobody walks
+            x = g.split(g.world())[0]
+            up = g.mul(up, g.smooth(9.0, 12.0, g.math('ABSOLUTE', x)))
+        patches = g.smooth(0.38, 0.68, g.noise(g.world(), 0.9, detail=3.0))
+        dust = g.mul(g.mul(up, patches), spec["dust"])
+        colour = g.vlerp(colour, (0.36, 0.33, 0.29), g.mul(dust, 0.55))
+        rough = g.lerp(rough, 0.92, dust)
+    if mask is not None:                                   # joints: dark and dull
+        colour = g.vlerp(colour, g.vscale(colour, spec["joint_dark"]), mask)
+        rough = g.lerp(rough, 0.95, mask)
+    colour = g.vmath('MINIMUM', g.vmath('MAXIMUM', colour, (0.0, 0.0, 0.0)), (0.8, 0.8, 0.8))
+    rough = g.math('MAXIMUM', g.clamp01(rough), 0.04)
+
+    normal = nmap
+    if spec["bevel"]:
+        normal = g.bevel(spec["bevel"], normal=normal)
+    if jheight is not None:
+        normal = g.bump(jheight, 1.0, normal)
+    if spec["relief"]:                                     # height as bump: all of the relief
+        relief = spec["relief"] * (0.35 if nmap is not None else 1.0)   # or the broad part of it
+        normal = g.bump(height, relief, normal)
+
+    bsdf = g.node("ShaderNodeBsdfPrincipled")
+    g.set(bsdf, "Base Color", colour)
+    g.set(bsdf, "Roughness", rough)
+    g.set(bsdf, "Metallic", spec["metallic"])
+    g.set(bsdf, ("Specular IOR Level", "Specular"), spec["specular"])
+    if normal is not None:
+        g.set(bsdf, "Normal", normal)
+    if spec["sss"]:
+        g.set(bsdf, ("Subsurface Weight", "Subsurface"), spec["sss"])
+        g.set(bsdf, "Subsurface Radius", spec["sss_radius"])
+        g.set(bsdf, "Subsurface Scale", spec["sss_scale"])
+    if spec["sheen"]:
+        g.set(bsdf, ("Sheen Weight", "Sheen"), spec["sheen"])
+    g.output(bsdf.outputs[0])
+    return bsdf
+
+
+# -- special recipes ----------------------------------------------------------------------
+
+def bronze(g, name, colour, roughness):
+    """Cast bronze, darkened, with a patina that gathers in recesses and on top faces."""
+    vec = coords(g, dict(DEFAULTS))
+    heavy = name == "bronze_patina"
+    metal = g.vscale((0.42, 0.27, 0.15), g.madd(g.noise(vec, 4.0, detail=4.0), 0.4, 0.8))
+    oxide = g.vlerp((0.035, 0.022, 0.014), (0.09, 0.06, 0.035), g.noise(vec, 7.0, detail=4.0))
+    green = g.vlerp((0.05, 0.08, 0.06), (0.12, 0.22, 0.17), g.noise(vec, 9.0, detail=3.0))
+    occl = g.smooth(0.05, 0.7, g.sub(1.0, g.ao(0.3)))
+    up = g.smooth(0.5, 0.95, g.split(g.normal())[2])
+    # dark oxide over most of it; bright metal only where hands and cloths wear it
+    worn = g.smooth(0.58, 0.7, g.noise(vec, 1.6, detail=5.0, rough=0.6))
+    oxidised = g.sub(1.0, g.mul(worn, 0.0 if heavy else 1.0))
+    verdigris = g.smooth(0.5, 0.75, g.add(g.mul(g.noise(vec, 3.0, detail=6.0), 0.6),
+                                          g.add(g.mul(occl, 0.5), g.mul(up, 0.2 if heavy else 0.1))))
+    verdigris = g.mul(verdigris, 1.0 if heavy else 0.6)
+    base = g.vlerp(g.vlerp(metal, oxide, g.mul(oxidised, 0.85)), green, verdigris)
+    rough = g.lerp(g.lerp(0.33, 0.5, oxidised), 0.8, verdigris)
+    patina = g.math('MAXIMUM', g.mul(oxidised, 0.75), verdigris)
+    bsdf = g.node("ShaderNodeBsdfPrincipled")
+    g.set(bsdf, "Base Color", base)
+    g.set(bsdf, "Roughness", rough)
+    g.set(bsdf, "Metallic", g.sub(1.0, patina))
+    g.set(bsdf, "Normal", g.bump(g.noise(vec, 30.0, detail=4.0), 0.0003, g.bevel(0.002)))
+    g.output(bsdf.outputs[0])
+    return bsdf
+
+
+def papyrus(g, name, colour, roughness):
+    """Rolls: warm buff, cross-laid fibre strips, every roll its own shade, darker where shaded."""
+    aged = name == "papyrus_aged"
+    target = (0.35, 0.25, 0.14) if aged else (0.45, 0.35, 0.22)
+    vec = coords(g, dict(DEFAULTS))
+    along = g.wave(vec, 18.0, distortion=8.0, detail=4.0, direction='X')     # strips about 2 cm
+    across = g.wave(vec, 14.0, distortion=8.0, detail=4.0, direction='Z')    # the cross-laid layer
+    hair = g.noise(g.vmul(vec, (900.0, 60.0, 60.0)), 1.0, detail=2.0)        # single fibres
+    fibre = g.madd(g.add(g.add(along, across), hair), 0.07, 0.9)
+    shade = g.madd(g.random(), 0.3, 0.85)                 # roll to roll: +/- 15 %
+    old = g.smooth(0.72, 0.74, g.fract(g.mul(g.random(), 13.0)))   # about a quarter much older
+    blotch = g.madd(g.noise(vec, 18.0, detail=4.0), 0.24, 0.88)
+    base = g.vscale(target, g.mul(g.mul(fibre, shade), blotch))
+    base = g.vlerp(base, g.vmul(base, (0.72, 0.64, 0.55)), old)
+    occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
+    base = g.vscale(base, g.madd(occl, -0.5, 1.0))
+    bsdf = g.node("ShaderNodeBsdfPrincipled")
+    g.set(bsdf, "Base Color", base)
+    g.set(bsdf, "Roughness", 0.86 if aged else 0.8)
+    g.set(bsdf, ("Sheen Weight", "Sheen"), 0.2)
+    g.set(bsdf, "Normal", g.bump(g.add(along, across), 0.0002))
+    g.output(bsdf.outputs[0])
+    return bsdf
+
+
+def sea_water(g, name, colour, roughness):
+    """Deep clear water: a glossy, refracting surface over an absorbing, faintly scattering body."""
+    w = g.world()
+    swell = g.add(g.noise(g.vmul(w, (0.04, 0.09, 0.04)), 1.0, detail=3.0),
+                  g.mul(g.noise(g.vmul(w, (0.6, 1.1, 0.6)), 1.0, detail=4.0), 0.25))
+    bsdf = g.node("ShaderNodeBsdfPrincipled")
+    g.set(bsdf, "Base Color", (1.0, 1.0, 1.0))
+    g.set(bsdf, "Roughness", 0.025)
+    g.set(bsdf, "IOR", 1.333)
+    g.set(bsdf, ("Transmission Weight", "Transmission"), 1.0)
+    g.set(bsdf, "Normal", g.bump(swell, 0.25))
+    absorb = g.node("ShaderNodeVolumeAbsorption")
+    g.set(absorb, "Color", (0.18, 0.55, 0.55))
+    g.set(absorb, "Density", 0.35)
+    scatter = g.node("ShaderNodeVolumeScatter")
+    g.set(scatter, "Color", (0.1, 0.45, 0.5))
+    g.set(scatter, "Density", 0.02)
+    mix = g.node("ShaderNodeAddShader")
+    g.links.new(absorb.outputs[0], mix.inputs[0])
+    g.links.new(scatter.outputs[0], mix.inputs[1])
+    g.output(bsdf.outputs[0], volume=mix.outputs[0])
+    return bsdf
+
+
+def flame(g, name, colour, roughness):
+    """Lamp and torch flame: blackbody emission about 1900 K, flickering in brightness."""
+    body = g.node("ShaderNodeBlackbody")
+    g.set(body, "Temperature", 1900.0)
+    flicker = g.madd(g.noise(g.obj(), 6.0, detail=2.0), 0.8, 0.6)
+    emit = g.node("ShaderNodeEmission")
+    g.links.new(body.outputs[0], emit.inputs["Color"])
+    g.set(emit, "Strength", g.mul(flicker, 40.0))
+    g.output(emit.outputs[0])
+    return emit
