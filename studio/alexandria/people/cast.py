@@ -160,7 +160,7 @@ def build(ctx):
         return
     coll = lib.collection("people")
     cam = Vector(ctx.shot.camera.pos)
-    near = NEAR_LIMIT.get(ctx.name, 0.0)
+    near = ctx.shot.get("people_near", NEAR_LIMIT.get(ctx.name, 0.0))  # --set people_near=0 for close inspections
     placed, skipped = 0, set()
     for n, (fid, x, y, z, heading) in enumerate(table):
         if fid not in meshes:
