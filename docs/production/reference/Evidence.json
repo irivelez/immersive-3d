@@ -236,6 +236,11 @@
       "C. Hosius, A. Gellii Noctium Atticarum libri XX, vol. 1 (Leipzig: Teubner 1903), 7 (6).17.3",
       "Critical text: ad milia ferme voluminum septingenta, burned bello priore Alexandrino by auxiliary soldiers. Scan on the Internet Archive.",
       "https://archive.org/details/agelliinoctiumat01gelluoft"
+    ],
+    "G1": [
+      "Strabo, Geography 17.1.6, 17.1.8 and 17.1.10, Greek, ed. A. Meineke (Leipzig: Teubner 1877), on Perseus",
+      "Critical Greek text. 17.1.6: a tower of white stone with many storeys, dedicated by Sostratus of Cnidus, with no height. 17.1.8: the Museum has a peripatos, an exedra and a large house for the common meal of its scholars, and a priest. 17.1.10: the Gymnasium's stoas longer than a stadium; the Sarapeion and other old precincts somewhat abandoned.",
+      "https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.01.0197:book=17:chapter=1:section=8"
     ]
   },
   "records": [
@@ -333,6 +338,7 @@
       "refs": [
         "N3",
         "S3",
+        "G1",
         "R5",
         "R1",
         "R2",
@@ -351,6 +357,7 @@
       "id": "pharos",
       "refs": [
         "P1",
+        "G1",
         "P2",
         "P3",
         "P4"
@@ -366,6 +373,7 @@
       "id": "hall",
       "refs": [
         "S1",
+        "G1",
         "S3",
         "D1",
         "D2",
@@ -374,7 +382,7 @@
         "L2",
         "M1"
       ],
-      "basis": "Strabo says that the Museum, part of the royal palaces, had a public walk (peripatos), an exedra with seats and a large house in which its scholars took their meals together (17.1.8).",
+      "basis": "Strabo says that the Museum, part of the royal palaces, had a walk (peripatos), an exedra with seats and a large house in which its scholars took their meals together (17.1.8).",
       "limit": "No source gives the library's plan, area or height, and no remains have been identified. Strabo wrote more than two centuries after 240 BCE, gives no measurements, and does not say where the rolls were kept.",
       "invented": "The great hall at cathedral scale is our interpretation: 162 m long in 30 bays of 5.4 m; a nave 16 m between column axes with aisles of 8.5 m; Ionic columns 19.7 m high under an entablature reaching 23.7 m; clerestory openings 3.0 m wide from 24.2 to 29.4 m; a cedar ceiling 30 m above the floor; aisles 21 m high with galleries at 7.2 and 14.2 m; tiers of roll cupboards 2.9 m high with 0.46 m pigeonholes; a door 6.2 by 13.6 m; a shrine of the Muses at the far end. Analogies: the columns follow Didyma's 19.70 m columns and the door its portal, 5.63 m wide and 14 m high; the length follows the Gymnasium porticoes 'more than a stadium in length' (Strabo 17.1.10, Jones), a different building; the galleries and cupboard niches follow the Roman Library of Celsus. The 16 m nave is wider than the largest Greek clear spans we found, about 11 to 13 m. Milan Cathedral, with a nave about 45 m high, is a reference for the feeling of scale, not evidence.",
       "allowed": [
