@@ -1,0 +1,195 @@
+"""Dressing of the great hall: roll cupboards in the aisle-wall niches, the rolls piled in
+them, ladders, and the reading floor. Entry point: build(ctx).
+
+Level of detail is chosen per niche by its distance from the shot's camera:
+  hi   every roll an instance of a modelled variant with the spiral at its end
+  mid  every roll an instance of a plain variant (no spiral relief)
+  lo   one merged stand-in per pigeonhole (the front 16 cm of each roll, 7-sided)
+`ctx.detail` 0 dresses only niches within 40 m of the camera.
+"""
+import math
+import random
+import time
+
+from mathutils import Vector
+
+from .. import lib
+from ..config import D, niches
+from . import casework, furniture, reading, rolls, scatter
+
+# distance limits (m) per detail level: dress up to `reach`, rolls one by one up to `mid`,
+# with the modelled spiral up to `hi`
+LOD = {
+    0: {"reach": 40.0, "hi": 6.0, "mid": 14.0},
+    1: {"reach": 1e9, "hi": 9.0, "mid": 22.0},
+    2: {"reach": 1e9, "hi": 13.0, "mid": 32.0},
+}
+EMPTY_CELL = 0.035          # share of pigeonholes left empty
+TAGGED = 0.42               # share of rolls (with room below) that carry a title tag
+
+
+def build(ctx):
+    started = time.time()
+    detail = ctx.detail
+    limits = LOD[detail]
+    camera = Vector(ctx.shot.camera.pos)
+    coll = lib.collection("dressing")
+    rng = random.Random(ctx.seed * 7919 + 101)
+
+    # --- sources ------------------------------------------------------------------------
+    cupboards = [casework.cupboard(ctx.seed * 31 + i, detail) for i in range(4 if detail else 2)]
+    specs = rolls.variant_specs(ctx.seed)
+    layout_w = casework.CELL_W - 0.014
+    layout_h = casework.CELL_H - 0.006
+    piles = rolls.layouts(ctx.seed + 5, layout_w, layout_h, count=72 if detail else 36)
+    tagged = [i for i, s in enumerate(specs) if "tag" in s]
+    plain = [i for i, s in enumerate(specs) if "tag" not in s]
+
+    hi_src = scatter.source_collection("props_rolls_hi")
+    mid_src = scatter.source_collection("props_rolls_mid")
+    pile_src = scatter.source_collection("props_piles")
+    hi_meshes = rolls.variant_meshes(specs, "hi")
+    mid_meshes = rolls.variant_meshes(specs, "mid")
+    pile_meshes = rolls.pile_meshes(specs, piles, ctx.seed + 9)
+    scatter.add_sources(hi_src, hi_meshes, "roll_hi")
+    scatter.add_sources(mid_src, mid_meshes, "roll_mid")
+    scatter.add_sources(pile_src, pile_meshes, "pile")
+
+    points = {key: ([], [], [], []) for key in ("hi", "mid", "lo")}
+    counts = {"niches": 0, "cells": 0, "rolls_hi": 0, "rolls_mid": 0, "rolls_lo": 0}
+
+    # --- niches -------------------------------------------------------------------------
+    for niche in niches():
+        yc = (niche.y0 + niche.y1) / 2
+        centre = Vector((niche.x, yc, (niche.z0 + niche.z1) / 2))
+        distance = (centre - camera).length
+        if distance > limits["reach"]:
+            continue
+        side = niche.side
+        yaw = 0.0 if side > 0 else math.pi
+        mesh, cells = cupboards[rng.randrange(len(cupboards))]
+        lib.add(f"cupboard_{'LR'[side > 0]}{niche.bay:02d}_{niche.level}{niche.tier}", mesh, coll,
+                loc=(niche.x, yc, niche.z0), rot=(0.0, 0.0, yaw))
+        counts["niches"] += 1
+        lod = "hi" if distance < limits["hi"] else "mid" if distance < limits["mid"] else "lo"
+
+        def world(lx, ly, lz):
+            return (niche.x + side * lx, yc + side * ly, niche.z0 + lz)
+
+        previous = -1
+        for row, col, y0, y1, z0, z1 in cells:
+            if rng.random() < EMPTY_CELL:
+                continue
+            k = rng.randrange(len(piles))
+            if k == previous:
+                k = (k + 1) % len(piles)
+            previous = k
+            shift = y0 + rng.uniform(0.0, max(0.0, (y1 - y0) - layout_w))
+            counts["cells"] += 1
+            if lod == "lo":
+                pos, rot, scl, var = points["lo"]
+                pos.append(world(0.0, shift, z0))
+                rot.append((0.0, 0.0, yaw))
+                scl.append((1.0, 1.0, 1.0))
+                var.append(k)
+                counts["rolls_lo"] += len(piles[k])
+                continue
+            mirror = rng.random() < 0.5
+            placed = _pile(rng, piles[k], mirror, layout_w, specs, tagged, plain)
+            pos, rot, scl, var = points[lod]
+            for p, y, z, r, length, spin, pitch, turn, v in placed:
+                pos.append(world(p, shift + y, z0 + z))
+                rot.append((spin, pitch, yaw + turn))
+                scl.append((length / rolls.L0, r / rolls.R0, r / rolls.R0))
+                var.append(v)
+            counts[f"rolls_{lod}"] += len(placed)
+
+    for key, source in (("hi", hi_src), ("mid", mid_src), ("lo", pile_src)):
+        pos, rot, scl, var = points[key]
+        if pos:
+            scatter.instance(f"rolls_{key}", coll, source, pos, rot, scl, var)
+
+    # --- ladders and the reading floor --------------------------------------------------
+    ladders = _ladders(ctx, coll, rng)
+    floor = reading.build(ctx, coll, rng, specs, hi_src)
+
+    tris = {key: [_tris(m) for m in meshes] for key, meshes in
+            (("hi", hi_meshes), ("mid", mid_meshes), ("lo", pile_meshes))}
+    instanced = sum(sum(tris[key][v] for v in points[key][3]) for key in tris)
+    cupboard_tris = _tris(cupboards[0][0]) * counts["niches"]
+    unique = sum(sum(t) for t in tris.values()) + sum(_tris(m) for m, _ in cupboards)
+    print(f"[props] {counts['niches']} cupboards, {counts['cells']} pigeonholes, rolls: "
+          f"{counts['rolls_hi']} hi + {counts['rolls_mid']} mid instances, {counts['rolls_lo']} in "
+          f"{len(points['lo'][0])} stand-ins; {ladders} ladders; {floor}")
+    print(f"[props] triangles: {(instanced + cupboard_tris) / 1e6:.1f} M rendered, "
+          f"{unique / 1e6:.2f} M unique; {time.time() - started:.1f} s")
+
+
+def _tris(mesh):
+    mesh.calc_loop_triangles()
+    return len(mesh.loop_triangles)
+
+
+def _pile(rng, circles, mirror, width, specs, tagged, plain):
+    """Turn a layout into rolls: variant, how far each end sits back, a little twist.
+    Returns tuples (p, y, z, r, length, spin, pitch, turn, variant)."""
+    rolls_out = []
+    order = sorted(range(len(circles)), key=lambda i: circles[i][1])
+    for i in order:
+        y, z, r = circles[i]
+        if mirror:
+            y = width - y
+        has_tag = z - r > 0.07 and rng.random() < TAGGED
+        variant = rng.choice(tagged if has_tag else plain)
+        spin = rng.uniform(-0.25, 0.25) if has_tag else rng.uniform(0.0, 2 * math.pi)
+        p = rolls.protrusion(rng)
+        length = min(0.33, max(0.21, rng.gauss(rolls.L0, 0.022)))
+        p = min(p, casework.CELL_DEPTH - length - 0.01)
+        if has_tag:
+            foot = rolls.tag_footprint(specs[variant], r, spin)
+            ty0, ty1, tz0, tz1 = y + foot[0], y + foot[1], z + foot[2], z + foot[3]
+            limit = p
+            for q in rolls_out:
+                qp, qy, qz, qr = q[0], q[1], q[2], q[3]
+                if qz < z and qy + qr > ty0 and qy - qr < ty1 and qz + qr > tz0 and qz - qr < tz1:
+                    limit = min(limit, qp - 0.016)
+            if limit < -0.05:
+                variant = rng.choice(plain)
+                spin = rng.uniform(0.0, 2 * math.pi)
+            else:
+                p = limit
+        rolls_out.append((p, y, z, r, length, spin, rng.gauss(0.0, 0.012), rng.gauss(0.0, 0.02), variant))
+    return rolls_out
+
+
+def _ladders(ctx, coll, rng):
+    """Tall ladders leaning on the cupboards: one at bay 13 on the right (shot S7 looks at
+    it), a few more on the ground floor and the galleries."""
+    niche = D.hall.aisle.niche
+    face = D.hall.nave_width / 2 + D.hall.aisle_width - casework.PROUD
+    bay = D.hall.bay
+    floors = [0.0] + list(D.hall.aisle.gallery_levels)
+
+    # (side, bay, level, offset along y, reach: top as a share of the two tiers, lean, tilt, yaw)
+    plan = [(1, 13, 0, -0.55, 0.9, 75.5, 1.2, 0.0),
+            (1, 4, 0, 0.7, 0.55, 74.0, -2.0, 1.5),
+            (-1, 9, 0, -0.4, 0.88, 76.0, 0.8, 0.0),
+            (-1, 17, 0, 0.9, 0.6, 73.0, 2.6, -2.0),
+            (1, 21, 0, -1.1, 0.85, 75.0, -1.0, 0.0),
+            (-1, 25, 0, 0.3, 0.7, 74.5, 1.5, 1.0),
+            (1, 9, 1, 0.5, 0.8, 76.0, -1.5, 0.0),
+            (-1, 13, 1, -0.6, 0.75, 75.0, 2.0, 0.0),
+            (1, 17, 2, 0.2, 0.72, 75.5, 1.0, 0.0),
+            (-1, 6, 2, 0.8, 0.7, 74.0, -1.8, 0.0)]
+    count = 0
+    for side, b, level, offset, reach, lean, tilt, yaw in plan:
+        if ctx.detail == 0 and level > 0:
+            continue
+        foot_z = floors[level]
+        top_z = foot_z + niche.first_sill + 2 * niche.tier_height * reach
+        length = (top_z - foot_z) / math.sin(math.radians(lean))
+        y = (b + 0.5) * bay + offset
+        furniture.place_ladder(coll, f"ladder_{'LR'[side > 0]}{b:02d}_{level}", furniture.ladder_mesh(length, count + 3, ctx.detail), side, y,
+                               foot_z, top_z, face, lean_deg=lean, tilt_deg=tilt, yaw_deg=yaw)
+        count += 1
+    return count
