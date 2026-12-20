@@ -233,8 +233,8 @@ class G:
         return n.outputs["Color"]
 
     # -- shading helpers ------------------------------------------------------------------
-    def ao(self, distance, samples=8, only_local=False):
-        n = self.node("ShaderNodeAmbientOcclusion", samples=samples, only_local=only_local)
+    def ao(self, distance, samples=8, only_local=False, inside=False):
+        n = self.node("ShaderNodeAmbientOcclusion", samples=samples, only_local=only_local, inside=inside)
         self.put(n.inputs["Distance"], distance)
         return n.outputs["AO"]
 

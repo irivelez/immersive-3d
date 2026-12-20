@@ -47,7 +47,7 @@ RECIPES = {
                              chroma=0.15, relief=0.0004, joints="ashlar", breakup=True, grime=0.4,
                              floor_grime=0.2, dust=0.4, macro=0.04, objvar=0.03, blockvar=0.07,
                              blockhue=0.025, joint_dark=0.82, jitter=0.002, bedding=0.015, normal=0.0,
-                             tooling=0.0007),
+                             tooling=0.0025),
     "limestone_rough": dict(target=(0.37, 0.30, 0.215), rough=0.86, asset="rock_boulder_dry", contrast=1.0,
                             relief=0.008, breakup=True, grime=0.4, floor_grime=0.2, dust=0.5, macro=0.1),
     # hall floor: honed warm grey marble slabs, worn soft down the middle, never a mirror
@@ -374,8 +374,8 @@ def bronze(g, name, colour, roughness):
     occl = g.smooth(0.05, 0.7, g.sub(1.0, g.ao(0.3)))
     up = g.smooth(0.5, 0.95, g.split(g.normal())[2])
     # Dark oxide over most of it; bright metal only on arrises and raised parts that hands,
-    # cloths and keys rub. Edges: where a bevelled normal leaves the true one.
-    edge = g.smooth(0.01, 0.1, g.sub(1.0, g.vmath('DOT_PRODUCT', g.bevel(0.004, samples=8), g.normal())))
+    # cloths and keys rub. Convex edges: occlusion seen from inside the metal, within 1.2 cm.
+    edge = g.smooth(0.08, 0.35, g.sub(1.0, g.ao(0.012, samples=8, only_local=True, inside=True)))
     rub = g.smooth(0.4, 0.7, g.noise(vec, 7.0, detail=5.0, rough=0.6))      # broken, not a clean line
     sheen = g.mul(g.smooth(0.55, 0.8, g.noise(vec, 1.1, detail=3.0)), 0.3)  # oiled, faintly lighter
     worn = g.math('MAXIMUM', g.mul(edge, rub), sheen)
