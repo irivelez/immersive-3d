@@ -50,14 +50,15 @@ CAST = {
                   "proportions": 0.6, "race": race(0.75, 0.05, 0.2)},
         "height": 1.69,
         "skin": (0.55, 0.36, 0.25),
-        "hair": "cap",
+        "hair": "cap_beard",
+        "hidden_below_belt": (0.30, 0.85),
         "pose": {
             "pelvis": (-0.025, 0.0, -0.014),
             "rot": [("pelvis", 'Y', 3.0), ("spine_01", 'Y', -2.0), ("spine_02", 'Y', -1.5),
                     ("spine_03", 'Y', -1.0), ("spine_02", 'X', 4.0), ("spine_03", 'X', 3.0),
-                    ("neck_01", 'X', 12.0), ("head", 'X', 13.0), ("head", 'Z', -5.0)],
+                    ("neck_01", 'X', 7.0), ("head", 'X', 11.0), ("head", 'Z', -4.0)],
             "ik": {"calf_r": (-0.10, 0.0, 0.069), "calf_l": (0.13, -0.08, 0.069),
-                   "lowerarm_l": (0.12, -0.30, 1.06), "lowerarm_r": (-0.14, -0.31, 1.07)},
+                   "lowerarm_l": (0.205, -0.25, 1.11), "lowerarm_r": (-0.215, -0.26, 1.12)},
         },
         "dress": [("chiton", {"long": True})],
         "props": ["roll_open"],
@@ -81,18 +82,18 @@ def garment(kind, s, bones, coords, region, is_body):
     ankle = (tail("calf_l").z + tail("calf_r").z) / 2
     arm_x = (abs(tail("clavicle_l").x) + abs(tail("clavicle_r").x)) / 2
     if kind == "chiton":
-        hem = ankle + 0.035 if s.get("long", True) else knee + 0.03
+        hem = ankle + 0.06 if s.get("long", True) else knee + 0.03
         belt = waist + s.get("belt_lift", 0.0)
         flare = s.get("flare", 0.10 if s.get("long", True) else 0.06)
 
         def ease(z):
             if z <= belt:
                 t = (belt - z) / max(0.01, belt - hem)
-                return 0.008 + flare * t ** 0.9, 0.003 + 0.022 * t, 17
+                return 0.008 + flare * t ** 0.9, 0.003 + 0.014 * t, 15
             u = (z - belt) / max(0.01, top - belt)
             return 0.010 + 0.034 * math.sin(math.pi * min(1.0, u * 1.15)), 0.006, 11
         return dict(hem=hem, belt=belt, top=top, armpit=armpit, arm_x=arm_x + 0.005, ease=ease,
                     covers=lambda z, th: True, shoulder=(0.35 * arm_x, 0.92 * arm_x),
-                    material=s.get("material", "linen"), around=80, dz=0.025,
-                    cloth=dict(mass=0.25, tension=15.0, bending=0.4, quality=6))
+                    material=s.get("material", "linen"), around=80, dz=0.025, solidify=0.0025,
+                    cloth=dict(mass=0.25, tension=15.0, bending=0.4, quality=8, self=True))
     raise KeyError(kind)

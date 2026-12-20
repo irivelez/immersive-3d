@@ -95,6 +95,20 @@ def make_body(spec):
     for key, value in spec["macro"].items():
         macro[key] = value
     basemesh = HS.create_human(macro_detail_dict=macro)
+    try:  # make sure the macros are set on the object and the targets reapplied
+        import importlib
+        hop = importlib.import_module(mpfb_setup.MODULE + ".entities.objectproperties").HumanObjectProperties
+        for key, value in macro.items():
+            if key == "race":
+                for r, w in value.items():
+                    hop.set_value(r, w, entity_reference=basemesh)
+            else:
+                hop.set_value(key, value, entity_reference=basemesh)
+        TS.reapply_macro_details(basemesh)
+    except Exception as error:
+        log("macro via properties failed:", repr(error))
+    keys = basemesh.data.shape_keys
+    log("macro keys", [(k.name, round(k.value, 2)) for k in keys.key_blocks] if keys else None)
     armature = HS.add_builtin_rig(basemesh, "game_engine")
     return basemesh, armature
 
@@ -224,6 +238,67 @@ def submesh(name, basemesh, coords, keep_vert, mat):
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     return obj
+
+
+def offset_shell(name, basemesh, coords, keep, amount, mat, solid=0.004):
+    """Faces of the body whose vertices pass keep, pushed out along their normals: hair, beards."""
+    obj = submesh(name, basemesh, coords, keep, mat)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    for v in bm.verts:
+        v.co += v.normal * (amount(v.co) if callable(amount) else amount)
+    bm.to_mesh(obj.data)
+    bm.free()
+    if solid:
+        sol = obj.modifiers.new("solid", 'SOLIDIFY')
+        sol.thickness = solid
+        sol.offset = -1.0
+    return obj
+
+
+def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm):
+    """Hair as a sculpted shell over the scalp (enough at these distances), a beard shell, a bun.
+
+    The scalp is chosen on the rest pose, relative to the head bone: u runs from the base of
+    the skull (0) to the crown (1), w is front (-) to back (+)."""
+    if style == "none":
+        return []
+    hb = arm.data.bones["head"]
+    h0 = hb.head_local  # rest coordinates were taken with the armature at the origin
+    length = (hb.tail_local - hb.head_local).length
+
+    def uw(i):
+        p = rest[i]
+        return (p.z - h0.z) / length, p.y - h0.y, abs(p.x - h0.x)
+    head_regions = {"head", "neck_01"}
+
+    def scalp(i):
+        if not is_body[i] or region[i] not in head_regions:
+            return False
+        u, w, x = uw(i)
+        if u > 0.78:
+            return True
+        if u > 0.52 and w > -0.02:
+            return True
+        return u > 0.30 and w > 0.035
+    made = [offset_shell(f"{fid}_hair", basemesh, coords, scalp, 0.007, material("hair"))]
+    if style in ("cap_beard",):
+        def beard(i):
+            if not is_body[i] or region[i] not in head_regions:
+                return False
+            u, w, x = uw(i)
+            return -0.05 < u < 0.33 and w < -0.025 and (u < 0.2 or x > 0.035)
+        made.append(offset_shell(f"{fid}_beard", basemesh, coords, beard, 0.008, material("hair")))
+    if style == "bun":
+        back = max((i for i in range(len(rest)) if scalp(i) and 0.4 < uw(i)[0] < 0.6), key=lambda i: uw(i)[1])
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=0.045)
+        centre = coords[back] + (coords[back] - (arm.matrix_world @ arm.pose.bones["head"].head)).normalized() * 0.025
+        for v in bm.verts:
+            v.co = centre + Vector((v.co.x, v.co.y * 0.8, v.co.z * 0.85))
+        made.append(prop_object(f"{fid}_bun", bm, material("hair")))
+    return made
 
 
 def collider(obj, thickness=0.006):
@@ -561,6 +636,7 @@ def build_figure(fid, spec, rng):
     update()
     rest = {b.name: arm.matrix_world @ b.tail_local for b in arm.data.bones}
     rc, _, rb, _ = frozen_body(basemesh, arm)
+    rc = [c.copy() for c in rc]
     body_z = [c.z for c, b in zip(rc, rb) if b]
     rest_height = max(body_z) - min(body_z)
     helpers = pose(arm, spec["pose"], rest)
@@ -578,10 +654,7 @@ def build_figure(fid, spec, rng):
     body = submesh(f"{fid}_body", basemesh, coords, lambda i: is_body[i], skin)
     collider(body)
     parts = [body]
-    hair = spec.get("hair", "cap")
-    if hair in ("cap", "cap_beard"):
-        cap = submesh(f"{fid}_hair", basemesh, coords, lambda i: "helper-hair" in groups[i], material("hair"))
-        parts.append(cap)
+    parts += make_hair(fid, spec.get("hair", "cap"), basemesh, coords, rc, region, is_body, arm)
     floor = bpy.data.meshes.new("floor")
     floor.from_pydata([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [], [(0, 1, 2, 3)])
     floor_obj = bpy.data.objects.new("floor", floor)
@@ -608,6 +681,15 @@ def build_figure(fid, spec, rng):
         collider(obj, 0.004)
         parts.append(obj)
     parts += make_props(fid, arm, spec)
+    hide = spec.get("hidden_below_belt")
+    if hide:  # drop body faces that a long garment hides (legs and hips between hem and belt)
+        lo_z, hi_z = hide
+        covered = {"thigh_l", "thigh_r", "calf_l", "calf_r", "pelvis"}
+        vis = submesh(f"{fid}_skin", basemesh, coords,
+                      lambda i: is_body[i] and not (region[i] in covered and lo_z < coords[i].z < hi_z), skin)
+        parts[0] = vis
+        bpy.data.objects.remove(body, do_unlink=True)
+        body = vis
     # join into one static mesh
     dg = bpy.context.evaluated_depsgraph_get()
     bm = bmesh.new()
