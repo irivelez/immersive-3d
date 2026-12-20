@@ -265,6 +265,11 @@ def aisle_wall(ctx, coll, g, side):
             deck_boards(part, face, face + g.deep - 0.30, 0.0, g.L, level, key=int(level))
         part.box(face + g.deep - 0.30, face + g.deep, 0.0, g.L, level - DECK - BEAM, level + 0.10, "cedar")
         if ctx.detail >= 1:
+            edge = face + g.deep
+            part.box(edge, edge + 0.035, 0.0, g.L, level - 0.02, level + 0.10, "cedar")          # kerb nosing
+            part.box(edge, edge + 0.02, 0.0, g.L, level - 0.32, level - 0.26, "cedar")           # bead
+            part.box(edge, edge + 0.045, 0.0, g.L, level - DECK - BEAM, level - DECK - BEAM + 0.07, "cedar")
+        if ctx.detail >= 1:
             for k in range(g.bays):
                 for j in range(1, 6):
                     y = k * g.bay + j * g.bay / 6
@@ -784,6 +789,16 @@ def far_opening(ctx, coll, g):
     part.box(w - 0.03, w, g.L, g.L + g.t, z0, z1, "marble_white", skip="X")
     part.box(-w, w, g.L, g.L + g.t, z1 - 0.03, z1, "marble_white", skip="Z")
     part.box(-w, w, g.L, g.L + g.t, z0, z0 + 0.03, "marble_white", skip="z")
+    # a hood over the frame: frieze band and cornice, projecting into the hall
+    top = z1 + profile[-1][0]
+    span = w + profile[-1][0] + 0.45
+    hood = frame((0.0, g.L, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0))     # (e, z), normal -x
+    part.prism(hood, [(0.0, top), (0.40, top), (0.40, top + 0.55), (0.0, top + 0.55)], -span + 0.3, span - 0.3,
+               "marble_white")
+    zc = top + 0.55
+    part.prism(hood, [(0.0, zc), (0.45, zc), (0.45, zc + 0.08), (0.58, zc + 0.16), (0.70, zc + 0.22),
+                      (1.00, zc + 0.22), (1.00, zc + 0.46), (1.05, zc + 0.52), (1.08, zc + 0.62), (0.0, zc + 0.62)],
+               -span, span, "marble_white")
     lib.add("far_frame", part.mesh(), coll)
 
     # the grille: a strong bronze grid, about half open, set near the outer face
