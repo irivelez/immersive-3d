@@ -45,7 +45,7 @@ def build(ctx):
     # the clerestory wall (one mesh, the right side turned 180 degrees) with its grilles
     thick = cl.pier_depth
     top = hall.ceiling.clear_height + hall.ceiling.beam_depth
-    splay = cl.get("reveal_splay", 0.3)
+    splay = cl.reveal_splay
     grille, open_fraction = geo.clerestory_grille(cl.opening_width, cl.head - cl.sill,
                                                   member=0.12, rim=0.20, deep=0.12)
     wall_geo = geo.clerestory_wall(hall.length, hall.bays, hall.bay, hall.entablature.top, top,
