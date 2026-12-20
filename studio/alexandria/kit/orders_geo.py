@@ -551,6 +551,12 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
             yend = Yf + dome * (1.0 - ro / Rv)
             y = eta * yend
             l = lam(abs(y))
+            if detail >= 1 and 0.06 * TAU < th < 0.80 * TAU:
+                # nine reeds around the visible roll; not under the belt; gone at the faces
+                tr = (th - 0.06 * TAU) / (0.74 * TAU) * 9.0
+                fr = tr - math.floor(tr)
+                fade = (1.0 - abs(eta) ** 8) * smoothstep(0.10 * u, 0.16 * u, abs(y))
+                l -= 0.022 * math.sin(math.pi * fr) ** 0.6 * fade
             row.append((T[0] + l * (px - T[0]), y, T[1] + l * (pz - T[1])))
         b_rows.append(row)
     bol.grid(b_rows, mat=mat)
@@ -1008,6 +1014,29 @@ def clerestory_grille(width, height, across=3, high=4, member=0.12, rim=0.20, de
     for j in range(1, high):
         zc = rim + j * light_h + (j - 0.5) * member
         g.box(-d * 0.9, d * 0.9, -hw + rim, hw - rim, zc - member / 2, zc + member / 2, mat)
+    # round bronze bosses where the members cross or meet the rim: they print as nodes in
+    # the pattern of sun on the floor (invention, after studded bronze door leaves)
+    ys = [-hw + rim / 2] + [-hw + rim + i * light_w + (i - 0.5) * member for i in range(1, across)] + [hw - rim / 2]
+    zs = [rim / 2] + [rim + j * light_h + (j - 0.5) * member for j in range(1, high)] + [height - rim / 2]
+    segs = 12
+    rb = member * 0.72
+    for iy, yc in enumerate(ys):
+        for iz, zc in enumerate(zs):
+            on_rim_y = iy in (0, len(ys) - 1)
+            on_rim_z = iz in (0, len(zs) - 1)
+            if on_rim_y and on_rim_z:
+                continue
+            ring0 = [(-d - 0.022, yc + rb * math.cos(TAU * j / segs), zc + rb * math.sin(TAU * j / segs)) for j in range(segs)]
+            ring1 = [(d + 0.022, yc + rb * math.cos(TAU * j / segs), zc + rb * math.sin(TAU * j / segs)) for j in range(segs)]
+            starts = g.grid([ring0, ring1], closed=True, mat=mat)
+            n = _newell([g.v[starts[0]], g.v[starts[0] + 1], g.v[starts[1] + 1], g.v[starts[1]]])
+            cx = (g.v[starts[0]][1] + g.v[starts[0] + 1][1]) / 2 - yc
+            cz = (g.v[starts[0]][2] + g.v[starts[0] + 1][2]) / 2 - zc
+            if n[1] * cx + n[2] * cz < 0:
+                for fi in range(len(g.f) - segs, len(g.f)):
+                    g.f[fi] = g.f[fi][::-1]
+            face_dir(g, list(ring0), (-1.0, 0.0, 0.0), mat)
+            face_dir(g, list(ring1), (1.0, 0.0, 0.0), mat)
     open_area = across * high * light_w * light_h
     return g, open_area / (width * height)
 
