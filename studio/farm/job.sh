@@ -5,7 +5,7 @@
 #                                                         OUT (results folder) and BLENDER set
 # Results land in /workspace/out/NAME/: SHOT.jpg (SHOT.png for the final preset) or whatever
 # the line leaves in $OUT, plus log.txt and, at the end, a file `exit` holding the exit code.
-# FARM_SLOTS jobs (default 3) run at once; the rest queue. Downloads are shared between
+# FARM_SLOTS jobs (default 4) run at once; the rest queue. Downloads are shared between
 # jobs in /workspace/cache.
 set -uo pipefail
 name="$1"; ref="$2"
@@ -14,7 +14,7 @@ if [[ "$3" == "--run" ]]; then line="$4"; else shot="$3"; preset="$4"; fi
 shift 4
 out="/workspace/out/$name"
 tree="/workspace/trees/$name"
-slots="${FARM_SLOTS:-3}"
+slots="${FARM_SLOTS:-4}"
 ext=jpg; [[ "$preset" == final ]] && ext=png
 mkdir -p "$out" /workspace/trees /workspace/cache /workspace/jobs
 rm -f "$out/exit"
@@ -47,7 +47,7 @@ touch /workspace/jobs/.activity
         ( flock 7; python3 studio/scripts/fetch_assets.py --preset "$preset" ) 7>/workspace/jobs/fetch.lock || code=$?
       fi
       if (( code == 0 )); then
-        /opt/blender/blender --background --factory-startup --python-exit-code 1 \
+        /opt/blender/blender --background --factory-startup --threads "${FARM_THREADS:-8}" --python-exit-code 1 \
           --python studio/scripts/build.py -- --shot "$shot" --preset "$preset" --out "$out/$shot.$ext" "$@" || code=$?
       fi
     fi
