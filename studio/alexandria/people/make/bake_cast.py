@@ -41,7 +41,9 @@ parser.add_argument("--out", required=True)
 parser.add_argument("--version", default="v1")
 parser.add_argument("--only", default="")
 parser.add_argument("--no-library", action="store_true")
-parser.add_argument("--frames", type=int, default=45)
+parser.add_argument("--part", help="write the figures to studio/.cache/people/parts/PART.blend (shared on the pod)")
+parser.add_argument("--merge", help="comma-separated parts to join into cast-VERSION.blend, then stop")
+parser.add_argument("--frames", type=int, default=70)
 args = parser.parse_args(argv)
 OUT = pathlib.Path(args.out)
 OUT.mkdir(parents=True, exist_ok=True)
@@ -76,9 +78,7 @@ def material(name):
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
     bsdf.inputs["Roughness"].default_value = 0.8 if name != "skin" else 0.5
-    if name == "skin":  # tone per figure through Object Info > Color, as the studio skin can do
-        info = mat.node_tree.nodes.new("ShaderNodeObjectInfo")
-        mat.node_tree.links.new(info.outputs["Color"], bsdf.inputs["Base Color"])
+    if name == "skin":
         try:
             bsdf.inputs["Subsurface Weight"].default_value = 0.15
             bsdf.inputs["Subsurface Radius"].default_value = (0.02, 0.008, 0.005)
@@ -290,14 +290,27 @@ def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm, groups):
         return made
     made.append(offset_shell(f"{fid}_hair", basemesh, coords, scalp, 0.008, material("hair")))
     if style in ("cap_beard",):
+        def noise(i):
+            p = rest[i]
+            v = math.sin(p.x * 1271.1 + p.y * 3117.7 + p.z * 747.7) * 43758.5453
+            return v - math.floor(v)
+
         def beard(i):
+            """A short beard that follows the jaw: chin, jaw line up to the sideburns, a thin
+            moustache; lips and cheeks stay bare. The edge is jittered so it is not a mask."""
             if not is_body[i] or region[i] not in head_regions:
                 return False
-            u, w, x = uw(i)  # chin (u -0.3) to the upper lip (u 0.15); eyes are at u 0.47
-            if w > -0.005 or u < -0.38:
+            u, w, x = uw(i)  # chin bottom u -0.3, mouth u 0.07, nose tip u 0.24, eyes u 0.47
+            j = 0.035 * (noise(i) - 0.5)
+            if w > 0.02 or u < -0.42:
                 return False
-            return u < 0.12 if x > 0.028 else u < 0.15
-        made.append(offset_shell(f"{fid}_beard", basemesh, coords, beard, 0.005, material("hair"), solid=0.003))
+            if x < 0.03:      # front: chin below the lower lip, and the moustache band
+                return u < -0.03 + j or (0.115 + j < u < 0.16 and w < -0.07)
+            rise = min(1.0, max(0.0, (w + 0.07) / 0.08))   # toward the ear the beard climbs to a sideburn
+            return u < 0.04 + 0.17 * rise + j
+        made.append(offset_shell(f"{fid}_beard", basemesh, coords, beard,
+                                 lambda co: 0.0025 + 0.003 * (math.sin(co.x * 900) * math.sin(co.z * 700) * 0.5 + 0.5),
+                                 material("hair"), solid=0.002))
     if style == "bun":
         back = max((i for i in range(len(rest)) if scalp(i) and 0.4 < uw(i)[0] < 0.6), key=lambda i: uw(i)[1])
         bm = bmesh.new()
@@ -462,6 +475,14 @@ def loft_garment(name, coords, region, is_body, g, avoid, rng, bvh=None):
                     continue
             has[r][k] = True
             faces.append(quad)
+    if g.get("edge"):  # put the upper edge on its exact curve, not on the grid's staircase
+        for k in range(n):
+            rows_here = [r for r in range(len(zs) - 1) if has[r][k] or has[r][k - 1]]
+            if not rows_here:
+                continue
+            r = max(rows_here)
+            v = verts[rowmap[r + 1][k]]
+            v.z = max(zs[r] + 0.006, min(g["edge"](2 * math.pi * k / n), zs[r + 1] + 0.012))
     pins = {}
     if belt_row is not None and g.get("belt_pin", True):
         for i in rowmap[belt_row]:
@@ -632,20 +653,28 @@ def make_props(fid, arm, spec):
     made = []
     for kind in spec.get("props", []):
         bm = bmesh.new()
-        if kind == "roll_open":  # an open roll held in both hands, the text towards the reader
+        if kind == "roll_open":  # an open roll: two rolled ends in the hands, the sheet between
             gl = bone_world(arm, "middle_01_l")
             gr = bone_world(arm, "middle_01_r")
-            h = 0.25
-            for g in (gl, gr):
-                cylinder(bm, g + Vector((0, 0, -h / 2)), Vector((0, 0, 1)), 0.021, h)
-            steps = 10
-            rows = []
-            for s in range(steps + 1):
-                t = s / steps
-                p = gl.lerp(gr, t) + Vector((0, 0.035 * math.sin(math.pi * t), 0))
-                rows.append((bm.verts.new(p + Vector((0, 0, -h / 2 + 0.01))), bm.verts.new(p + Vector((0, 0, h / 2 - 0.01)))))
-            for a, b in zip(rows, rows[1:]):
-                bm.faces.new((a[0], b[0], b[1], a[1]))
+            length, radius, sheet = 0.27, 0.024, 0.245   # D.kit.roll: 0.27 long
+            for g, rr in ((gl, radius), (gr, radius * 0.85)):
+                cylinder(bm, g + Vector((0, 0, -length / 2)), Vector((0, 0, 1)), rr, length, 14)
+            cols, rows_n = 18, 6
+            grid = []
+            for c in range(cols + 1):
+                t = c / cols
+                base = gl.lerp(gr, t)
+                bow = 0.04 * math.sin(math.pi * t)          # the sheet bows toward the reader
+                sag = -0.012 * math.sin(math.pi * t)        # and droops a little in the middle
+                col = []
+                for r in range(rows_n + 1):
+                    v = r / rows_n
+                    curl = 0.007 * math.sin(math.pi * v) * math.sin(math.pi * t)
+                    col.append(bm.verts.new(base + Vector((0, radius * 0.95 + bow + curl, -sheet / 2 + sheet * v + sag))))
+                grid.append(col)
+            for a, b in zip(grid, grid[1:]):
+                for r in range(rows_n):
+                    bm.faces.new((a[r], b[r], b[r + 1], a[r + 1]))
             made.append(prop_object(f"{fid}_roll", bm, material("papyrus")))
         elif kind == "rolls_under_arm":  # a bundle of rolls under the left arm
             base = bone_world(arm, "lowerarm_l", "head").lerp(bone_world(arm, "upperarm_l", "head"), 0.35)
@@ -748,7 +777,7 @@ def build_figure(fid, spec, rng):
         g = figures.garment(kind, gspec, bones_now, coords, region, is_body)
         g["extra_points"] = worn
         g.setdefault("cut_points", [])
-        g["cut_points"] = list(g["cut_points"]) + prop_points
+        g["cut_points"] = list(g["cut_points"]) + (prop_points if g.get("cut_props") else [])
         bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
         obj = loft_garment(f"{fid}_{kind}", coords, region, is_body, g, avoid, rng, bvh)
         obj.data.materials.append(material(g["material"]))
@@ -805,6 +834,7 @@ def build_figure(fid, spec, rng):
     mesh.update()
     fig = bpy.data.objects.new(f"fig_{fid}", mesh)
     fig["skin_tone"] = list(spec["skin"])
+    fig["hair_tone"] = list(spec.get("hair_tone", (1.0, 1.0, 1.0)))
     fig["height"] = spec["height"]
     fig["note"] = spec.get("note", "")
     # clean up the working objects
@@ -845,11 +875,14 @@ def studio_render(fig, path):
     coll = bpy.data.collections.new("studio")
     scene.collection.children.link(coll)
     made = []
+    for name, key in (("skin", "skin_tone"), ("hair", "hair_tone")):
+        bsdf = material(name).node_tree.nodes.get("Principled BSDF")
+        tone = fig.get(key, (1.0, 1.0, 1.0))
+        bsdf.inputs["Base Color"].default_value = (*[c * k for c, k in zip(figures.COLOURS[name], tone)], 1.0)
     for j, heading in enumerate((-30.0, 150.0, 90.0)):
         inst = bpy.data.objects.new(f"view{j}", fig.data)
-        inst.location = ((j - 1) * 1.15, 0, 0)
+        inst.location = ((j - 1) * 1.6, 0, 0)
         inst.rotation_euler = (0, 0, math.radians(heading))
-        inst.color = (*fig["skin_tone"][:3], 1.0)
         coll.objects.link(inst)
         made.append(inst)
     floor = bpy.data.meshes.new("studio_floor")
@@ -878,7 +911,7 @@ def studio_render(fig, path):
     scene.world = world
     cam = bpy.data.objects.new("studio_cam", bpy.data.cameras.new("studio_cam"))
     cam.data.lens = 50
-    cam.location = (0, -6.2, 1.25)
+    cam.location = (0, -7.4, 1.25)
     cam.rotation_euler = (Vector((0, 0, 0.92)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     coll.objects.link(cam)
     made.append(cam)
@@ -908,7 +941,35 @@ def studio_render(fig, path):
 
 # ---------------------------------------------------------------- main
 
+PARTS = mpfb_setup.CACHE / "parts"
+
+
+def merge(parts):
+    """Join part libraries (written by --part jobs on this pod) into one cast library."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    lib_coll = bpy.data.collections.new("cast")
+    bpy.context.scene.collection.children.link(lib_coll)
+    for part in parts:
+        path = PARTS / f"{part}.blend"
+        with bpy.data.libraries.load(str(path), link=False) as (src, dst):
+            dst.objects = [n for n in src.objects if n.startswith("fig_")]
+        for obj in dst.objects:
+            if obj is not None and obj.name not in lib_coll.objects:
+                lib_coll.objects.link(obj)
+        log("merged", path.name, len(dst.objects), "objects")
+    for mat in list(bpy.data.materials):  # one FIG_ material per name
+        base = mat.name.split(".")[0]
+        if base != mat.name and bpy.data.materials.get(base):
+            mat.user_remap(bpy.data.materials[base])
+            bpy.data.materials.remove(mat)
+    path = OUT / f"cast-{args.version}.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True, copy=True)
+    log("saved", path, f"{path.stat().st_size / 1e6:.1f} MB", sorted(o.name for o in lib_coll.objects))
+
+
 def main():
+    if args.merge:
+        return merge([p for p in args.merge.split(",") if p])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mpfb_setup.enable()
     import hashlib
@@ -956,7 +1017,11 @@ def main():
         for item in list(block):
             if item.users == 0:
                 block.remove(item)
-    path = OUT / f"cast-{args.version}.blend"
+    if args.part:
+        PARTS.mkdir(parents=True, exist_ok=True)
+        path = PARTS / f"{args.part}.blend"
+    else:
+        path = OUT / f"cast-{args.version}.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True, copy=True)
     log("saved", path, f"{path.stat().st_size / 1e6:.1f} MB")
 

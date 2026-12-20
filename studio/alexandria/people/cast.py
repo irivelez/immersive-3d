@@ -35,19 +35,24 @@ NEAR_LIMIT = {"S5_reveal": 18.0, "S6_looking_up": 18.0, "S8_reading_floor": 18.0
 LOW_DETAIL_BEYOND = 35.0           # metres from the camera; farther figures use the decimated mesh
 
 # The hall at work: distant people are the scale. Shared by every shot inside the hall.
+# The 62 degree sun through the left clerestory lays pools of light on the floor right of
+# centre, x 2.7 to 5.0, centred at y = 5.4 k - 5.2 (32.6, 38.0, 43.4, ... 65.0, 70.4): some
+# figures stand in them, the strongest scale cue the reveal has.
 HALL = [
-    ("walker", 0.35, 45.0, FLOOR, 2),            # the one walker on the axis of the reveal
+    ("walker", 1.0, 45.0, FLOOR, 2),             # the one walker on the axis of the reveal
+    ("looker", 3.9, 38.1, FLOOR, 304),           # in a pool of sun, looking up toward the clerestory
     ("talker_a", -4.7, 40.4, FLOOR, 68),         # two in quiet conversation, left of the axis
     ("talker_b", -3.85, 41.15, FLOOR, 238),
-    ("reader", 4.4, 69.5, FLOOR, 205),
-    ("looker", -3.1, 73.0, FLOOR, 12),
+    ("woman", 3.5, 48.4, FLOOR, 12),             # walking through the next pool
+    ("reader", 4.3, 65.1, FLOOR, 200),           # reading in the sun
+    ("looker", -3.1, 77.0, FLOOR, 12),
     ("seated", -12.2, 58.6, FLOOR, 118),         # left aisle, on a stool
     ("kneeler", 15.05, 86.4, FLOOR, 92),         # right aisle, at a low chest by the wall
     ("priest", -5.0, 99.5, FLOOR, 172),
     ("walker", 3.2, 102.5, FLOOR, 186),
     ("scribe", 5.6, 121.0, FLOOR, 250),
     ("reader", -3.4, 141.5, FLOOR, 96),
-    ("woman", 3.6, 138.0, FLOOR, 8),
+    ("woman", -2.2, 136.0, FLOOR, 188),
     ("walker", -11.6, 117.0, FLOOR, 182),        # left aisle, far
     ("reacher", 15.55, 51.8, FLOOR, 90),         # right aisle, at the cupboards
     ("reader", -BAL, 64.8, G1, 90),              # lower galleries, by the balustrade
@@ -57,6 +62,13 @@ HALL = [
     ("walker", BAL + 0.3, 75.5, G2, 0),
     ("priest", BAL, 131.0, G2, 262),
 ]
+
+# Every figure 18 m from the reveal camera (x 1.4, y 4), for judging them as the frames will:
+#   studio/farm/try S5_reveal draft -- --scale 0.5 --set people_table=lineup
+LINEUP = [(fid, -5.0 + 1.2 * i, 22.0, FLOOR, heading) for i, (fid, heading) in enumerate((
+    ("reader", 180), ("walker", 20), ("talker_a", 135), ("talker_b", 225), ("looker", 180),
+    ("priest", 180), ("reacher", 90), ("woman", 0), ("seated", 160), ("kneeler", 200)))]
+TABLES = {"lineup": LINEUP}
 
 SHOTS = {
     "S2_forecourt": [
@@ -123,6 +135,40 @@ def library():
     return path
 
 
+def toned(name, tone):
+    """The studio material `name` with its albedo multiplied by tone (r, g, b).
+
+    A derived copy of the library's own material (so `skin` keeps its subsurface and
+    variation): one per tone, shared by every figure of that tone."""
+    base = materials.get(name)
+    tone = tuple(round(float(c), 3) for c in tone[:3])
+    if tone == (1.0, 1.0, 1.0):
+        return base
+    key = f"{base.name}_tone_" + "_".join(f"{c:.2f}" for c in tone)
+    mat = bpy.data.materials.get(key)
+    if mat:
+        return mat
+    mat = base.copy()
+    mat.name = key
+    tree = mat.node_tree
+    for bsdf in [n for n in tree.nodes if n.type == 'BSDF_PRINCIPLED']:
+        sock = bsdf.inputs["Base Color"]
+        mix = tree.nodes.new("ShaderNodeMix")
+        mix.data_type = 'RGBA'
+        mix.blend_type = 'MULTIPLY'
+        mix.inputs["Factor"].default_value = 1.0
+        a = next(i for i in mix.inputs if i.identifier == "A_Color")
+        b = next(i for i in mix.inputs if i.identifier == "B_Color")
+        out = next(o for o in mix.outputs if o.identifier == "Result_Color")
+        b.default_value = (*tone, 1.0)
+        if sock.links:
+            tree.links.new(sock.links[0].from_socket, a)
+        else:
+            a.default_value = tuple(sock.default_value)
+        tree.links.new(out, sock)
+    return mat
+
+
 def load(path):
     """Append the baked figures; return {name: mesh} with the studio's own materials."""
     with bpy.data.libraries.load(str(path), link=False) as (src, dst):
@@ -132,16 +178,17 @@ def load(path):
         if obj is None:
             continue
         mesh = obj.data
+        tone = {"skin": obj.get("skin_tone", (1.0, 1.0, 1.0)), "hair": obj.get("hair_tone", (1.0, 1.0, 1.0))}
         for i, mat in enumerate(mesh.materials):
             if mat and mat.name.startswith("FIG_"):
                 name = mat.name[4:].split(".")[0]
                 try:
-                    mesh.materials[i] = materials.get(name)
+                    mesh.materials[i] = toned(name, tone[name]) if name in tone else materials.get(name)
                 except KeyError:
                     pass
         key = obj.name[4:]
         meshes[key] = mesh
-        tones[key] = tuple(obj.get("skin_tone", (0.5, 0.3, 0.2)))
+        tones[key] = tuple(obj.get("skin_tone", (1.0, 1.0, 1.0)))
         bpy.data.objects.remove(obj, do_unlink=True)
     for mat in list(bpy.data.materials):
         if mat.name.startswith("FIG_") and mat.users == 0:
@@ -150,7 +197,7 @@ def load(path):
 
 
 def build(ctx):
-    table = SHOTS.get(ctx.name, HALL)
+    table = TABLES.get(ctx.shot.get("people_table")) or SHOTS.get(ctx.name, HALL)
     try:
         if not LIBRARY["sha256"]:
             raise ValueError("no library pinned yet")
@@ -175,7 +222,7 @@ def build(ctx):
         mesh = meshes.get(fid + "_lo") if low else None
         obj = lib.add(f"person_{n:02d}_{fid}", mesh or meshes[fid], coll, loc=(x, y, z),
                       rot=(0.0, 0.0, math.radians(180.0 - heading)))
-        obj.color = (*tones[fid][:3], 1.0)  # skin tone, for a skin material that reads Object Info > Color
+        obj.color = (*tones[fid][:3], 1.0)  # the skin tone multiplier, also kept on the object
         placed += 1
     note = f"; not in the library yet: {', '.join(sorted(skipped))}" if skipped else ""
     print(f"[people] {placed} figures from {LIBRARY['file']}{note}")
