@@ -4,12 +4,13 @@ import {
   type Color,
 } from 'three'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import type { Page } from './stream'
 import type { Reflection } from './reflection'
 import stone from './stone.glsl?raw'
 import lighting from './lighting.glsl?raw'
 
 type XYZ = [number, number, number]
-type Asset = { file: string, bytes: number, sha256: string }
+export type Asset = { file: string, bytes: number, sha256: string }
 export interface Bake {
   schema: number
   exposure: number
@@ -22,7 +23,8 @@ export interface Bake {
     shadowSize: [number, number], gridSize: XYZ,
   }
   haze: { density: number, anisotropy: number, colour: XYZ }
-  assets: Record<'mesh' | 'light' | 'sky' | 'lut' | 'ambient' | 'visibility', Asset>
+  pages?: Page[]
+  assets: Record<string, Asset> & Record<'sky' | 'lut' | 'ambient' | 'visibility', Asset>
 }
 
 async function data(asset: Asset) {
@@ -35,8 +37,7 @@ async function data(asset: Asset) {
 
 export async function illumination(bake: Bake, airEnabled: boolean, reflection: Reflection) {
   const { assets, lut, solar, volume, haze } = bake
-  const [light, sky, table, shadow, probes] = await Promise.all([
-    new EXRLoader().loadAsync('./bake/' + assets.light.file),
+  const [sky, table, shadow, probes] = await Promise.all([
     new EXRLoader().loadAsync('./bake/' + assets.sky.file),
     data(assets.lut), data(assets.visibility), data(assets.ambient),
   ])
@@ -46,7 +47,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
   const shadowHeight = new DataTexture(new Uint16Array(shadow), ...volume.shadowSize, RedFormat, HalfFloatType)
   shadowHeight.needsUpdate = true
   sky.wrapS = RepeatWrapping
-  for (const map of [light, sky, ambient, agx]) {
+  for (const map of [sky, ambient, agx]) {
     map.magFilter = map.minFilter = LinearFilter
     map.generateMipmaps = false
     map.needsUpdate = true
@@ -93,10 +94,10 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
   environment.frustumCulled = false
   environment.renderOrder = 100
 
-  function surface(name: string, colour: Color, roughness: number, floor: boolean) {
+  function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
     return new ShaderMaterial({
       name, defines: floor ? { USE_UV1: 1, PAVING: 1 } : { USE_UV1: 1 },
-      uniforms: { ...shared, albedo: { value: colour }, roughness: { value: roughness }, irradiance: { value: light } },
+      uniforms: { ...shared, albedo: { value: colour }, roughness: { value: roughness }, irradiance },
       vertexShader: `
         varying vec3 point;
         varying vec2 chart;
@@ -125,7 +126,6 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
         }`,
     })
   }
-  const lightBytes = light.image.data!.byteLength
-  const textureBytes = lightBytes + sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
-  return { environment, surface, lightBytes, textureBytes }
+  const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
+  return { environment, surface, textureBytes }
 }

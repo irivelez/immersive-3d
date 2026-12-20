@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
 import { reflectionPass } from './reflection'
+import { decode, stream, type Resident } from './stream'
 import { attachWalk } from './walk'
 
 type XYZ = [number, number, number]
@@ -33,26 +34,53 @@ async function start() {
   const camera = new PerspectiveCamera(50, 1, .05, 500)
   camera.position.copy(world(bake.camera.pos))
   camera.lookAt(world(bake.camera.look_at))
-  const [model, lighting] = await Promise.all([
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./bake/' + bake.assets.mesh.file),
+  const pages = bake.pages ?? [{ start: 0, end: bake.volume.maximum[1], mesh: 'mesh', light: 'light' }]
+  const tier = params.get('tier') ?? (capture ? 'full' : 'auto')
+  let loadedBytes = [bake.assets.lut, bake.assets.ambient, bake.assets.visibility, bake.assets.sky]
+    .reduce((sum, asset) => sum + asset.bytes, 0)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const [models, lighting] = await Promise.all([
+    Promise.all(pages.map(async page => {
+      const mesh = bake.assets[page.mesh]!
+      const map = bake.assets[tier !== 'full' && page.preview || page.light]!
+      loadedBytes += mesh.bytes + map.bytes
+      const [model, coarse] = await Promise.all([
+        loader.loadAsync('./bake/' + mesh.file), decode(map),
+      ])
+      return { scene: model.scene, page, coarse, uniform: { value: coarse } }
+    })),
     illumination(bake, params.get('air') !== '0', reflection),
   ])
   scene.add(lighting.environment)
   let geometryBytes = 0
-  model.scene.traverse(mesh => {
-    if (!(mesh instanceof Mesh)) return
-    if (!(mesh.material instanceof MeshStandardMaterial) || !mesh.geometry.hasAttribute('uv1')) {
-      throw new Error('Expected PBR factors and TEXCOORD_1 for every architectural surface.')
+  for (const model of models) {
+    model.scene.traverse(mesh => {
+      if (!(mesh instanceof Mesh)) return
+      if (!(mesh.material instanceof MeshStandardMaterial) || !mesh.geometry.hasAttribute('uv1')) {
+        throw new Error('Expected PBR factors and TEXCOORD_1 for every architectural surface.')
+      }
+      const original = mesh.material
+      const floor = original.name === 'AX_paving_marble'
+      if (floor) reflection.floors.push(mesh)
+      mesh.material = lighting.surface(original.name, original.color, original.roughness, floor, model.uniform)
+      original.dispose()
+      for (const name in mesh.geometry.attributes) geometryBytes += mesh.geometry.attributes[name].array.byteLength
+      geometryBytes += mesh.geometry.index?.array.byteLength ?? 0
+    })
+    scene.add(model.scene)
+  }
+  const residents: Resident[] = models
+  function draw() {
+    reflection.render(scene, camera)
+    const lightBytes = residents.reduce((sum, item) => sum + item.coarse.image.data!.byteLength +
+      (item.uniform.value === item.coarse ? 0 : item.uniform.value.image.data!.byteLength), 0)
+    window.__bay = {
+      exposure: bake.exposure, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes,
+      firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
+      refined: residents.filter(item => item.uniform.value !== item.coarse).length,
     }
-    const original = mesh.material
-    const floor = original.name === 'AX_paving_marble'
-    if (floor) reflection.floors.push(mesh)
-    mesh.material = lighting.surface(original.name, original.color, original.roughness, floor)
-    original.dispose()
-    for (const name in mesh.geometry.attributes) geometryBytes += mesh.geometry.attributes[name].array.byteLength
-    geometryBytes += mesh.geometry.index?.array.byteLength ?? 0
-  })
-  scene.add(model.scene)
+  }
   function resize() {
     const width = canvas.clientWidth, height = canvas.clientHeight
     const scale = capture ? 1 : Math.min(devicePixelRatio, Math.sqrt(2073600 / (width * height)))
@@ -61,23 +89,24 @@ async function start() {
     // Blender HORIZONTAL sensor fit, 36 mm gate. Keep vertical field on narrow screens.
     camera.fov = 360 / Math.PI * Math.atan(18 / (bake.camera.focal * Math.max(camera.aspect, 1.25)))
     camera.updateProjectionMatrix()
-    reflection.render(scene, camera)
+    draw()
   }
   resize()
   status.hidden = true
-  window.__bay = {
-    exposure: bake.exposure, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-    reflectionBytes: reflection.bytes, geometryBytes, lightBytes: lighting.lightBytes, textureBytes: lighting.textureBytes,
-    loadedBytes: Object.values(bake.assets).reduce((sum, a) => sum + a.bytes, 0),
-  }
   if (!capture) {
     document.getElementById('stick')!.hidden = false
     const step = attachWalk(camera, canvas)
     window.addEventListener('resize', resize)
     canvas.addEventListener('webglcontextrestored', resize)
+    const mobile = matchMedia('(pointer:coarse)').matches
+    const refresh = tier === 'auto' ? stream(bake, residents, draw, mobile) : undefined
+    requestAnimationFrame(() => refresh?.(-camera.position.z))
     let previous = performance.now()
     function update(now: number) {
-      if (step((now - previous) / 1000)) reflection.render(scene, camera)
+      if (step((now - previous) / 1000)) {
+        draw()
+        refresh?.(-camera.position.z)
+      }
       previous = now
       requestAnimationFrame(update)
     }

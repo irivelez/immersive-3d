@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import pathlib
 import sys
 import time
@@ -13,6 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
 import air
+from partition import split
 from sun import write_sky
 from colour import write_look
 from denoise import denoise
@@ -28,9 +30,15 @@ def arguments():
     parser.add_argument("--margin", type=int, default=3)
     parser.add_argument("--samples", type=int, default=384)
     parser.add_argument("--raw", action="store_true", help="disable OIDN filtering")
+    parser.add_argument("--focus", type=int, choices=range(1, D.hall.bays),
+                        help="isolate a bay centred on this column pair")
+    parser.add_argument("--focus-size", type=int, default=1024)
+    parser.add_argument("--page-bays", type=int, help="cut the rest of the hall every N bays")
     parser.add_argument("--detail", type=int, choices=(0, 1, 2), default=1)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
-    if args.size < 128 or args.samples < 1 or args.margin < 1:
+    if args.page_bays is not None and args.page_bays < 1:
+        parser.error("positive integer required for --page-bays")
+    if min(args.size, args.focus_size) < 128 or args.samples < 1 or args.margin < 1:
         parser.error("positive samples, padding and size >= 128 required")
     args.out.mkdir(exist_ok=True, parents=True)
     return args
@@ -111,9 +119,9 @@ def geometry():
     return vertices, faces, normals, weights, indices, list(slots)
 
 
-def prepare(args):
-    vertices, faces, normals, weights, indices, slots = geometry()
-    coords, stats = atlas.unwrap(vertices, faces, weights, args.size, args.margin)
+def prepare(page, size, margin):
+    vertices, faces, normals, weights, indices, slots = page
+    coords, stats = atlas.unwrap(vertices, faces, weights, size, margin)
     print("[bay] atlas", stats, flush=True)
     mesh = bpy.data.meshes.new("Hall")
     mesh.from_pydata(vertices, [], faces)
@@ -144,8 +152,11 @@ def prepare(args):
     return obj, stats
 
 
-def bake(args, sc, obj):
-    image = bpy.data.images.new("IrradianceOverPi", args.size, args.size, alpha=False, float_buffer=True)
+def bake(args, sc, obj, size, suffix):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    image = bpy.data.images.new("IrradianceOverPi", size, size, alpha=False, float_buffer=True)
     image.colorspace_settings.name = 'Non-Color'
     targets = []
     for mat in obj.data.materials:
@@ -165,14 +176,14 @@ def bake(args, sc, obj):
         raise RuntimeError(f"Bake failed: {result}")
     for tree, target in targets:
         tree.nodes.remove(target)
-    pixels = np.empty(args.size * args.size * 4, dtype=np.float32)
+    pixels = np.empty(size * size * 4, dtype=np.float32)
     image.pixels.foreach_get(pixels)
     rgb = pixels.reshape(-1, 4)[:, :3]
     if not np.isfinite(rgb).all() or rgb.max() <= 0:
         raise ValueError("Invalid irradiance")
     print("[bay] linear RGB percentiles", np.percentile(rgb, [10, 50, 90, 99, 100]), flush=True)
     if not args.raw:
-        rgb[:] = denoise(rgb.reshape(args.size, args.size, 3), bpy.app.binary_path).reshape(-1, 3)
+        rgb[:] = denoise(rgb.reshape(size, size, 3), bpy.app.binary_path).reshape(-1, 3)
         image.pixels.foreach_set(pixels)
         image.update()
     settings = sc.render.image_settings
@@ -180,7 +191,21 @@ def bake(args, sc, obj):
     settings.color_mode = 'RGB'
     settings.color_depth = '16'
     settings.exr_codec = 'ZIP'
-    image.save_render(str(args.out / "light.exr"), scene=sc)
+    image.save_render(str(args.out / f"light{suffix}.exr"), scene=sc)
+    # Keep a full texel of gutter after the box reduction. No full mip chain
+    # is sampled, so distant bays can never pick up an adjacent island.
+    divisor = min(4, args.margin, max(1, size // 512))
+    while size % divisor:
+        divisor -= 1
+    if divisor > 1:
+        small = size // divisor
+        coarse = pixels.reshape(small, divisor, small, divisor, 4).mean(axis=(1, 3))
+        image.scale(small, small)
+        image.pixels.foreach_set(coarse.ravel())
+        image.update()
+        image.save_render(str(args.out / f"preview{suffix}.exr"), scene=sc)
+    bpy.data.images.remove(image)
+    return divisor
 
 
 def material_proxy(mat):
@@ -208,15 +233,18 @@ def material_proxy(mat):
     return proxy
 
 
-def export(args, obj):
+def export(args, obj, suffix, proxies):
     # Never ship bake targets or automatically embed the materials team's scans.
     for i, mat in enumerate(list(obj.data.materials)):
-        obj.data.materials[i] = material_proxy(mat)
+        if mat not in proxies:
+            proxies[mat] = material_proxy(mat)
+        obj.data.materials[i] = proxies[mat]
+    bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     obj.data.uv_layers.active_index = 0
     obj.data.uv_layers[0].active_render = True
-    path = args.out / "hall.glb"
+    path = args.out / f"hall{suffix}.glb"
     # Blender 5.2.6 hardcodes a 12-bit shared mantissa. At y=162 m this
     # collapses adjacent column vertices. Raise it only for this export.
     from io_scene_gltf2.io.exp import meshopt
@@ -249,6 +277,35 @@ def asset(path):
             "source": "studio/bake from alexandria.scene S5_reveal", "license": "LicenseRef-ProjectOriginal"}
 
 
+def prepare_pages(args, geometry):
+    """Cut between column axes. Keep receivers on every page live for GI."""
+    hall = D.hall
+    cuts = set()
+    if args.focus:
+        cuts.update([args.focus - .5, args.focus + .5])
+    if args.page_bays:
+        cuts.update(k - .5 for k in range(args.page_bays, hall.bays + 1, args.page_bays))
+    cuts = [k * hall.bay for k in sorted(cuts)]
+    sections = split(geometry, cuts) if cuts else [geometry]
+    bounds = [0., *cuts, hall.length]
+    receivers = []
+    for i, section in enumerate(sections):
+        if not section:
+            continue
+        start, end = bounds[i:i+2]
+        if args.focus and start < args.focus * hall.bay < end:
+            size = args.focus_size
+        elif cuts:
+            # Keep the base linear density roughly constant for short pages.
+            scale = math.sqrt((end - start) / hall.length)
+            size = min(args.size, max(512, 256 * math.ceil(scale * args.size / 256)))
+        else:
+            size = args.size
+        obj, stats = prepare(section, size, args.margin)
+        receivers.append((obj, dict(start=start, end=end, atlas=stats)))
+    return receivers
+
+
 def main():
     started = time.monotonic()
     args = arguments()
@@ -256,11 +313,21 @@ def main():
     sun = light.sun_of(shot)
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
     lut = write_look(sc, args.out)
-    obj, stats = prepare(args)
-    bake(args, sc, obj)
-    volume = air.sunlight(obj, args.out, vector)
+    architecture = geometry()
+    volume = air.sunlight(architecture, args.out, vector)
+    receivers = prepare_pages(args, architecture)
+    del architecture
+    files = {"lut": "agx.bin", "sky": "sky.exr", "ambient": "ambient.bin", "visibility": "visibility.bin"}
+    for i, (obj, page) in enumerate(receivers):
+        suffix = f"-{i}" if i else ""
+        divisor = bake(args, sc, obj, page["atlas"]["size"], suffix)
+        for key in (["mesh", "light", "preview"] if divisor > 1 else ["mesh", "light"]):
+            page[key] = key + suffix
+            files[key + suffix] = f"hall{suffix}.glb" if key == "mesh" else f"{key}{suffix}.exr"
     air.ambient(sc, volume, args.out)
-    geometry_stats = export(args, obj)
+    proxies = {}
+    for i, (obj, page) in enumerate(receivers):
+        page["geometry"] = export(args, obj, f"-{i}" if i else "", proxies)
     solar = write_sky(sc, args.out, vector)
     manifest = {
         "solar": solar, "lut": lut, "volume": volume,
@@ -268,13 +335,12 @@ def main():
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,
         "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .55),
                  "colour": shot.get("haze_colour", [.92, .90, .86])},
-        "detail": args.detail, "samples": args.samples, "denoised": not args.raw, "atlas": stats, "geometry": geometry_stats,
-        "assets": {key: asset(args.out / file) for key, file in
-                   (("mesh", "hall.glb"), ("light", "light.exr"), ("lut", "agx.bin"), ("sky", "sky.exr"),
-                    ("ambient", "ambient.bin"), ("visibility", "visibility.bin"))},
+        "detail": args.detail, "samples": args.samples, "denoised": not args.raw,
+        "pages": [page for _, page in receivers],
+        "assets": {key: asset(args.out / name) for key, name in files.items()},
     }
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(f"[bay] {geometry_stats}, {time.monotonic() - started:.1f}s")
+    print(f"[bay] {len(receivers)} pages, {time.monotonic() - started:.1f}s")
 
 
 if __name__ == "__main__":

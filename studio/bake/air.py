@@ -10,7 +10,7 @@ from alexandria import lib
 from alexandria.config import D
 
 
-def sunlight(obj, out, sun):
+def sunlight(geometry, out, sun):
     """Parallel ray height field. Shear world XY to the sun's footprint at z=0.
 
     Each texel holds the topmost hit height. This also resolves slanted rays
@@ -29,11 +29,9 @@ def sunlight(obj, out, sun):
     low = [minimum[i] - max(0, offset[i]) for i in range(2)]
     span = [maximum[i] - minimum[i] + abs(offset[i]) for i in range(2)]
     width, height = [math.ceil(d * 8) for d in span]  # 12.5 cm in sun space
-    mesh = obj.data
-    mesh.calc_loop_triangles()
-    tree = BVHTree.FromPolygons([v.co[:] for v in mesh.vertices],
-                                [tri.vertices[:] for tri in mesh.loop_triangles], all_triangles=True)
-    z = max(top, max(v.co.z for v in mesh.vertices)) + 1.
+    vertices, faces = geometry[:2]
+    tree = BVHTree.FromPolygons(vertices, faces)
+    z = max(top, max(v[2] for v in vertices)) + 1.
     direction = -sun
     origin = Vector((0, 0, z))
     heights = np.empty((height, width), dtype='<f2')

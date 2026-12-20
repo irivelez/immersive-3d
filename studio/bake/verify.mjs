@@ -30,12 +30,14 @@ function halfFloatPeak(data, stride) {
   return DataUtils.fromHalfFloat(peak)
 }
 
-function verifyTexture(key, buffer, bake) {
-  if (key === 'light' || key === 'sky') {
+function verifyTexture(key, buffer, bake, atlas) {
+  if (key === 'light' || key === 'preview' || key === 'sky') {
     const { width, height, data } = new EXRLoader().parse(buffer)
     requireValid(data instanceof Uint16Array && data.length === width * height * 4, `${key}: expected RGBA16F`)
     if (key === 'light') {
-      requireValid(width === bake.atlas.size && height === width, 'EXR dimensions do not match light atlas')
+      requireValid(width === atlas.size && height === width, 'EXR dimensions do not match light atlas')
+    } else if (key === 'preview') {
+      requireValid(width <= atlas.size && height === width, 'Invalid preview atlas dimensions')
     }
     const peak = halfFloatPeak(data, 4)
     requireValid(peak > 0, `${key}: black EXR`)
@@ -58,7 +60,16 @@ function verifyTexture(key, buffer, bake) {
   return { bytes }
 }
 
-async function verifyGeometry(buffer, expected) {
+function floorMetres(floor) {
+  const extent = floor.getSize(new Vector3())
+  const clearWidth = hall.nave_width + 2 * hall.aisle_width
+  return {
+    width: extent.x, length: extent.z, clearWidth, clearLength: hall.length,
+    outerWidth: clearWidth + 2 * hall.wall_thickness, outerLength: hall.length + 2 * hall.wall_thickness,
+  }
+}
+
+async function verifyGeometry(buffer, expected, assembledFloor, file) {
   const header = new DataView(buffer)
   requireValid(header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 &&
     header.getUint32(8, true) === buffer.byteLength, 'Expected a complete glTF 2.0 binary')
@@ -139,20 +150,15 @@ async function verifyGeometry(buffer, expected) {
   })
   requireValid(materials.length === primitives.length && triangles === expected.triangles,
     'Decoded scene differs from the exported primitive or triangle count')
-  if (collapsed) errors.push(`${collapsed} zero-area triangles after decoding`)
-  if (collapsedUV) errors.push(`${collapsedUV} collapsed lightmap triangles`)
-  if (inverted) warnings.push(`${inverted} triangles oppose their averaged vertex normal`)
-  if (uvMin < 0 || uvMax > 1) errors.push('TEXCOORD_1 falls outside [0,1]')
-  if (maxBoundsError > .001) warnings.push('Decoded positions differ from accessor bounds by more than 1 mm')
-  const extent = floor.getSize(new Vector3())
-  const clearWidth = hall.nave_width + 2 * hall.aisle_width
-  if (extent.x < clearWidth - .05 || extent.z < hall.length - .05) warnings.push('Check floor coverage of the walkable hall')
+  if (collapsed) errors.push(`${file}: ${collapsed} zero-area triangles after decoding`)
+  if (collapsedUV) errors.push(`${file}: ${collapsedUV} collapsed lightmap triangles`)
+  if (inverted) warnings.push(`${file}: ${inverted} triangles oppose their averaged vertex normal`)
+  if (uvMin < 0 || uvMax > 1) errors.push(`${file}: TEXCOORD_1 falls outside [0,1]`)
+  if (maxBoundsError > .001) warnings.push(`${file}: decoded positions differ from accessor bounds by more than 1 mm`)
+  assembledFloor.union(floor)
   return {
     materials, triangles, collapsed, inverted, collapsedUV, uvMin, uvMax, maxBoundsError,
-    floorMetres: {
-      width: extent.x, length: extent.z, clearWidth, clearLength: hall.length,
-      outerWidth: clearWidth + 2 * hall.wall_thickness, outerLength: hall.length + 2 * hall.wall_thickness,
-    },
+    floorMetres: floorMetres(floor),
     bytes: [...buffers].reduce((sum, attr) => sum + attr.array.byteLength, 0),
   }
 }
@@ -161,25 +167,76 @@ async function verify(dir) {
   requireValid(dir, 'Usage: node studio/bake/verify.mjs BAKED_DIRECTORY')
   const manifest = await readFile(join(dir, 'bay.json'))
   const bake = JSON.parse(manifest)
-  requireValid(bake.schema === 1 && bake.assets.mesh && bake.assets.light, 'Unknown or incomplete bay manifest')
+  requireValid(bake.schema === 1 && bake.assets, 'Unknown or incomplete bay manifest')
+  const pages = bake.pages ?? [{ mesh: 'mesh', light: 'light', atlas: bake.atlas, geometry: bake.geometry }]
+  requireValid(Array.isArray(pages) && pages.length, 'No lightmap pages')
+  const roles = new Map()
+  for (const page of pages) {
+    for (const role of ['mesh', 'light', 'preview']) {
+      const key = page[role]
+      if (role === 'preview' && key == null) continue
+      requireValid(typeof key === 'string' && Object.hasOwn(bake.assets, key), `Missing page ${role} asset: ${key}`)
+      requireValid(!roles.has(key), `Duplicate page asset: ${key}`)
+      roles.set(key, { page, role })
+    }
+  }
   for (const key of ['sky', 'lut', 'ambient', 'visibility']) {
     if (!bake.assets[key]) warnings.push(`Missing ${key} asset required by the full viewer`)
   }
-  let downloadBytes = manifest.byteLength, geometry
-  const textures = {}
+  let sharedDownloadBytes = manifest.byteLength, sharedTextureBytes = 0
+  const textures = {}, meshes = new Map(), floor = new Box3()
+  // Decode one asset at a time. Keep only counts, bounds and byte sizes.
   for (const [key, asset] of Object.entries(bake.assets)) {
     requireValid(/^[a-z0-9-]+\.(glb|exr|bin)$/.test(asset.file), `${key}: invalid file name`)
     requireValid(asset.source && asset.license, `${key}: missing asset source or license`)
     const bytes = await readFile(join(dir, asset.file))
     requireValid(bytes.byteLength === asset.bytes, `${asset.file}: byte count mismatch`)
     requireValid(createHash('sha256').update(bytes).digest('hex') === asset.sha256, `${asset.file}: SHA-256 mismatch`)
-    downloadBytes += bytes.byteLength
-    const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-    if (key === 'mesh') geometry = await verifyGeometry(data, bake.geometry)
-    else textures[key] = verifyTexture(key, data, bake)
+    const data = bytes.buffer.byteLength === bytes.byteLength ? bytes.buffer :
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+    const ref = roles.get(key)
+    if (ref?.role === 'mesh') {
+      meshes.set(key, await verifyGeometry(data, ref.page.geometry, floor, asset.file))
+    } else {
+      textures[key] = verifyTexture(ref?.role ?? key, data, bake, ref?.page.atlas)
+      if (!ref) {
+        sharedDownloadBytes += bytes.byteLength
+        sharedTextureBytes += textures[key].bytes
+      }
+    }
   }
-  const textureBytes = Object.values(textures).reduce((sum, texture) => sum + texture.bytes, 0)
-  return { geometry, textures, downloadBytes, textureBytes, assetGpuBytes: geometry.bytes + textureBytes, warnings, errors }
+  // Direct-to-full skips preview EXRs. A progressive visit downloads both,
+  // then replaces the coarse textures. These are steady-state asset sizes.
+  const reports = pages.map(({ start, end, mesh, light, preview }) => {
+    const model = bake.assets[mesh].bytes
+    const fullDownloadBytes = model + bake.assets[light].bytes
+    return {
+      start, end, mesh, light, preview, geometry: meshes.get(mesh),
+      firstFrameDownloadBytes: model + bake.assets[preview ?? light].bytes,
+      fullDownloadBytes, downloadBytes: fullDownloadBytes + (preview ? bake.assets[preview].bytes : 0),
+      coarseTextureBytes: textures[preview ?? light].bytes, textureBytes: textures[light].bytes,
+    }
+  })
+  const sum = key => reports.reduce((n, page) => n + page[key], 0)
+  const meshSum = key => reports.reduce((n, page) => n + page.geometry[key], 0)
+  const geometry = !bake.pages ? reports[0].geometry : {
+    triangles: meshSum('triangles'), collapsed: meshSum('collapsed'), inverted: meshSum('inverted'),
+    collapsedUV: meshSum('collapsedUV'), bytes: meshSum('bytes'), floorMetres: floorMetres(floor),
+  }
+  const extent = geometry.floorMetres
+  if (!bake.pages && (extent.width < extent.clearWidth - .05 || extent.length < hall.length - .05)) {
+    warnings.push('Check floor coverage of the walkable hall')
+  }
+  const textureBytes = sharedTextureBytes + sum('textureBytes')
+  const coarseTextureBytes = sharedTextureBytes + sum('coarseTextureBytes')
+  return {
+    geometry, textures, pages: bake.pages ? reports : undefined,
+    firstFrameDownloadBytes: sharedDownloadBytes + sum('firstFrameDownloadBytes'),
+    fullDownloadBytes: sharedDownloadBytes + sum('fullDownloadBytes'),
+    downloadBytes: sharedDownloadBytes + sum('downloadBytes'),
+    coarseTextureBytes, textureBytes, coarseAssetGpuBytes: geometry.bytes + coarseTextureBytes,
+    assetGpuBytes: geometry.bytes + textureBytes, warnings, errors,
+  }
 }
 
 try {
