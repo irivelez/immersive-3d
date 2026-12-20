@@ -11,6 +11,8 @@ Blender never runs on the owner's laptop. Build in a cloud session; render on th
 studio/scripts/render S5_reveal draft            # installs the pinned Blender on first use
 studio/scripts/render S5_reveal draft -- --clay  # geometry only, neutral clay
 studio/scripts/render S7_stacks review -- --set sun.elevation=57 --set camera.focal=35
+studio/scripts/render S5_reveal draft -- --detail 2 --scale 0.25 --samples 96   # full geometry, small frame
+studio/scripts/render S5_reveal draft -- --set camera.pos=[4.5,14,1.6] --set camera.look_at=[8,16.2,1.2] --set camera.focal=50
 ```
 
 The image lands in `studio/out/SHOT-PRESET.jpg`. `draft` is 640 x 360 and renders on a CPU
