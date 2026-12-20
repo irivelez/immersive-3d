@@ -1,0 +1,57 @@
+{
+  "grid": [
+    20,
+    12,
+    64
+  ],
+  "valid_probes": 12180,
+  "padded_probes": 3180,
+  "paths_per_valid_probe": 2048,
+  "paths": 24944640,
+  "all_bounces_mean_rgb": [
+    0.384171,
+    0.156384,
+    0.070631
+  ],
+  "first_mean_rgb": [
+    0.27319,
+    0.121565,
+    0.058765
+  ],
+  "second_mean_rgb": [
+    0.082359,
+    0.027774,
+    0.009953
+  ],
+  "third_mean_rgb": [
+    0.028623,
+    0.007046,
+    0.001913
+  ],
+  "neutral_floor_mean_rgb": [
+    0.270223,
+    0.175632,
+    0.100641
+  ],
+  "highest_linear_channel": 1.5706998109817505,
+  "max_abs_encoding_error": 0.003921535844896351,
+  "ts_gzip9_bytes": 17110,
+  "texture_bytes": 61440,
+  "rgb_sha256": "cfdd97a2a0da395e3ade6bbb4f319fafa4d5ee537c31770b0b9a2579086969f5",
+  "ts_sha256": "02f2aca525d480240b4f7a485f1cd5ee0fc82384236e9c2fa4d20ebf55219eb1",
+  "at_0.25_1.667_2.75": [
+    0.111819,
+    0.044234,
+    0.018642
+  ],
+  "at_0.25_1.667_-9.75": [
+    0.478546,
+    0.165095,
+    0.067663
+  ],
+  "absolute_256_vs_2048_mean_error_rgb": [
+    0.016284,
+    0.008778,
+    0.004736
+  ]
+}

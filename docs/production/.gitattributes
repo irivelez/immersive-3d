@@ -1,0 +1,5 @@
+baseline/Web/** -text -diff linguist-generated
+SHA256SUMS -text
+fixtures.json -text
+baseline/shot.json -text
+records/contacts.json -text

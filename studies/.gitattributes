@@ -1,0 +1,2 @@
+# Preserve self-contained generated players byte-for-byte, including shader sources.
+*/Alejandria.html -text -diff linguist-generated

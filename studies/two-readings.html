@@ -1,0 +1,101 @@
+<section id="alex-colloquy" aria-label="Homer, Iliad book eight. Set a verse of the Oxford edition aside to compare the order of the two texts.">
+  <style>
+  #alex-colloquy{color-scheme:light dark;--stock: light-dark(#f5e6c8,#35291f);--ink:light-dark(#342518,#faebd1);--faint:light-dark(#795132,#e0bd88);--blueink:light-dark(#153f66,#a4d1f3);--wheat:light-dark(#dbc295,#665236);--glow:light-dark(#fff7e5,#493629);color:var(--ink);background:var(--stock);position:relative;isolation:isolate;padding:20px clamp(10px,3%,28px) 14px;font:14px/1.35 system-ui,sans-serif;border-radius:10px;container-type:inline-size}
+  #alex-colloquy *{box-sizing:border-box}
+  #alex-colloquy::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:repeating-linear-gradient(1deg,transparent 0 3px,color-mix(in srgb,var(--faint) 5%,transparent) 3px 4px),radial-gradient(ellipse at 45% 50%,var(--glow),transparent 80%)}
+  #alex-colloquy .edition{font:500 11px/1.5 system-ui,sans-serif;letter-spacing:.145em;text-transform:uppercase;color:var(--faint)}
+  #alex-colloquy .subject{padding-right:60px}
+  #alex-colloquy h2{margin:3px 0 16px;font:normal clamp(22px,4.5cqw,34px)/1.22 Georgia,serif;letter-spacing:-.02em}
+  #alex-colloquy .rows{display:grid;grid-template-columns:1fr 36px 1fr;align-items:center}
+  #alex-colloquy .cap{font:600 13px/1.5 system-ui,sans-serif;color:var(--blueink);padding:7px 0;border-bottom:1px solid var(--wheat)}
+  #alex-colloquy .cap:last-child{text-align:right}
+  #alex-colloquy .field{height:308px;position:relative}
+  #alex-colloquy .line,#alex-colloquy .opposite{position:absolute;margin:0;width:100%;display:flex;gap:7px;align-items:center;height:44px;line-height:1.16;font:normal clamp(14px,2.8cqw,19px)/1.12 Georgia,serif}
+  #alex-colloquy .line{background:transparent;color:var(--ink);border:0;text-align:left;padding:0 4px;touch-action:pan-y;transition:transform .34s ease-in-out,background .16s;top:0;left:0;border-radius:3px}
+  #alex-colloquy .line:focus-visible{outline:2px solid var(--blueink);outline-offset:-2px}
+  #alex-colloquy .line:hover,#alex-colloquy .line[aria-pressed=true]{background:color-mix(in srgb,var(--blueink) 12%,transparent);color:var(--blueink)}
+  #alex-colloquy .opposite{justify-content:end;text-align:right;padding:0 4px}
+  #alex-colloquy .number{font:500 12px/1 system-ui,sans-serif;color:var(--faint);min-width:15px;text-align:center;font-variant-numeric:tabular-nums}
+  #alex-colloquy .relation{display:grid;height:44px;place-items:center;color:var(--faint);font:19px/1 Georgia,serif}
+  #alex-colloquy .same{color:var(--blueink)}
+  #alex-colloquy .well{border-top:1px solid var(--wheat);padding:13px 0 4px;display:flex;gap:7px 16px;align-items:baseline;flex-wrap:wrap}
+  #alex-colloquy .verse{font:italic 17px/1.4 Georgia,serif;color:var(--blueink);min-height:24px}
+  #alex-colloquy .legend{display:flex;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--faint)}
+  #alex-colloquy .result{color:var(--blueink);font-weight:600}
+  @container(max-width:410px){#alex-colloquy .rows{grid-template-columns:1fr 20px 1fr}#alex-colloquy .opposite,#alex-colloquy .line{gap:3px;padding:0}#alex-colloquy .cap{font-size:12px}}
+  @media(prefers-reduced-motion:reduce){#alex-colloquy .line{transition:none}}
+  </style>
+  <div class="subject"><div class="edition">Alejandría &nbsp; / &nbsp; The reading desk</div><h2><i>Iliad</i> VIII, 3–9</h2></div>
+  <div class="rows"><div class="cap">Oxford, 1920</div><span></span><div class="cap">P.Duk.inv. 59</div></div>
+  <div class="rows">
+    <div class="field" aria-label="Choose a verse to set aside" role="group" id="alex-edition"></div>
+    <div class="field" aria-hidden="true" id="alex-joins"></div>
+    <div class="field" aria-label="Order of verses in the Egyptian papyrus" id="alex-duke"></div>
+  </div>
+  <div class="well"><span class="edition">In the margin</span><span class="verse" id="alex-margin">—</span></div>
+  <div class="legend"><span>Verse order · English paraphrases</span><span id="alex-result" class="result" aria-live="polite"></span></div>
+  <script>
+  (()=>{
+    const root=document.getElementById('alex-colloquy')
+    const field=root.querySelector('#alex-edition'), other=root.querySelector('#alex-duke')
+    const links=root.querySelector('#alex-joins'),margin=root.querySelector('#alex-margin'),status=root.querySelector('#alex-result')
+    const cues=['On Olympus','The gods listen','Hear me, all','My heart urges','Let no god','Defy my word','Agree with me']
+    const verses=[3,4,5,6,7,8,9], order=[3,4,5,7,8,9]
+    const phrases=['At the very summit of Olympus.','He spoke and the gods listened.','Hear me, gods and goddesses.','Let me say what my heart urges.','Let no goddess or god','try to defy my word.','All agree, so I can finish this work.']
+    let chosen=null
+    function line(n,left){
+      const e=document.createElement(left?'button':'div')
+      e.className=left?'line cursor-interaction':'opposite'
+      const num=document.createElement('span')
+      num.className='number'
+      num.textContent=n
+      const words=document.createElement('span')
+      words.textContent=cues[n-3]
+      if(left){
+        e.type='button'
+        e.append(num,words)
+        e.onclick=()=>{
+          set(chosen===n?null:n)
+          if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{verseSetAside:chosen},privateContent:null}).catch(()=>{})
+        }
+        field.append(e)
+      }else{
+        e.style.top=(order.indexOf(n)*44)+'px'
+        e.append(words,num)
+        other.append(e)
+      }
+      return e
+    }
+    const handles=verses.map(n=>line(n,true))
+    order.forEach(n=>line(n,false))
+    function set(n){
+      chosen=verses.includes(n)?n:null
+      const visible=verses.filter(v=>v!==chosen)
+      const sorted=chosen?[...visible,chosen]:visible
+      for(const v of sorted){
+        const b=handles[v-3]
+        b.style.transform='translateY('+(44*sorted.indexOf(v))+'px)'
+        b.setAttribute('aria-pressed',String(chosen===v))
+        b.setAttribute('aria-label',(v===chosen?'Restore verse ':'Set aside verse ')+v+', '+phrases[v-3])
+      }
+      links.replaceChildren()
+      let matched=0
+      for(let i=0;i<6;i++){
+        const aligned=visible[i]===order[i]
+        if(aligned)matched++
+        const mark=document.createElement('div')
+        mark.className=aligned?'relation same':'relation'
+        mark.textContent=aligned?'＝':'≠'
+        links.append(mark)
+      }
+      margin.textContent=chosen?chosen+'   ·   '+phrases[chosen-3]:'—'
+      status.textContent=(chosen?'Verse '+chosen+' aside · ':'')+matched+' of 6 aligned'
+    }
+    set(window.openai?.widgetState?.modelContent?.verseSetAside)
+    window.addEventListener('openai:set_globals',event=>{
+      const g=event.detail?.globals
+      if(g && 'widgetState' in g)set(g.widgetState?.modelContent?.verseSetAside)
+    })
+  })()
+  </script>
+</section>

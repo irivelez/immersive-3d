@@ -1,0 +1,104 @@
+#lostRoll {
+  position:absolute; inset:0; z-index:8; overflow-y:auto; overflow-x:hidden;scroll-padding-block:12px;
+  background:radial-gradient(ellipse at 43% 43%,#211207a1,#120b06c9 70%),linear-gradient(#0b0808ad,transparent 44%,#0e0909d9 89%);
+  color:var(--ivory); text-align:center; display:flex; flex-direction:column;
+  overscroll-behavior:contain; text-shadow:0 1px 10px #1b0c05;
+}
+#visit:has(#lostRoll:not([hidden])) :is(header,#approach,.panel,#inspect,#flatSky span) {visibility:hidden}
+.rollEdges {
+  padding:max(10px,env(safe-area-inset-top)) var(--edge) 0;
+  display:flex; justify-content:space-between;align-items:center; gap:12px
+}
+.rollEdges a {font-size:13px;color:var(--gold);text-underline-offset:4px;display:inline-flex;min-height:44px;align-items:center}
+.rollInner{margin:auto 0;padding:12px 12px max(18px,env(safe-area-inset-bottom))}
+.rollInner .kicker{justify-content:center;font-size:clamp(9px,1vw,12px)}
+#rollTitle{font-size:clamp(30px,4vw,62px);margin:9px auto 5px;text-wrap:balance}
+#rollWords{font:clamp(18px,2vw,29px)/1.38 var(--display);text-wrap:balance}
+#rollWords:has(#rollGreek:not([hidden])){color:#ffe4a9}
+#rollGreek{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+#rollSheet {
+  position:relative; width:min(100%,1020px,calc((100dvh - 255px - min(8.4vw,140px))*2.32)); aspect-ratio:1000/420; height:auto;
+  margin:clamp(8px,1.7vh,20px) auto; touch-action:pan-y pinch-zoom;
+  cursor:grab; filter:drop-shadow(0 20px 15px #080502b0)
+}
+#rollPaper{display:block;width:100%;height:100%}
+#rollTag{position:absolute;top:19%;width:21%;height:62%;touch-action:pinch-zoom;cursor:ns-resize}
+#rollSheet:active{cursor:grabbing}
+.rollHands {
+  display:grid;grid-template-columns:auto minmax(44px,1fr) auto;
+  width:min(100%,564px); align-items:center;margin:0 auto 6px;gap:clamp(12px,2vw,24px);
+}
+.rollHands button{border-block:1px solid #fadd9577;min-width:6.5em;color:#ffdfa0;font-size:clamp(13px,1.4vw,15px)}
+.rollHands button:hover{color:white;border-color:white}
+.rollHands input[type=range]{height:44px}
+.rollHands :focus-visible {outline-offset:1px}
+#rollCount{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
+#rollLesson{min-height:1.52em;max-width:40em;margin:5px auto 0;text-wrap:balance}
+.rollSource{font-size:12px;color:#e3d7c3;margin:7px auto 0;text-wrap:balance}
+@media(max-height:630px) and (min-width:551px){
+  .rollInner{padding-block:3px 12px}
+  #rollTitle{margin:4px auto;font-size:clamp(25px,4vw,31px)}
+  #rollWords{font-size:18px}
+  #rollSheet{width:min(100%,calc((100dvh - 284px)*2.3));margin:8px auto}
+  #rollCount,#rollLesson,.rollSource{font-size:13px;margin:3px auto}
+  .rollSource{font-size:12px}
+}
+@media(max-width:550px){
+  #rollSheet{width:100%;margin:22px auto}
+  #rollWords{min-height:4.2em}
+  #rollTitle{max-width:11em;font-size:2.3rem}
+  #rollGreek{display:block;position:static;clip-path:none;width:auto;height:auto;color:#fff1d8;font:italic 16px/1.5 Georgia,serif;margin-top:7px}
+  #rollLesson{min-height:3.04em}
+}
+@media(max-height:500px) and (min-width:520px){
+  .rollInner{padding:0 10px 6px}
+  .rollEdges{position:absolute;inset:0 0 auto;padding:1px max(14px,env(safe-area-inset-right)) 1px max(14px,env(safe-area-inset-left))}
+  .rollInner .kicker{display:none}
+  #rollTitle{max-width:47%;font-size:clamp(18px,3.3vw,22px);margin:10px auto 7px}
+  #rollWords{font-size:17px;min-height:0}
+  #rollGreek{position:absolute;clip-path:inset(100%);width:1px;height:1px}
+  #rollSheet{width:min(100vh,90vw);margin:0 auto}
+  #rollCount,#rollLesson,.rollSource{font-size:12px;line-height:1.3;margin:3px auto}
+  .rollHands{margin-bottom:2px;width:min(78%,430px)}
+}
+.rollEdges a:after{content:"";width:6px;height:6px;display:block;border-top:1px solid;border-right:1px solid;margin-left:6px}
+@media(max-height:640px) and (max-width:519px){
+  .rollInner{padding-block:0 8px}
+  #rollTitle{font-size:clamp(24px,7vw,33px);margin:5px auto}
+  #rollSheet{margin:6px auto}
+  #rollLesson{min-height:2.6em}
+  #rollCount,#rollLesson,.rollSource{font-size:13px;line-height:1.3;margin:3px auto}
+  .rollSource{font-size:12px}
+}
+@media(max-height:500px) and (max-width:519px){
+  .rollInner .kicker{display:none}
+  .rollEdges{padding-top:0}
+  #rollWords{font-size:17px}
+  #rollSheet{width:min(100%,max(220px,calc((100dvh - 218px)*2.3)))}
+}
+@media(max-width:370px) {
+  .rollHands {gap:8px}
+  .rollHands button{min-width:6em}
+}
+@media(forced-colors:active){
+  .rollHands button {border:1px solid ButtonText}
+}
+
+/* Place focused evidence above the sticky actions in the compact reading view. */
+#comparison {scroll-padding-block:7px 60px}
+#comparison #gap svg {display:block}
+#comparison #distance label {gap:8px;flex-wrap:wrap;row-gap:0}
+#comparison #distance #model {font-variant-numeric:tabular-nums;color:#ffc797}
+#comparison #distance.matches :is(#result,#model) {color:#91e2dc}
+#comparison #result {display:block;font-size:14px}
+#comparison #sources a {display:inline-block;min-height:28px;padding-block:5px}
+#comparison #sources p {margin-top:0}
+#comparison #diagram p {margin:7px 0}
+#comparison #arc {min-height:44px}
+@media(max-height:500px), (max-width:360px) {
+  #comparison #topics {gap:10px;margin-block:2px 8px}
+  #comparison #topics button {font-size:12px}
+  #comparison #distance p {font-size:12px;line-height:1.35;margin-block:3px 5px}
+  #comparison #distance label {font-size:12px}
+  #comparison #result {font-size:13px}
+}

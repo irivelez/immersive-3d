@@ -1,0 +1,392 @@
+{
+  "units": "seconds, 20 Hz authored walk, original scheduler",
+  "visitor": [
+    0.7,
+    1.3,
+    1.85,
+    2.4,
+    3,
+    3.55,
+    4.1,
+    4.7,
+    5.25,
+    5.8,
+    6.4,
+    6.95,
+    7.5,
+    8.1,
+    8.65,
+    9.25,
+    9.8,
+    10.35,
+    10.95,
+    16,
+    16.55,
+    17.15,
+    17.7,
+    18.25,
+    18.85,
+    19.4,
+    19.95,
+    20.55,
+    21.1,
+    21.7
+  ],
+  "reader": [
+    0.75,
+    1.3,
+    1.8,
+    2.35,
+    2.9,
+    3.45,
+    4,
+    4.5,
+    5.05,
+    5.6,
+    6.15,
+    6.7,
+    7.2,
+    7.75,
+    8.3,
+    8.85,
+    9.4,
+    9.9,
+    10.45,
+    11,
+    11.55,
+    12.1,
+    12.6,
+    13.15
+  ],
+  "sameFrame": [
+    1.3
+  ],
+  "firstVisitorAfterPause": 16,
+  "lastReader": 13.15,
+  "events": [
+    {
+      "time": 0.7,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 0.75,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 1.3,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 1.3,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 1.8,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 1.85,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 2.35,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 2.4,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 2.9,
+      "who": "reader",
+      "volume": 0.5114963238520186,
+      "pan": 0.17871502579540516
+    },
+    {
+      "time": 3,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 3.45,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 3.55,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 4,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 4.1,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 4.5,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 4.7,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 5.05,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 5.25,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 5.6,
+      "who": "reader",
+      "volume": 0.5114963238520187,
+      "pan": 0.17871502579540519
+    },
+    {
+      "time": 5.8,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 6.15,
+      "who": "reader",
+      "volume": 0.5114963238520186,
+      "pan": 0.17871502579540516
+    },
+    {
+      "time": 6.4,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 6.7,
+      "who": "reader",
+      "volume": 0.5114963238520186,
+      "pan": 0.17871502579540516
+    },
+    {
+      "time": 6.95,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 7.2,
+      "who": "reader",
+      "volume": 0.5114963238520186,
+      "pan": 0.17871502579540516
+    },
+    {
+      "time": 7.5,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 7.75,
+      "who": "reader",
+      "volume": 0.5114963238520186,
+      "pan": 0.17871502579540516
+    },
+    {
+      "time": 8.1,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 8.3,
+      "who": "reader",
+      "volume": 0.5114963238520186,
+      "pan": 0.17871502579540516
+    },
+    {
+      "time": 8.65,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 8.85,
+      "who": "reader",
+      "volume": 0.511491482626231,
+      "pan": 0.17881715031242823
+    },
+    {
+      "time": 9.25,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 9.4,
+      "who": "reader",
+      "volume": 0.5108614669508383,
+      "pan": 0.19695628369234405
+    },
+    {
+      "time": 9.8,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 9.9,
+      "who": "reader",
+      "volume": 0.5102778702648791,
+      "pan": 0.1861188632773519
+    },
+    {
+      "time": 10.35,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 10.45,
+      "who": "reader",
+      "volume": 0.5102184563138745,
+      "pan": 0.14750821845816545
+    },
+    {
+      "time": 10.95,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 11,
+      "who": "reader",
+      "volume": 0.5102861263220358,
+      "pan": 0.11871991230957109
+    },
+    {
+      "time": 11.55,
+      "who": "reader",
+      "volume": 0.48451080250410766,
+      "pan": 0.05141529385826346
+    },
+    {
+      "time": 12.1,
+      "who": "reader",
+      "volume": 0.465296073232499,
+      "pan": 0.043121962361734004
+    },
+    {
+      "time": 12.6,
+      "who": "reader",
+      "volume": 0.4549613542481408,
+      "pan": 0.07633213308235917
+    },
+    {
+      "time": 13.15,
+      "who": "reader",
+      "volume": 0.45113468375278565,
+      "pan": 0.09169956094584271
+    },
+    {
+      "time": 16,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 16.55,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 17.15,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 17.7,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 18.25,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 18.85,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 19.4,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 19.95,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 20.55,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    },
+    {
+      "time": 21.1,
+      "who": "visitor",
+      "volume": 1,
+      "pan": 0.13
+    },
+    {
+      "time": 21.7,
+      "who": "visitor",
+      "volume": 1,
+      "pan": -0.13
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#161612">
+<title>Alejandría · The Living Library</title>
+<link rel="icon" href="data:,">
+<style>
+  #visit #loading {z-index:auto;display:block;background:linear-gradient(115deg,#251714,#785035 55%,#c59455)}
+  #loading img {display:block;width:100%;height:100%;object-fit:cover}
+  #loading {overflow:hidden;pointer-events:none}
+  [data-boot] header nav {visibility:hidden}
+  [data-boot] #progress {width:0}
+  #loading[hidden]{display:none}
+  #notice {position:absolute;z-index:4;right:var(--edge);top:max(18px,env(safe-area-inset-top));max-width:calc(100% - 2 * var(--edge));background:#1b1a16f2;border:1px solid #ffe4b940;border-radius:4px;padding:6px 14px;font-size:14px}
+  #notice button {color:#f2ce8d;text-decoration:underline;text-underline-offset:.25em}
+  #notice button+button {margin-left:22px}
+  #study details {padding:15px 0}
+  #study summary {color:#f2ce8d;cursor:pointer;padding:9px 0}
+  [data-boot=failed] #approach .actions {visibility:hidden}
+  @media(max-width:740px) {#notice {top:max(75px,calc(64px + env(safe-area-inset-top)))}}
+  @media(max-height:490px) {#notice {top:10px} [data-boot] .mark {visibility:hidden}}
+</style>
+<noscript><style>#visit,#study form{display:none}#study{display:block;position:static;margin:4vh auto}</style></noscript>
+</head>
+<body>
+<main id="visit" data-phase="arrival" data-mode="free" data-boot="pending">
+  <canvas id="view" aria-label="Meridian Hall. Enter to begin. Up and down arrows walk. Left and right arrows turn. Drag to look." tabindex="-1"></canvas>
+  <picture id="loading">
+    <source media="(max-aspect-ratio: 1/2)" srcset="/arrival-tall.webp">
+    <source media="(max-aspect-ratio: 6/5)" srcset="/arrival-square.webp">
+    <source media="(min-aspect-ratio: 1601/1000)" srcset="/arrival-panorama.webp">
+    <img elementtiming="entrance" fetchpriority="high" src="/arrival-wide.webp" alt="A reader in blue at the threshold of the sunlit hall">
+  </picture>
+  <div id="flat" hidden>
+    <div id="flatSky"><span>Illustrated visit</span></div>
+    <canvas id="flatDial" width="1" height="1" role="img" aria-label="The bronze instrument and the shadow of the upright"></canvas>
+  </div>
+  <div class="shade"></div>
+  <header>
+    <div class="mark">
+      <svg viewBox="-24 -24 48 48" aria-hidden="true" id="sun">
+        <g id="rays"></g><path d="M-20 6H20M-15 10H15M-10 14H10M-5 18H5"/><path d="M-9 3a9 9 0 0 1 18 0Z" fill="currentColor" stroke="none"/>
+      </svg>
+      <div><div id="location">Meridian Hall</div><div class="track" aria-hidden="true"><div id="progress"></div></div></div>
+    </div>
+    <nav aria-label="Visit">
+      <button id="openRoll" aria-label="Open the lost catalogue" title="Catalogue of lost knowledge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM6 2v20M18 2v20M9.5 8h5M9.5 11h5M9.5 14h3"/></svg><span>Catalogue</span></button>
+      <button id="sound" aria-label="Sound" aria-pressed="false" title="Toggle sound"><svg viewBox="0 0 24 24"><path d="M2 10v4m4-7v10m4-14v18m4-16v14m4-11v8m4-6v4"/></svg><span>Sound off</span></button>
+      <button id="help" aria-label="Controls" title="Controls"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3.1 3.1 0 1 1 4.6 2.5c-1 .55-1.6 1.15-1.6 2.2M12 17v.2"/></svg></button>
+      <button id="full" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5"/></svg></button>
+    </nav>
+  </header>
+  <section id="approach" aria-label="The walk">
+    <div id="intro">
+      <div class="kicker">The Royal Library<span>· &nbsp; c. 240 BCE</span></div>
+      <h1>Alejandría</h1>
+    </div>
+    <div id="landing" hidden>
+      <div class="kicker">The shadow of Eratosthenes</div>
+      <h2>How large is the Earth?</h2>
+    </div>
+    <button id="discover" hidden>Explore the lost catalogue</button>
+    <div class="actions">
+      <button class="primary" id="go">Enter the library</button>
+      <button id="tour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M10 8l6 4-6 4Z"/></svg>Guided walk</button>
+      <button class="link" id="direct" aria-label="Measure Earth at the bronze table" title="Go to the bronze table">Measure Earth</button>
+      <button class="link" id="back" hidden>Return to entrance</button>
+
+    </div>
+  </section>
+  <div id="stick" hidden aria-hidden="true"><span></span></div>
+  <div id="cue" hidden>
+    <span id="closer"></span>
+    <div id="firstSteps">
+      <div id="hintKeys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>↓</kbd> to walk <i></i> Drag to look</div>
+      <div id="hintTouch">Slide the circle to walk. Drag to look.</div>
+      <span>Walk to the desks, then drag left for the sea.</span>
+    </div>
+    <button id="dismiss" aria-label="Dismiss tip"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10m0-10L5 15"/></svg></button>
+  </div>
+  <div id="tourBar" role="group" aria-label="Guided walk" hidden>
+    <button id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12"/></svg><span>Pause</span></button>
+    <button id="manual">Explore here</button>
+  </div>
+  <div id="status" role="status" class="sr"></div>
+  <div id="caption" aria-live="polite" aria-atomic="true"></div>
+  <section class="panel" id="measure" hidden aria-label="Measure the shadow">
+    <div class="kicker">Alexandria &nbsp; / &nbsp; Solstice noon</div>
+    <h2>The sun’s angle</h2>
+    <p>This modern dial simulates noon. Slide the blue marker to the tip of the 250 mm needle’s shadow.</p>
+    <div class="readout"><span><output id="length"></output> mm</span><span id="degrees"></span></div>
+    <div class="slider">
+      <button id="minus" aria-label="Decrease shadow length">−</button>
+      <input type="range" id="dial" min="0" max="60" step="0.1" value="0" aria-label="Measured shadow length in millimetres">
+      <button id="plus" aria-label="Increase shadow length">+</button>
+    </div>
+    <div id="hint" role="status"></div>
+    <button id="compareBtn" class="primary" disabled>Compare accounts</button>
+    <div class="lower"><button id="leave" class="link">Leave table</button><button id="reset" class="link">Reset dial</button></div>
+  </section>
+  <section class="panel" id="comparison" hidden aria-label="Compare the two accounts">
+    <div class="kicker">Eratosthenes &nbsp; / &nbsp; Earth’s circumference</div>
+    <h2>Two accounts</h2>
+    <div class="figures">
+      <div><strong id="answer"></strong><span>Cleomedes · stadia</span></div>
+      <div><strong id="record"></strong><span>Strabo · stadia</span></div>
+    </div>
+    <p class="math"><span>The shadow gives 7.2°, one fiftieth of a circle. Multiply 5,000 stadia by 50 to trace the whole Earth.</span><span>7.2° = 1/50 turn · 5,000 stadia × 50</span></p>
+    <nav id="topics" aria-label="Explore the evidence">
+      <button data-key="diagram">Geometry</button><button data-key="distance">The gap</button><button data-key="sources">Sources</button>
+    </nav>
+    <article id="diagram" hidden></article>
+    <article id="distance" hidden>
+      <div id="gap"></div>
+      <p><span>Strabo’s figure is 2,000 stadia larger. </span>Drag the red tip to the end of the white arc<span> or use the slider</span>.</p>
+      <label for="arc">Model distance <output id="model"></output></label>
+      <input type="range" id="arc" min="4960" max="5080" step="1" value="5000">
+      <output id="result"></output><p class="note">A modern trial. The cause of the gap is unknown.</p>
+    </article>
+    <form id="search">
+      <input id="question" type="text" maxlength="160" aria-label="Ask the local catalogue" placeholder="Ask the local catalogue…" autocomplete="off">
+      <button aria-label="Ask" type="submit">↑</button>
+    </form>
+    <p id="reply" role="status" hidden></p>
+    <article id="sources" hidden></article>
+    <div class="lower"><button class="link" id="again">Measure again</button><button class="link" id="exit">Leave table</button></div>
+  </section>
+  <button id="inspect" hidden>Inspect the gap</button>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <button id="closeMenu" aria-label="Close controls"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12m0-12L4 16"/></svg></button>
+    <div class="kicker">Alejandría &nbsp; / &nbsp; c. 240 BCE</div>
+    <h2 id="guideTitle">Your visit</h2>
+    <p id="walkHelp">Past the doorway, the sea is on your left. Find two tags beneath a lamp beside the reader in blue. Measure Earth at the bronze table beneath the ring.</p>
+    <dl id="keys">
+      <dt>Walk / step sideways</dt><dd>W S &nbsp; / &nbsp; A D</dd>
+      <dt>Walk / turn</dt><dd>↑ ↓ &nbsp; / &nbsp; ← →</dd>
+      <dt>Look up or down</dt><dd>Page Up / Down</dd>
+      <dt>Look level</dt><dd>Home</dd>
+      <dt>Inspect a person or object</dt><dd>E or Enter</dd>
+      <dt>Pause or continue the walk</dt><dd>Space</dd>
+      <dt>Back / Controls</dt><dd>Esc</dd>
+    </dl>
+    <p id="touchHelp">Use the circle to walk. Use another finger to drag in the direction you want to look. Tap a desk, the tags or the bronze to inspect them.</p>
+    <p id="dragHelp"><span id="mouseHelp">Drag left to look left. </span>Walk or turn to take over during a guided walk. Sound is optional.</p>
+    <div class="shortcuts">
+      <button id="join">Guided walk</button><button id="freeButton">Explore here</button>
+      <button id="toTable">Measure Earth at the table</button><button id="toRoll">Catalogue of lost knowledge</button>
+    </div>
+    <label><input type="checkbox" id="indirect" checked> Reflected daylight · G</label>
+    <label><input type="checkbox" id="reduce"> Reduce motion</label>
+    <label id="captionLabel"><input type="checkbox" id="captionToggle"> Caption footsteps and gestures</label>
+    <details id="about"><summary>About this hall</summary>
+      <p><a href="https://www.perseus.tufts.edu/hopper/text?doc=Strab.+17.1.8" target="_blank" rel="noreferrer">Strabo describes</a> a walk, seating and a common dining hall at the Mouseion. The Library’s plan is unknown. We imagine a day in Alexandria around 240 BCE, during the reign of Ptolemy III. The view, people and furnishings are interpretations. The measuring table is a modern teaching model.</p>
+      <p>The red floor and the pebble rosette draw on <a href="https://www.cealex.org/research/excavations-in-the-process-of-being-published/the-brucheion-quarter/the-cricket-ground/" target="_blank" rel="noreferrer">a red-painted pavement</a> and the <a href="https://www.cealex.org/research/excavations-in-the-process-of-being-published/the-brucheion-quarter/garden-of-the-former-british-consulate/" target="_blank" rel="noreferrer">House of the Rosette</a> in Alexandria. A <a href="https://www.metmuseum.org/art/collection/search/247110" target="_blank" rel="noreferrer">painted Alexandrian slab</a> shows the blue of a draped cloak.</p>
+      <p>The questions at the table use answers written for this visit. Nothing you type leaves your browser.</p>
+      <p>Reloading the page or choosing Start over clears this visit.</p>
+    </details>
+    <div class="actions"><button class="primary" id="resume">Resume</button><button class="link" id="restart">Start over</button></div>
+  </dialog>
+  <aside id="notice" hidden>
+    <span id="pending" role="status"></span>
+    <div id="rescue" hidden><button id="read">Read the experiment</button><button id="retry">Retry</button></div>
+  </aside>
+</main>
+<dialog id="study" aria-labelledby="studyTitle">
+  <div class="kicker">Alejandría · Eratosthenes</div>
+  <h2 id="studyTitle">How large is the Earth?</h2>
+  <p>At noon on the summer solstice, imagine the Sun directly overhead at Syene. At the same instant a 250 mm upright in Alexandria casts a 31.58 mm shadow. The sun is 7.2° from vertical here.</p>
+  <details>
+    <summary>Follow the shadow around Earth</summary>
+    <p>With parallel rays and both cities on one meridian, the angle at the centre of a spherical Earth is also 7.2°. That is one fiftieth of a turn. If the cities are 5,000 stadia apart, the full circle is 250,000 stadia.</p>
+  </details>
+  <details>
+    <summary>Why does Strabo give 252,000?</summary>
+    <p>5,040 stadia multiplied by 50 would give that result. This is a thought experiment. The reason for the different figures remains unknown.</p>
+  </details>
+  <p class="note">Cleomedes’ later account uses a bowl. The flat dial here is modern. Strabo reports the larger figure in Geography 2.5.7.</p>
+  <details>
+    <summary>What survived of the book on feasts?</summary>
+    <p>Athenaeus 6.43 reports an opening and a count of 375 lines via a list by Callimachus. The opening of Chaerephon’s book reads, in a modern rendering, “Since you have written to me so often…” The count cannot restore the lost words.</p>
+  </details>
+  <form method="dialog"><button class="primary">Return to the hall</button></form>
+</dialog>
+<script>
+// The HTML works independently while the main module is delayed or unavailable.
+(() => {
+  const get=id=>document.getElementById(id)
+  const visit=get('visit'), study=get('study'), notice=get('notice')
+  const listeners=new AbortController()
+  const capture={capture:true, signal:listeners.signal}
+  const stationary=matchMedia('(prefers-reduced-motion: reduce)').matches
+  if(stationary) {
+    get('go').textContent='Visit the table'
+    get('direct').hidden=get('tour').hidden=true
+  }
+  const say=text=>{
+    notice.hidden=false
+    get('pending').textContent=text
+  }
+  const help=failed=>{
+    if(failed) visit.dataset.boot='failed'
+    get('rescue').hidden=false
+    say(visit.dataset.boot==='failed'?'The visit could not start.':'The hall is still loading.')
+  }
+  const image=get('loading').querySelector('img')
+  // The intermediate lens changes yaw as well as field of view. Reproject
+  // rays from the 85° square still around the same eye as the WebGL camera.
+  // The other three plates need only a horizontal crop.
+  function framePlate() {
+    const w=visit.clientWidth,h=visit.clientHeight,ratio=w/h
+    if(ratio<=.5||ratio>1.2){
+      image.style.transform=''
+      image.style.objectFit=''
+      return
+    }
+    const {sin,cos,tan,PI}=Math
+    const tall=(1.2-ratio)/.7, delta=.075*tall-.0375, scale=tan(42.5*PI/180)
+    const p=-PI/45, focal=h/(2*tan((54+26*tall)*PI/360))
+    function project(x,y,z){
+      const u=y*cos(p)+z*sin(p), v=y*sin(p)-z*cos(p)
+      const t=v*cos(delta)-x*sin(delta)
+      return [focal*(x*cos(delta)+v*sin(delta)),-focal*(u*cos(p)+t*sin(p)),0,u*sin(p)-t*cos(p)]
+    }
+    const m=[...project(2*scale/w,0,0),...project(0,-2*scale/h,0),0,0,1,0,...project(0,0,1)]
+    image.style.objectFit='fill'
+    image.style.transform='matrix3d('+m.join(',')+')'
+  }
+  framePlate()
+  window.addEventListener('resize',framePlate,{signal:listeners.signal})
+  const hideBroken=()=>{image.style.visibility='hidden'}
+  if(image.complete&&!image.naturalWidth)hideBroken()
+  image.addEventListener('error',hideBroken,{once:true})
+  const timer=setTimeout(()=>help(false),2500)
+  window.addEventListener('error',e=>{
+    if(e.target instanceof HTMLScriptElement || e instanceof ErrorEvent)help(true)
+  },capture)
+  const queue=id=>{
+    if(visit.dataset.boot==='failed')return
+    const action=stationary?'direct':id
+    visit.dataset.intent=action
+    performance.mark('alex:queued',{detail:action})
+    say(action==='direct'?'Opening the table…':action==='tour'?'Preparing the guided walk…':'Opening the library…')
+  }
+  for(const id of ['go','tour','direct'])get(id).addEventListener('click',e=>{
+    e.stopImmediatePropagation()
+    queue(id)
+  },capture)
+  window.addEventListener('keydown',e=>{
+    if(study.open)return
+    if(e.key==='Escape'){
+      delete visit.dataset.intent
+      if(get('rescue').hidden)notice.hidden=true
+      else help(false)
+      e.stopImmediatePropagation()
+    }else if(!e.repeat&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&
+      (e.key==='Enter'||e.key===' '||e.key.toLowerCase()==='e')&&e.target===document.body){
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      queue('go')
+    }
+  },capture)
+  get('read').onclick=()=>{
+    delete visit.dataset.intent
+    help(false)
+    study.showModal()
+  }
+  study.onkeydown=e=>e.stopPropagation()
+  study.onclose=()=>get(notice.hidden?'go':'read').focus()
+  get('retry').onclick=()=>location.reload()
+  visit.addEventListener('alex:ready',()=>{
+    clearTimeout(timer)
+    listeners.abort()
+    delete visit.dataset.boot
+    delete visit.dataset.intent
+    notice.hidden=true
+  },{once:true})
+  performance.mark('alex:shell')
+})()
+</script>
+<script type="module" src="/src/main.ts"></script>
+</body></html>

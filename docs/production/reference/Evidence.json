@@ -1,0 +1,149 @@
+{
+  "edition": "2026-12-17",
+  "policy": "These records authorize summaries for a prototype. They convey no reproduction rights. The catalogue must say when testimony is later, and when design is speculative. No newly composed wording is an ancient quotation.",
+  "sources": {
+    "S1": [
+      "Strabo, Geography 17.1.8",
+      "Roman-period description of the Mouseion in the royal complex",
+      "https://www.perseus.tufts.edu/hopper/text?doc=Strab.+17.1.8"
+    ],
+    "S2": [
+      "Strabo, Geography 17.1.9",
+      "Palaces, painted rooms, groves and harbour",
+      "https://www.perseus.tufts.edu/hopper/text?doc=Strab.+17.1.9"
+    ],
+    "S3": [
+      "Strabo, Geography 17.1.10",
+      "The long porticoes belong to the Gymnasium",
+      "https://www.perseus.tufts.edu/hopper/text?doc=Strab.+17.1.10"
+    ],
+    "S4": [
+      "Strabo, Geography 2.5.7",
+      "Later testimony on the 252,000-stadia equator",
+      "https://www.perseus.tufts.edu/hopper/text?doc=Strab.+2.5.7"
+    ],
+    "S5": [
+      "Strabo, Geography 17.1.48",
+      "Syene solstice well, distinct from the nilometer at Elephantine",
+      "https://www.perseus.tufts.edu/hopper/text?doc=Strab.+17.1.48"
+    ],
+    "T1": [
+      "Timon of Phlius, fragment in Athenaeus 1.22d",
+      "Satire transmitted by a later author",
+      "https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Athenaeus/1B*.html#p99"
+    ],
+    "V2": [
+      "Vitruvius, Latin preface 7",
+      "Rolls retrieved from particular cupboards",
+      "https://penelope.uchicago.edu/Thayer/L/Roman/Texts/Vitruvius/7*.html#Intro.7"
+    ],
+    "A1": [
+      "Athenaeus, Deipnosophists 6.43, 244, Greek",
+      "A later author preserving a catalogue reference to Chaerephon",
+      "https://www.perseus.tufts.edu/hopper/text?doc=Ath.+6.43&fromdoc=Perseus%3Atext%3A2008.01.0405"
+    ],
+    "A2": [
+      "Athenaeus, Deipnosophists 6.43, 244, Yonge translation",
+      "English reading of the opening words and line count",
+      "https://www.attalus.org/old/athenaeus6b.html#244"
+    ],
+    "K1": [
+      "Suda κ 227, Callimachus",
+      "Byzantine notice of the Tables in 120 books",
+      "https://www.cs.uky.edu/~raphael/sol/sol-entries/kappa/227"
+    ],
+    "C1": [
+      "Cleomedes, On the Circular Motions of the Celestial Bodies I.10 in this Greek edition",
+      "Later account of the bowl, 1/50 turn, 5,000 stadia, 250,000 and the winter check. Section numbers vary across editions.",
+      "https://www.astrologicon.org/cleomedes/cleomedes-circular-theory-meteors.html#10"
+    ],
+    "C2": [
+      "Cleomedes, translated by T. L. Heath, passage transcribed by Roger Pearse",
+      "Reading aid for the summer argument. Consult the Greek text for winter.",
+      "https://roger-pearse.com/weblog/2017/04/15/cleomedes-how-big-is-the-earth/"
+    ],
+    "C3": [
+      "University of St Andrews, Eratosthenes",
+      "Modern context on the lost treatise and the disputed length of the stadion",
+      "https://mathshistory.st-andrews.ac.uk/Biographies/Eratosthenes/"
+    ],
+    "E1": [
+      "CEAlex, the Cricket Ground, Brucheion",
+      "Local domestic deposits and architecture. White mortar, painted red floor and small gilded fish ornaments",
+      "https://www.cealex.org/research/excavations-in-the-process-of-being-published/the-brucheion-quarter/the-cricket-ground/"
+    ],
+    "E2": [
+      "IEASM, Iseum on Antirhodos, pp. 3 and 5",
+      "Sanctuary columns and harbour survey map. Analogy only",
+      "https://www.franckgoddio.org/fileadmin/pics/3_5_finds/documents/Franck_Goddio_Iseum.pdf#page=3"
+    ]
+  },
+  "records": [
+    {
+      "id": "district",
+      "refs": [
+        "S1",
+        "S2",
+        "S3",
+        "E1",
+        "E2",
+        "T1"
+      ],
+      "basis": "A walk, seats and a large common dining hall belonged to the Mouseion. The royal buildings connected with the harbour.",
+      "limit": "The Library plan, area, height and sightlines are unknown. The fraction of the city refers to the wider public and royal precinct.",
+      "invented": "Our 21 m camera path, 8 m beams, exedra placement, distant supper, people and Pharos view.",
+      "allowed": [
+        "show_record"
+      ]
+    },
+    {
+      "id": "catalogue",
+      "refs": [
+        "A1",
+        "A2",
+        "K1",
+        "V2"
+      ],
+      "basis": "Athenaeus reports a catalogue entry on feasts with Chaerephon, an opening and 375 lines.",
+      "limit": "The entry reaches us through Athenaeus. Neither the label design nor the full text can be inferred. The Suda's 120 books concern the Tables.",
+      "invented": "The paired tags, 15 groups of 25 illuminated lines, handoff and closing gesture are authored in 2026. Refer to the miscellaneous list reported by Athenaeus. Its exact relation to the Pinakes needs scholarly review.",
+      "allowed": [
+        "lift_opening",
+        "unroll_count",
+        "close",
+        "show_record"
+      ],
+      "lineCount": 375,
+      "greekOpening": "ἐπειδή μοι πολλάκις ἐπέστειλας",
+      "workingGloss": "Since you have written to me so often"
+    },
+    {
+      "id": "shadow",
+      "refs": [
+        "C1",
+        "C2",
+        "C3",
+        "S4",
+        "S5"
+      ],
+      "basis": "The later account uses a fiftieth of a turn and 5,000 stadia. Strabo reports 252,000. Cleomedes also compares two winter shadow arcs.",
+      "limit": "Assume a sphere, one meridian, parallel sunlight, and vertical summer noon sun at Syene. The cause of the discrepancy and the stadium length remain uncertain.",
+      "invented": "Flat 250 mm demonstration and bronze disc with an optical relay. The 5,040 value is a thought experiment only. An optional winter study can use a separate removable tray after the core is accepted.",
+      "allowed": [
+        "measure",
+        "compare",
+        "try_distance",
+        "show_record"
+      ],
+      "angleDeg": 7.2,
+      "uprightMM": 250,
+      "bowlRadiusMM": 250,
+      "arcStadia": 5000,
+      "straboStadia": 252000,
+      "trialStadia": 5040,
+      "extensionOnly": [
+        "change_season"
+      ]
+    }
+  ]
+}

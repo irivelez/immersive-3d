@@ -1,0 +1,18 @@
+Testing current checkout 96a4ed1 Node v24.23.0
+Three r187 | actual createInstrument() and update() | no WebGL or DOM events
+Shadow and cursor 31.5823 mm | 7.2000 degrees
+Main tracks t=0s | both 0/500 segments | endpoint 0.0000 degrees
+Main tracks t=0.0027s | both 1/500 segments | endpoint 0.7200 degrees
+Main tracks t=0.675s | both 250/500 segments | endpoint 180.0000 degrees
+Main tracks t=1.35s | both 500/500 segments | endpoint 360.0000 degrees
+Extension 1/20 | 0.0000 to 0.1440 degrees | first t=1.3820s
+Extension 10/20 | 0.0000 to 1.4400 degrees | first t=1.5100s
+Extension 20/20 | 0.0000 to 2.8800 degrees | first t=1.6490s
+Trial 4960 stadia | red tip -2.8800 degrees | extension 2.8800 degrees
+Trial 4999 stadia | red tip -0.0720 degrees | extension 2.8800 degrees
+Trial 5000 stadia | red tip 0.0000 degrees | extension 2.8800 degrees
+Trial 5001 stadia | red tip 0.0720 degrees | extension 2.8800 degrees
+Trial 5039 stadia | red tip 2.8080 degrees | extension 2.8800 degrees
+Trial 5040 stadia | red tip 2.8800 degrees | extension 2.8800 degrees
+Trial 5080 stadia | red tip 5.7600 degrees | extension 2.8800 degrees
+PASS. Actual mesh buffers, monotonic extension, trial transforms, skip, exit, reduced motion and restart. No rendered pixels or UI verified.

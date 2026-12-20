@@ -1,0 +1,118 @@
+{
+  "wide": {
+    "width": 1280,
+    "height": 800,
+    "state": {},
+    "bytes": 300261,
+    "info": {
+      "frame": 1,
+      "calls": 101,
+      "triangles": 223024,
+      "points": 280,
+      "lines": 0,
+      "geometries": 95,
+      "textures": 26,
+      "programs": 29
+    }
+  },
+  "arrival-wide": {
+    "width": 1280,
+    "height": 800,
+    "state": {},
+    "bytes": 78232,
+    "info": {
+      "frame": 2,
+      "calls": 101,
+      "triangles": 223024,
+      "points": 280,
+      "lines": 0,
+      "geometries": 95,
+      "textures": 26,
+      "programs": 29
+    }
+  },
+  "arcade": {
+    "width": 1280,
+    "height": 800,
+    "state": {
+      "distance": 7.25,
+      "readerTime": 5.8,
+      "phase": "approach"
+    },
+    "bytes": 381694,
+    "info": {
+      "frame": 3,
+      "calls": 96,
+      "triangles": 214072,
+      "points": 280,
+      "lines": 0,
+      "geometries": 95,
+      "textures": 26,
+      "programs": 29
+    }
+  },
+  "shelf": {
+    "width": 1280,
+    "height": 800,
+    "state": {
+      "distance": 13,
+      "readerTime": 13.44,
+      "phase": "approach",
+      "shelf": true
+    },
+    "bytes": 344382,
+    "info": {
+      "frame": 4,
+      "calls": 71,
+      "triangles": 153532,
+      "points": 280,
+      "lines": 0,
+      "geometries": 94,
+      "textures": 26,
+      "programs": 29
+    }
+  },
+  "table": {
+    "width": 1280,
+    "height": 800,
+    "state": {
+      "distance": 21,
+      "readerTime": 17,
+      "phase": "table"
+    },
+    "bytes": 446971,
+    "info": {
+      "frame": 5,
+      "calls": 45,
+      "triangles": 131160,
+      "points": 0,
+      "lines": 240,
+      "geometries": 105,
+      "textures": 28,
+      "programs": 34
+    }
+  },
+  "compare": {
+    "width": 1280,
+    "height": 800,
+    "state": {
+      "distance": 21,
+      "readerTime": 17,
+      "phase": "compare",
+      "trial": 5040,
+      "mm": 31.58,
+      "reduced": true
+    },
+    "bytes": 378326,
+    "info": {
+      "frame": 6,
+      "calls": 49,
+      "triangles": 127650,
+      "points": 0,
+      "lines": 240,
+      "geometries": 108,
+      "textures": 28,
+      "programs": 34
+    }
+  }
+}

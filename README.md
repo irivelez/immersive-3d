@@ -1,28 +1,29 @@
-# Immersive 3D
+# Alejandría · The Living Library
 
-Cloud development environment for a future 3D experience on desktop and mobile browsers. The creative brief is pending. This repository contains tooling and environment tests only.
+A first-person visit to an imagined Library of Alexandria. Enter the hall, stand still and let the woman in blue walk on. The Mediterranean is through the columns on your left. The reader has her own destination.
 
-## Start a cloud workspace
+**Play offline.** Download [Alejandria.html](play/Alejandria.html) with GitHub’s **Download raw file** button or open the file from a clone in a browser that runs local HTML. Sound starts off. The full hall uses WebGL 2. The illustrated route, the experiment and the lost book work without it. The portable [Web folder](play/Web) is the same visit for a static HTTP server. Keep its contents together.
 
-Use a cloud agent with a clean checkout of `main`, or [open the Codespaces configuration](https://github.com/codespaces/new?repo=1499971630). The dev container installs dependencies on creation. For a different Linux workspace, use the Node version in [`.node-version`](.node-version) and run the following from the repository root.
+- [Continue the project](HANDOFF.md) identifies the playable build, earlier studies, production brief and review workflow for the next agent.
+- [Visiting the hall](docs/first-visit.md) covers walking, touch, the tour, the two encounters and their sources.
+- [Engineering and reproduction](docs/living-library.md) covers clocks, geometry, interactions, audio, checks and release files.
+- [Daylight and surfaces](docs/daylight-study.md) explains the lighting model, study controls and how to regenerate the static assets.
+
+## Work in the prepared checkout
+
+Use the version in [`.node-version`](.node-version) with the matching existing workspaces and Playwright Chromium. Run commands from the repository root.
 
 ```sh
-./scripts/setup
-npm run check
+npm run dev --workspace @immersive-3d/web
 ```
 
-The setup requires npm registry and Playwright browser download access. A minimal Linux image may need the system libraries installed with `npx playwright install-deps chromium` after setup. No project secrets, local files or external services are required at runtime.
+For verification and a portable build, run the following separately from the development server.
 
-## Verify the environment
+```sh
+npm run check
+npm run offline --workspace @immersive-3d/web
+```
 
-[GitHub Actions](https://github.com/irivelez/immersive-3d/actions/workflows/check.yml) runs `./scripts/check` on a clean Ubuntu runner for pull requests, pushes to `main` and manual runs. This installs the locked dependencies, type-checks the tests, bundles a Three.js import in memory with Vite and checks WebGL 2 in Chromium at desktop and touch-phone sizes. Software rendering checks compatibility in CI. It cannot measure real-device GPU performance.
+The build writes `apps/web/dist/index.html`, its relative assets and the standalone `apps/web/dist/Alejandria.html`. The standalone file embeds the display font, opening images, scripts, styles and licences. The [static packaging steps](docs/living-library.md#build-and-recover) include both notices.
 
-## Where work belongs
-
-- [`apps/web`](apps/web) is the npm workspace reserved for browser code. Three.js is the only runtime dependency.
-- [`tests`](tests) contains the environment checks. They produce no app, artwork or distributable bundle.
-- [`AGENTS.md`](AGENTS.md) has the instructions for cloud agents. Track changes in issues and pull requests.
-
-## Release and rollback
-
-There is no site, preview server or automatic deployment. Merge verified environment changes into `main`. To roll back a change, revert its commit in a pull request and wait for the same checks to pass.
+The original scene, models, movement and sound are generated locally. Three.js is the only runtime dependency. There is no account, API service or persistent player profile. Only the source links a visitor chooses to open require internet access. The checks include a standalone [WebGL environment probe](tests/environment.spec.ts).
