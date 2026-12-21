@@ -3,7 +3,7 @@
 #   studio/film/assemble.sh [NAME] [FIRST-LAST]
 #   studio/film/assemble.sh arrival-v1               # the whole film, 0-959
 #   studio/film/assemble.sh arrival-cut1 192-839     # a cut of segments 2 to 4
-# Every $FARM_OUT/film-*/arrival_NNNN.jpg is a candidate (the newest copy of a frame wins);
+# Every $FARM_OUT/film-*/arrival_NNNN.jpg at the timeline's size is a candidate (the newest copy wins);
 # a missing frame holds the one before it and is reported. Writes, in .scratch/film/:
 #   NAME.mp4          H.264 High, CRF 18, 24 fps, BT.709, the timeline's fades, AAC sound
 #   NAME-preview.mp4  1280 x 536, under 20 MB
@@ -30,14 +30,20 @@ count=$((last - first + 1))
 
 frames="$film/frames-$name"
 rm -rf "$frames"; mkdir -p "$frames"
-python3 - "$farm" "$frames" "$first" "$last" <<'PY'
-import os, pathlib, sys
+python3 - "$farm" "$frames" "$first" "$last" "$timeline" <<'PY'
+import json, os, pathlib, sys
+from PIL import Image
 farm, out, first, last = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
-best = {}
+size = tuple(json.load(open(sys.argv[5]))["resolution"])
+best, skipped = {}, 0
 for path in farm.glob("film-*/arrival_*.jpg"):
     n = int(path.stem.split("_")[1])
-    if first <= n <= last and (n not in best or path.stat().st_mtime > best[n].stat().st_mtime):
-        best[n] = path
+    if not first <= n <= last or (n in best and path.stat().st_mtime <= best[n].stat().st_mtime):
+        continue
+    if Image.open(path).size != size:     # tests at half or quarter size never reach the film
+        skipped += 1
+        continue
+    best[n] = path
 missing, held = [], None
 for n in range(first, last + 1):
     src = best.get(n, held)
