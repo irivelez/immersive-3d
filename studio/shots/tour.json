@@ -1,8 +1,8 @@
 {
-  "_doc": "The look-around tour (apps/web/tour.html): ten points along the visitor's route, in route order, each a full-sphere panorama from a person's eye (1.6 m above the floor they stand on). Same keys as shots.json; camera.projection 'equirect' makes the camera a level panorama whose middle looks along look_at's compass direction (focal and shift do not apply). Render with studio/scripts/tour.py, which makes the frame 2:1. view.look_at (optional) is where the page first looks when the tour opens at that point. finish: no fringe, vignette or grain in a panorama (the page adds its own grain).",
+  "_doc": "The look-around tour (apps/web/tour.html): ten points along the visitor's route, in route order, each a full-sphere panorama from a person's eye (1.6 m above the floor they stand on). Same keys as shots.json; camera.projection 'equirect' makes the camera a level panorama whose middle looks along look_at's compass direction (focal and shift do not apply). Render with studio/scripts/tour.py, which makes the frame 2:1. label names the point in its rings ('Walk to the quay'). view.look_at (optional) is where the page first looks when the tour opens at that point. finish: no fringe, vignette or grain in a panorama (the page adds its own grain).",
   "P01_deck": {
     "title": "On deck in the Great Harbour",
-    "label": "Back to the ship",
+    "label": "the ship",
     "modules": ["harbour", "approach", "hall"],
     "sun": "arrival",
     "haze": 0.00018,
@@ -14,7 +14,7 @@
   },
   "P02_quay": {
     "title": "The quay",
-    "label": "The quay",
+    "label": "the quay",
     "modules": ["harbour", "approach", "hall"],
     "sun": {"elevation": 10.0, "azimuth": 68.5},
     "haze": 0.0002,
@@ -25,7 +25,7 @@
   },
   "P03_walk": {
     "title": "The colonnaded walk",
-    "label": "The colonnaded walk",
+    "label": "the colonnaded walk",
     "modules": ["approach", "hall", "harbour"],
     "sun": "walk",
     "haze": 0.0002,
@@ -36,7 +36,7 @@
   },
   "P04_forecourt": {
     "title": "The forecourt",
-    "label": "The forecourt",
+    "label": "the forecourt",
     "modules": ["approach", "hall", "harbour"],
     "sun": "forecourt",
     "haze": 0.0002,
@@ -48,7 +48,7 @@
   },
   "P05_porch": {
     "title": "The porch, at the great door",
-    "label": "The porch",
+    "label": "the porch",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
@@ -60,7 +60,7 @@
   },
   "P06_inside": {
     "title": "Inside the door",
-    "label": "Inside the door",
+    "label": "the hall, just inside the door",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
@@ -73,7 +73,7 @@
   },
   "P07_nave": {
     "title": "Mid-nave, under the clerestory",
-    "label": "The middle of the nave",
+    "label": "the middle of the nave",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
@@ -86,7 +86,7 @@
   },
   "P08_stacks": {
     "title": "An aisle among the stacks",
-    "label": "The stacks",
+    "label": "the stacks",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
@@ -98,7 +98,7 @@
   },
   "P09_gallery": {
     "title": "The upper gallery, over the reading floor",
-    "label": "The upper gallery",
+    "label": "the upper gallery",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
@@ -110,7 +110,7 @@
   },
   "P10_shrine": {
     "title": "The far end, at the shrine of the Muses",
-    "label": "The shrine",
+    "label": "the shrine of the Muses",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
