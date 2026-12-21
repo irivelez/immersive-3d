@@ -223,10 +223,13 @@ CAST = {
         # team's heights (0.45 and 0.74 m) and the crowd can seat him on any of their stools
         "height": None, "skin": SKIN["greek"], "hair": "cap", "hair_tone": HAIR["greying"],
         "pose": {
-            "pelvis": (0.0, 0.06, -0.335),
+            # thighs bent forward before the IK, so it keeps the knees up (left to itself it
+            # found the other bend: knees down by the stool, like kneeling)
+            "pelvis": (0.0, 0.06, -0.36),
             "rot": [("spine_01", 'X', 7.0), ("spine_02", 'X', 7.0), ("spine_03", 'X', 4.0),
-                    ("neck_01", 'X', 10.0), ("head", 'X', 13.0)],
-            "ik": {"calf_l": (0.12, -0.30, 0.069), "calf_r": (-0.13, -0.27, 0.069),
+                    ("neck_01", 'X', 10.0), ("head", 'X', 13.0),
+                    ("thigh_l", 'X', -75.0), ("calf_l", 'X', 75.0), ("thigh_r", 'X', -75.0), ("calf_r", 'X', 75.0)],
+            "ik": {"calf_l": (0.12, -0.34, 0.069), "calf_r": (-0.13, -0.31, 0.069),
                    "lowerarm_l": (0.17, -0.40, 0.81), "lowerarm_r": (-0.18, -0.39, 0.81)},
         },
         "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_blue", "below_knee": -0.05,

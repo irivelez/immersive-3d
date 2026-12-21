@@ -148,7 +148,7 @@ CROWD_PEOPLE = [   # (skin, hair) multipliers of the library's skin and hair, as
     ((1.30, 1.25, 1.20), (4.0, 4.4, 5.0)), ((0.80, 0.74, 0.68), (1.2, 1.2, 1.2)),
     ((0.95, 0.88, 0.82), (2.6, 2.4, 2.2)), ((0.42, 0.36, 0.32), (1.2, 1.2, 1.2)),
 ]
-STANDERS = ("reader", "looker", "priest", "talker_b", "reader", "looker")
+STANDERS = ("reader", "priest", "talker_b", "reader", "talker_a")   # not the looker: his cloak is a sack
 STRIDERS = ("walker", "walker", "woman")
 
 HALL_CROWD = [
@@ -282,6 +282,9 @@ def toned(name, tone):
     return mat
 
 
+RUNG = 0.3                         # m between rungs along the props team's ladders (75.5 degree lean)
+
+
 def climb_spot(name):
     """(x, y, z, heading) for a climber on the ladder `name`, or None if there is no such ladder."""
     marker = bpy.data.objects.get(f"climb_{name}")
@@ -294,6 +297,16 @@ def climb_spot(name):
         x, y, z, heading = CLIMBS[name]
         return x, y, z + 0.015, heading
     return None
+
+
+def rung_down(name, heading):
+    """The step one rung down the ladder `name`: along the marker's -Z, or from the lean."""
+    marker = bpy.data.objects.get(f"climb_{name}")
+    if marker is not None:
+        return (marker.matrix_world.to_3x3() @ Vector((0.0, 0.0, 1.0))).normalized() * -RUNG
+    h = math.radians(heading)
+    lean = math.radians(75.5)
+    return Vector((-math.sin(h) * math.cos(lean), -math.cos(h) * math.cos(lean), -math.sin(lean))) * RUNG
 
 
 def table_spot(spec, cam):
@@ -687,6 +700,17 @@ def build(ctx):
                 print(f"[people] {fid}: no {entry[1]} in this scene; not placed")
                 continue
             (x, y, z, heading), more, marked = spot, list(entry[2:3]), True
+            if not entry[1].startswith("table:"):   # a climber: down the ladder until his head is in the frame
+                step = rung_down(entry[1], heading)
+                at = next((Vector((x, y, z)) + step * k for k in range(5)
+                           if in_frame(Vector((x, y, z + 1.62)) + step * k, ctx.shot, margin=0.0)), None)
+                if at is None:
+                    print(f"[people] {fid} on {entry[1]}: his head is out of the frame; not placed")
+                    continue
+                if (at - Vector((x, y, z))).length > 0.01:
+                    print(f"[people] {fid} on {entry[1]}: {round((at - Vector((x, y, z))).length / RUNG)} rungs lower, "
+                          "so his head is in the frame")
+                x, y, z = at
         else:
             x, y, z, heading, *more = entry[1:]
             marked = False
@@ -722,7 +746,8 @@ def build(ctx):
                     ox, oy = sx * math.cos(t) - sy * math.sin(t), sx * math.sin(t) + sy * math.cos(t)
                     skin, hair = rng.choice(CROWD_PEOPLE)
                     put("sitter", x - ox, y - oy, z, heading,
-                        dict(rng.choice(CROWD_DRESS), skin=("skin", skin), hair=("hair", hair)))
+                        dict(rng.choice(CROWD_DRESS), skin=("skin", skin), hair=("hair", hair)),
+                        mirrored=abs(sx) < 0.03 and rng.random() < 0.5)
             else:
                 for fid, x, y, z, heading, recolour, mirrored, size in crowd_spots(spec, ctx.shot, crowd_near,
                                                                                     ground, taken):
