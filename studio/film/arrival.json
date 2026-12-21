@@ -12,15 +12,17 @@
     "sea": {
       "shot": "S1_sea_arrival",
       "sea": "animate",
-      "lens": { "shift_y": 0.11 },
+      "set": ["haze_variation=0"],
+      "lens": { "shift_y": 0.0628, "fstop": 4.0 },
       "keys": [
-        { "t": 0.0, "pos": [713.0, -1863.3, -1.2], "look_at": [-154.8, -1358.2, -1.2], "focal": 26.0 },
-        { "t": 8.0, "pos": [699.2, -1855.2, -1.2], "look_at": [-148.0, -1343.0, -1.2], "focal": 26.0 }
+        { "t": 0.0, "pos": [987.5, -1900.7, -1.2], "look_at": [505.9, -1718.7, -1.2], "focal": 40.0 },
+        { "t": 8.0, "pos": [975.3, -1896.9, -1.2], "look_at": [483.5, -1744.6, -1.2], "focal": 40.0 }
       ],
-      "ease": [0.35, 0.1],
+      "ease": [0.0, 0.0],
+      "look_ease": [0.4, 0.4],
       "ship": { "roll": 0.45, "pitch": 0.25, "heave": 0.06, "period": 7.0 },
       "drift": { "pan": 0.12, "tilt": 0.1, "roll": 0.0 },
-      "exposure": { "meter_at": 4.0 },
+      "exposure": { "meter_at": 7.958 },
       "seed": 1
     },
     "walk": {

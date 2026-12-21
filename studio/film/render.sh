@@ -6,13 +6,14 @@
 # A-B are the film's frame numbers (timeline.json). Commit first: the pod renders the pushed
 # commit. FARM_POD picks the pod (farm.env sets one at random). HARBOUR_REF=BRANCH lays
 # that branch's harbour files over the commit on the pod, for the sea segment while the
-# harbour has not reached main. The frames, a timing record and the log land in
+# harbour has not reached main (or pass --harbour BRANCH right after A-B). The frames, a timing record and the log land in
 # $FARM_OUT/JOB/ (studio/out/farm/JOB/ by default); see studio/film/assemble.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 segment="${1:?usage: render.sh SEGMENT A-B [film.py arguments]}"
 frames="${2:?usage: render.sh SEGMENT A-B [film.py arguments]}"
 shift 2
+if [[ "${1:-}" == "--harbour" ]]; then HARBOUR_REF="${2:?--harbour needs a branch}"; shift 2; fi
 extra=""
 for arg in "$@"; do extra+=" $(printf '%q' "$arg")"; done
 overlay=""
