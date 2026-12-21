@@ -287,12 +287,13 @@ def check(sequence, timeline, only=None, plan=False):
             raise SystemExit(f"segment {name!r}: frames {seg['frames']} do not match its times")
         duration = seg["end"] - seg["start"]
         total += duration
-        move = Move(spec, duration, fps)
+        lead = float(spec.get("from", 0.0))          # seconds of the move cut away before the segment
+        move = Move(spec, lead + duration, fps)
         frames = range(seg["frames"][0], seg["frames"][1])
         speeds, tilts, length, last = [], [], 0.0, None
         rows = []
         for f in frames:
-            t = f / fps - seg["start"]
+            t = lead + f / fps - seg["start"]
             pos, rot, focal, ev = move.at(t)
             heading, tilt, roll = describe(rot)
             if last is not None:
@@ -325,7 +326,8 @@ def render_range(args, sequence, timeline):
 
     seg, spec = segment_of(sequence, timeline, args.segment)
     fps = timeline["fps"]
-    duration = seg["end"] - seg["start"]
+    lead = float(spec.get("from", 0.0))
+    duration = lead + seg["end"] - seg["start"]      # the move's own length, keys and meter_at in it
     move = Move(spec, duration, fps)
     settings = dict(sequence.get("render", {}))
     settings.update(spec.get("render", {}))
@@ -480,7 +482,7 @@ def render_range(args, sequence, timeline):
 
     started = time.time()
     for frame in frames:
-        t = frame / fps - seg["start"]
+        t = lead + frame / fps - seg["start"]
         f0 = time.time()
         pos, rot, focal, ev = move.at(t)
         world = Matrix(rot).to_4x4()

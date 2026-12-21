@@ -1,69 +1,123 @@
 {
   "_doc": "Timing of the arrival film, written before the picture so the soundtrack can be mixed to it. Times are seconds from the first frame (t = 0 is frame 0); a segment runs from start (inclusive) to end (exclusive). frames are the film's frame numbers at fps. Cuts fall on segment boundaries. studio/film/arrival.json holds the cameras and looks; studio/scripts/film.py renders them.",
-  "version": 1,
+  "version": 2,
   "title": "Arrival",
   "fps": 24,
-  "duration": 40.0,
-  "frames": 960,
-  "resolution": [1600, 670],
+  "duration": 29.0,
+  "frames": 696,
+  "resolution": [
+    1600,
+    670
+  ],
   "aspect": "2.39:1",
-  "fade_in": { "start": 0.0, "end": 1.0, "_doc": "picture fades up from black" },
-  "fade_out": { "start": 39.0, "end": 40.0, "_doc": "picture fades to black; the film ends at 40.0" },
+  "fade_in": {
+    "start": 0.0,
+    "end": 1.0,
+    "_doc": "picture fades up from black"
+  },
+  "fade_out": {
+    "start": 28.0,
+    "end": 29.0,
+    "_doc": "picture fades to black; the film ends at 29.0"
+  },
   "segments": [
     {
       "name": "sea",
       "shot": "S1_sea_arrival",
       "title": "Arrival by sea at the low morning sun, the Pharos to starboard",
-      "start": 0.0, "end": 8.0, "duration": 8.0, "frames": [0, 192],
+      "start": 0.0,
+      "end": 6.0,
+      "duration": 6.0,
+      "frames": [
+        0,
+        144
+      ],
       "sound": "harbour",
       "camera": "on a ship's deck, a slow drift towards the harbour mouth",
-      "out": { "type": "cut", "at": 8.0 }
+      "out": {
+        "type": "cut",
+        "at": 6.0
+      }
     },
     {
       "name": "walk",
       "shot": "S3_walk",
       "title": "The colonnaded walk",
-      "start": 8.0, "end": 16.0, "duration": 8.0, "frames": [192, 384],
+      "start": 6.0,
+      "end": 12.0,
+      "duration": 6.0,
+      "frames": [
+        144,
+        288
+      ],
       "sound": "walk",
       "camera": "walking pace, 1.3 m/s along the axis towards the porch, low sun raking between the columns from the left",
-      "out": { "type": "cut", "at": 16.0 }
+      "out": {
+        "type": "cut",
+        "at": 12.0
+      }
     },
     {
       "name": "steps",
       "shot": "S2_forecourt",
       "title": "Up the steps between the porch columns to the door",
-      "start": 16.0, "end": 23.0, "duration": 7.0, "frames": [384, 552],
+      "start": 12.0,
+      "end": 18.0,
+      "duration": 6.0,
+      "frames": [
+        288,
+        432
+      ],
       "sound": "threshold",
       "camera": "climbing the last steps of the podium, then through the colossal porch into its shade and up to the open door",
       "out": {
         "type": "hidden",
-        "at": 23.0,
-        "_doc": "Hidden cut in the dark of the doorway: the picture sinks to black from 22.0 to 23.0, stays black to about 23.8, and the hall opens up from 23.8 to 26.0 as the exposure adjusts. Treat 3 and 4 as one continuous move: carry the sound through, e.g. a crossfade from outside air to the hall's room tone over 22.5 to 24.0."
+        "at": 18.0,
+        "_doc": "Hidden cut in the dark of the doorway: the picture sinks to black from 17.0 to 18.0, stays black to about 19.0, and the hall opens up from 19.0 to 20.6 as the exposure adjusts. Treat 3 and 4 as one continuous move: carry the sound through, e.g. a crossfade from outside air to the hall's room tone over 17.5 to 19.0."
       }
     },
     {
       "name": "hall",
       "shot": "S4_threshold",
       "title": "Through the door into the great hall: the reveal",
-      "start": 23.0, "end": 35.0, "duration": 12.0, "frames": [552, 840],
+      "start": 18.0,
+      "end": 29.0,
+      "duration": 11.0,
+      "frames": [
+        432,
+        696
+      ],
       "sound": "hall reveal",
       "camera": "a slow push at 1.6 m eye height down the nave with a gentle tilt up as the shafts appear",
-      "out": { "type": "cut", "at": 35.0 }
-    },
-    {
-      "name": "up",
-      "shot": "S6_looking_up",
-      "title": "Looking up under the clerestory",
-      "start": 35.0, "end": 40.0, "duration": 5.0, "frames": [840, 960],
-      "sound": "hall",
-      "camera": "a slow drift, looking up at the clerestory and the coffers",
-      "out": { "type": "end", "at": 40.0 }
+      "out": {
+        "type": "end",
+        "at": 29.0
+      }
     }
   ],
   "cuts": [
-    { "at": 8.0, "frame": 192, "type": "cut", "from": "sea", "to": "walk" },
-    { "at": 16.0, "frame": 384, "type": "cut", "from": "walk", "to": "steps" },
-    { "at": 23.0, "frame": 552, "type": "hidden", "from": "steps", "to": "hall" },
-    { "at": 35.0, "frame": 840, "type": "cut", "from": "hall", "to": "up" }
-  ]
+    {
+      "at": 6.0,
+      "frame": 144,
+      "type": "cut",
+      "from": "sea",
+      "to": "walk"
+    },
+    {
+      "at": 12.0,
+      "frame": 288,
+      "type": "cut",
+      "from": "walk",
+      "to": "steps"
+    },
+    {
+      "at": 18.0,
+      "frame": 432,
+      "type": "hidden",
+      "from": "steps",
+      "to": "hall",
+      "_doc": "Hidden cut in the dark of the doorway: the picture sinks to black from 17.0 to 18.0, stays black to about 19.0, and the hall opens up from 19.0 to 20.6 as the exposure adjusts. Treat 3 and 4 as one continuous move: carry the sound through, e.g. a crossfade from outside air to the hall's room tone over 17.5 to 19.0."
+    }
+  ],
+  "_changes": "v2 (16:40): 29 s instead of 40, after the farm lost the first full render. Each segment now starts part-way into its v1 move: the sea 2 s in (6 s), the walk 2 s in (6 s), the steps 1 s in (6 s), the hall 1 s in (11 s); 'up' is cut, so the film ends on the hall reveal."
 }
