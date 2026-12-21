@@ -93,6 +93,14 @@ def apply(ctx, out):
     else:
         view.exposure = float(exposure)
     print(f"[render] exposure {view.exposure:+.2f} EV")
+
+    # Cycles judges convergence on scene-linear values, before the exposure brightens the
+    # frame. A dark interior metered up by four or five stops would stop sampling its
+    # shadows after a few dozen samples, and the denoiser turns what is left into black
+    # blotches. Tighten the threshold by the brightening and never loosen it; the sample
+    # cap still bounds the time. Set after meter(), which keeps its own threshold.
+    cycles.adaptive_threshold = preset.noise * min(1.0, 2.0 ** -view.exposure)
+    print(f"[render] adaptive threshold {cycles.adaptive_threshold:.5f}")
     ctx.final_out = str(out)
     ctx.linear_out = None
     if not ctx.clay and finish.settings(shot) is not None and pathlib.Path(out).suffix.lower() != ".exr":
