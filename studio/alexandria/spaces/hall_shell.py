@@ -683,6 +683,20 @@ def end_outline(g, x0, x1, z0):
     return clean
 
 
+def eased(points, r=0.006):
+    """A profile or outline with its corners eased by r: every inner point becomes two, r back
+    along each edge, so no marble arris is razor sharp. The end points stay (they lie on the wall)."""
+    out = [points[0]]
+    for (ax, ay), (bx, by), (cx, cy) in zip(points, points[1:], points[2:]):
+        la, lc = math.hypot(ax - bx, ay - by), math.hypot(cx - bx, cy - by)
+        if min(la, lc) < 3 * r:
+            out.append((bx, by))
+            continue
+        out += [(bx + (ax - bx) * r / la, by + (ay - by) * r / la), (bx + (cx - bx) * r / lc, by + (cy - by) * r / lc)]
+    out.append(points[-1])
+    return out
+
+
 def square_bar(part, p0, p1, width, depth, side, material):
     """A straight bar of rectangular section from p0 to p1, `width` across `side` and `depth`
     along side x direction. Like masonry's Part.bar, whose boxes come out inside out."""
@@ -727,6 +741,18 @@ def end_walls(ctx, coll, g):
     prism_y(part, end_outline(g, -g.outer, -door_w, z0), -g.t, 0.0, "limestone_ashlar")
     prism_y(part, end_outline(g, door_w, g.outer, z0), -g.t, 0.0, "limestone_ashlar")
     prism_y(part, end_outline(g, -door_w, door_w, door_h), -g.t, 0.0, "limestone_ashlar")
+    if ctx.detail >= 1:
+        # the porch face in real coursed ashlar, as the aisle walls are near the door: each block
+        # its own tone, V joints, lengths scattered so the courses do not repeat. It stands 16 mm
+        # proud of the core (the two faces never fight), runs between the approach team's antae
+        # (x = +/-corner_axis) up to the porch ceiling's deck, and stops under the door frame.
+        col, ent, ashlar = hall.column, hall.entablature, D.kit.ashlar
+        reach_x, top = D.approach.porch.corner_axis, col.height + ent.architrave + ent.frieze + 0.75
+        hole, hole_top = door_w + 0.9, door_h + 1.0            # inside the frame's outer edge (1.10 m)
+        fr = frame((0.0, -g.t - 0.016, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))     # normal -y, to the porch
+        for a0, a1, b0, b1 in ((-reach_x, -hole, 0.0, top), (hole, reach_x, 0.0, top), (-hole, hole, hole_top, top)):
+            masonry.ashlar(part, fr, a0, a1, b0, b1, "limestone_ashlar", course=ashlar.course_height,
+                           block=ashlar.block_length, bevel=ashlar.bevel, base=0.0, vary=0.3, key=7)
     # far wall, y from L to L + t
     prism_y(part, end_outline(g, -g.outer, -win, z0), g.L, g.L + g.t, "limestone_ashlar")
     prism_y(part, end_outline(g, win, g.outer, z0), g.L, g.L + g.t, "limestone_ashlar")
@@ -745,9 +771,9 @@ def door(ctx, coll, g):
     part = Part("door_frame")
     outside = frame((0.0, -g.t, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))   # normal -y, out to the porch
     path = [(-w, 0.0), (-w + taper, h), (w - taper, h), (w, 0.0)]
-    profile = [(-0.03, 0.0), (-0.03, 0.16), (0.30, 0.16), (0.30, 0.19), (0.62, 0.19), (0.62, 0.22),
-               (0.90, 0.22), (0.93, 0.26), (0.98, 0.30), (1.04, 0.30), (1.08, 0.25), (1.10, 0.20), (1.10, 0.0),
-               (-0.03, 0.0)]
+    profile = eased([(-0.03, 0.0), (-0.03, 0.16), (0.30, 0.16), (0.30, 0.19), (0.62, 0.19), (0.62, 0.22),
+                     (0.90, 0.22), (0.93, 0.26), (0.98, 0.30), (1.04, 0.30), (1.08, 0.25), (1.10, 0.20),
+                     (1.10, 0.0), (-0.03, 0.0)])
     part.sweep(outside, path, profile, "marble_white")
     frame_top = h + 1.10
     # consoles (ancones) flanking the top of the frame, carrying the hood
@@ -762,16 +788,16 @@ def door(ctx, coll, g):
             sm = t * t * (3 - 2 * t)
             curve.append((0.30 + 0.32 * sm + 0.05 * math.sin(t * math.pi * 2), frame_top + 0.6 - ch + ch * t))
         outline = [(0.0, frame_top + 0.6 - ch)] + curve + [(0.0, frame_top + 0.6)]
-        part.prism(side, outline, -(xc + cw / 2), -(xc - cw / 2), "marble_white")
+        part.prism(side, eased(outline), -(xc + cw / 2), -(xc - cw / 2), "marble_white")
     # frieze and hood cornice over the consoles
     hood_w = w - taper + 1.10 + cw + 0.35
     side = frame((0.0, -g.t, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0))
-    part.prism(side, [(0.0, frame_top), (0.26, frame_top), (0.26, frame_top + 0.6), (0.0, frame_top + 0.6)],
+    part.prism(side, eased([(0.0, frame_top), (0.26, frame_top), (0.26, frame_top + 0.6), (0.0, frame_top + 0.6)]),
                -(hood_w - 0.3), hood_w - 0.3, "marble_white")
     zc = frame_top + 0.6
     cornice = [(0.0, zc), (0.30, zc), (0.30, zc + 0.10), (0.40, zc + 0.18), (0.50, zc + 0.26), (0.84, zc + 0.26),
                (0.84, zc + 0.52), (0.89, zc + 0.58), (0.93, zc + 0.68), (0.95, zc + 0.80), (0.0, zc + 0.80)]
-    part.prism(side, cornice, -hood_w, hood_w, "marble_white")
+    part.prism(side, eased(cornice), -hood_w, hood_w, "marble_white")
     # reveal linings, inside the opening
     part.box(-w, -w + 0.03, -g.t, 0.0, 0.0, h, "marble_white", skip="x")
     part.box(w - 0.03, w, -g.t, 0.0, 0.0, h, "marble_white", skip="X")
@@ -781,7 +807,7 @@ def door(ctx, coll, g):
     part.sweep(inside, [(-w, 0.0), (-w, h), (w, h), (w, 0.0)],
                [(-0.03, 0.0), (-0.03, 0.10), (0.55, 0.10), (0.60, 0.05), (0.60, 0.0)], "marble_white")
     lib.add("door_frame", part.mesh(), coll)
-    # the leaves are the approach team's (spaces/approach.py): pivot stiles at x = +/-2.92, y = 0.30
+    # the leaves are the approach team's (spaces/approach.py): pivot stiles at x = +/-2.97, y = 0.30
 
 
 # --------------------------------------------------------------------------------------
@@ -820,18 +846,18 @@ def far_opening(ctx, coll, g):
     w, z0, z1 = rv.xi, rv.z0i, rv.z1i
     inside = frame((0.0, g.L, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))      # normal -y, into the hall
     path = [(-w, z0), (-w, z1), (w, z1), (w, z0)]
-    profile = [(-0.03, 0.0), (-0.03, 0.45), (0.25, 0.45), (0.25, 0.36), (0.48, 0.36), (0.48, 0.27),
-               (0.70, 0.27), (0.70, 0.0)]                  # outer edge 5.95 m off the axis, clear of the cornice
+    profile = eased([(-0.03, 0.0), (-0.03, 0.45), (0.25, 0.45), (0.25, 0.36), (0.48, 0.36), (0.48, 0.27),
+                     (0.70, 0.27), (0.70, 0.0)])            # outer edge 5.95 m off the axis, clear of the cornice
     part.sweep(inside, path, profile, "marble_white", closed=True)
     # a hood over the frame: frieze band and cornice, projecting into the hall
     top = z1 + profile[-1][0]
     span = w + profile[-1][0] + 0.45
     hood = frame((0.0, g.L, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0))     # (e, z), normal -x
-    part.prism(hood, [(0.0, top), (0.40, top), (0.40, top + 0.55), (0.0, top + 0.55)], -span + 0.3, span - 0.3,
+    part.prism(hood, eased([(0.0, top), (0.40, top), (0.40, top + 0.55), (0.0, top + 0.55)]), -span + 0.3, span - 0.3,
                "marble_white")
     zc = top + 0.55
-    part.prism(hood, [(0.0, zc), (0.45, zc), (0.45, zc + 0.08), (0.58, zc + 0.16), (0.70, zc + 0.22),
-                      (1.00, zc + 0.22), (1.00, zc + 0.46), (1.05, zc + 0.52), (1.08, zc + 0.62), (0.0, zc + 0.62)],
+    part.prism(hood, eased([(0.0, zc), (0.45, zc), (0.45, zc + 0.08), (0.58, zc + 0.16), (0.70, zc + 0.22),
+                             (1.00, zc + 0.22), (1.00, zc + 0.46), (1.05, zc + 0.52), (1.08, zc + 0.62), (0.0, zc + 0.62)]),
                -span, span, "marble_white")
     lib.add("far_frame", part.mesh(), coll)
 
