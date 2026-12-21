@@ -59,17 +59,21 @@ GREY_BROWN = ("linen", (0.62, 0.56, 0.47))
 BLUE_GREY = ("wool_blue", (1.7, 1.5, 1.05))
 
 # The reveal, after the director's paintover and the scale reviews: a few people, each a scale
-# cue, at the nearest column bases and at the edges of the sun pools, the central 8 m of the
-# nave left clear. Camera at (1.4, 4, 1.6) looking down +Y.
+# cue, at the nearest column bases and in the sun, the central 8 m of the nave left clear.
+# Camera at (1.4, 4, 1.6) looking down +Y. In the 36 m hall the 62 degree sun comes through
+# the left clerestory and lands right of centre, x about 4 to 6.5, one pool per bay centred
+# near y = 5.4 k - 6.2 (about 2.6 m long): 26.2, 31.6, 37.0, ... 74.8.
 REVEAL = [
     ("reader", 6.25, 26.7, FLOOR, 250, {"wool_blue": "wool_ochre", "linen": OATMEAL}),
-    #   23 m: reading beside the plinth (2.75 m square) of the right-row column at (8, 27)
+    #   23 m: reading at the edge of the pool by the right-row column at (8, 27)
     ("talker_a", -6.3, 29.4, FLOOR, 60),         # 26 m: two talking by the left-row column at (-8, 27)
     ("talker_b", -5.55, 30.25, FLOOR, 232, {"linen": GREY_BROWN}),
-    ("looker", 4.4, 39.3, FLOOR, 330, {"linen": OATMEAL}),
-    #   35 m: three-quarter back at the right edge of the pool at y 38, head turned to his left
-    ("woman", 4.3, 74.0, FLOOR, 352),            # 70 m: the lapis reader walking away, from shade
-                                                 # into the pool at y 75.8
+    ("walker", 5.0, 31.4, FLOOR, 6, {"wool_ochre": BLUE_GREY}),
+    #   28 m: walking away down the nave through the shaft that makes the pool at y 31.6
+    ("looker", 4.6, 38.6, FLOOR, 330, {"linen": OATMEAL}),
+    #   35 m: three-quarter back at the far edge of the pool at y 37, head turned to his left
+    ("woman", 4.3, 74.0, FLOOR, 352),            # 70 m: the lapis reader walking away through
+                                                 # the pool at y 74.8
     ("reader", 5.4, 76.6, FLOOR, 215, {"wool_blue": BLUE_GREY}),   # 73 m: reading in that pool
     ("walker", -4.6, 100.0, FLOOR, 2),           # walking away down the nave, rolls under his arm
     ("priest", -4.8, 128.0, FLOOR, 20),
