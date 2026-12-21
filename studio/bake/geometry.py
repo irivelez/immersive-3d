@@ -55,7 +55,7 @@ def clean(geometry):
     triangle in glTF even though the source polygon has positive area.
     Keep the normal of the surviving loop and the face's density and slot.
     """
-    vertices, faces, normals, weights, indices, slots = geometry
+    vertices, faces, normals, weights, indices, slots, *attributes = geometry
     offset = 0
     repaired = []
     for i, face in enumerate(faces):
@@ -79,4 +79,4 @@ def clean(geometry):
         cursor = offset + len(faces[i])
     loops.extend(normals[cursor:])
     print(f"[bay] removed repeated corners on {len(repaired)} source polygons", flush=True)
-    return vertices, result, loops, weights, indices, slots
+    return vertices, result, loops, weights, indices, slots, *attributes

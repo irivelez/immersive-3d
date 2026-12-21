@@ -1,6 +1,7 @@
 // The bake and the field are in studio metres, +Z up and +Y down the nave.
 uniform highp sampler3D agx;
 uniform highp sampler3D ambient;
+uniform highp sampler3D hazeDensity;
 uniform sampler2D shadowHeight;
 uniform sampler2D sky;
 uniform float exposure;
@@ -17,6 +18,7 @@ uniform vec3 extinction;
 uniform float g;
 uniform bool airEnabled;
 uniform bool mirrored;
+uniform bool linearOutput;
 uniform float planeHeight;
 
 const float pi = 3.14159265359;
@@ -27,7 +29,7 @@ vec3 studio(vec3 v) {
 
 // The LUT contains display sRGB codes from the studio's AgX and active look.
 vec3 display(vec3 radiance) {
-  if (mirrored) return radiance;
+  if (mirrored || linearOutput) return radiance;
   vec3 stops = log2(max(radiance * exposure, vec3(1e-8)));
   vec3 unit = clamp((stops - lutRange.x) / (lutRange.y - lutRange.x), 0., 1.);
   return texture(agx, (unit * (lutRange.z - 1.) + .5) / lutRange.z).rgb;
@@ -81,23 +83,13 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   float path = b - a;
   if (path <= .0001) return surface;
   vec3 start = origin + ray * a;
-  vec3 result = surface * exp(-extinction * path);
-
-  // Broad sky and indirect bounce, sampled at a lower frequency.
-  const int intervals = 8;
-  vec3 trans = vec3(1.);
-  vec3 segmentT = exp(-extinction * (path / float(intervals)));
-  for (int i = 0; i < intervals; ++i) {
-    vec3 p = start + ray * (path * (float(i) + .5) / float(intervals));
-    vec3 incoming = incident((p - minimum) / (maximum - minimum), ray, true);
-    result += trans * (1. - segmentT) * incoming;
-    trans *= segmentT;
-  }
 
   // Single scattering. Parallel rays shear onto the same floor coordinate
   // for every point between the clerestory and its cast pool of light.
-  int steps = int(clamp(ceil(path * 1.65), 5., 96.));
-  float stride = path / float(steps);
+  const int intervals = 8;
+  float segment = path / float(intervals);
+  int steps = int(clamp(ceil(segment * 2.), 1., 12.));
+  float stride = segment / float(steps);
   float shift = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   float cosine = dot(ray, sun);
   float phase = (1. - g*g) / (4. * pi * pow(1. + g*g - 2.*g*cosine, 1.5));
@@ -108,17 +100,39 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   vec3 boundary = mix(minimum, maximum, greaterThan(lightRay, vec3(0.)));
   vec3 firstExit = (boundary - start) / lightRay;
   vec3 exitSlope = ray / lightRay;
-  vec3 energy = vec3(0.);
-  for (int i = 0; i < 96; ++i) {
-    if (i >= steps) break;
-    float t = (float(i) + shift) * stride;
-    float z = start.z + t * ray.z;
-    float blocker = textureLod(shadowHeight, sheet + delta * t, 0.).r;
-    if (z > blocker) {
-      vec3 toExit = firstExit - exitSlope * t;
-      float fromSun = min(min(toExit.x, toExit.y), toExit.z);
-      energy += exp(-extinction * (t + fromSun));
+  vec3 result = vec3(0.);
+  vec3 trans = vec3(1.);
+  vec3 scale = 1. / (maximum - minimum);
+  for (int i = 0; i < intervals; ++i) {
+    float offset = float(i) * segment;
+    vec3 uvw = (start + ray * (offset + .5 * segment) - minimum) * scale;
+    // The same density governs both attenuation and in-scattering. Hold
+    // the broad field fixed in a segment, then integrate it analytically.
+    vec3 local = extinction * textureLod(hazeDensity, uvw, 0.).r;
+    vec3 segmentT = exp(-local * segment);
+    vec3 incoming = incident(uvw, ray, true);
+    result += trans * (1. - segmentT) * incoming;
+
+    // Resolve grille shadows at a higher rate. Vary the sample offset
+    // between segments so a periodic grille cannot lock to the stride.
+    vec3 energy = vec3(0.);
+    for (int j = 0; j < 12; ++j) {
+      if (j >= steps) break;
+      float dt = (float(j) + shift) * stride;
+      float t = offset + dt;
+      float z = start.z + t * ray.z;
+      float blocker = textureLod(shadowHeight, sheet + delta * t, 0.).r;
+      if (z > blocker) {
+        vec3 toExit = firstExit - exitSlope * t;
+        float fromSun = min(min(toExit.x, toExit.y), toExit.z);
+        vec3 midpoint = start + ray * t + sun * (.5 * fromSun);
+        float density = textureLod(hazeDensity, (midpoint - minimum) * scale, 0.).r;
+        energy += exp(-local * dt - extinction * (fromSun * density));
+      }
     }
+    result += trans * energy * local * (stride * phase) * solarIrradiance;
+    trans *= segmentT;
+    shift = fract(shift + .618033989);
   }
-  return result + energy * (stride * phase) * extinction * solarIrradiance;
+  return result + trans * surface;
 }

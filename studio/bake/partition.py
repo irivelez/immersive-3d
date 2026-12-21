@@ -73,9 +73,29 @@ def _clip(face, points, normals, ring, low, high):
     return clipped
 
 
-def _page(geometry, selected, offsets, snap, low, high):
-    src, polys, corner, density, material, library = geometry
+def _slices(face, points, loops, low, high, subdivisions):
+    ys = [p[1] for p in points]
+    start, end = min(ys), max(ys)
+    # Tessellate long runs, avoiding extra cuts through small detail. A common
+    # internal plane has the same edge key on both sides, so it is not a seam.
+    a = bisect_right(subdivisions, max(low, start))
+    b = bisect_left(subdivisions, min(high, end))
+    cuts = subdivisions[a:b] if b - a >= 2 else ()
+    if not cuts and low <= start and end <= high:
+        yield zip(face, points, loops)
+        return
+    breaks = (low, *cuts, high)
+    for ring in _pieces(points):
+        y0, y1 = min(ys[i] for i in ring), max(ys[i] for i in ring)
+        for left, right in zip(breaks, breaks[1:]):
+            if y1 > left and y0 < right:
+                yield _clip(face, points, loops, ring, left, right)
+
+
+def _page(geometry, selected, offsets, snap, low, high, subdivisions):
+    src, polys, corner, density, material, library, *attributes = geometry
     vertices, faces, normals, weights, indices, slots = [], [], [], [], [], []
+    tags = []
     seen, remap = {}, {}
     for i in selected:
         face = polys[i]
@@ -84,12 +104,7 @@ def _page(geometry, selected, offsets, snap, low, high):
             p = src[k]
             points.append((p[0], snap[p[1]], p[2]) if p[1] in snap else p)
         loops = corner[offsets[i]:offsets[i] + len(face)]
-        if all(low <= p[1] <= high for p in points):
-            pieces = [zip(face, points, loops)]
-        else:
-            pieces = (_clip(face, points, loops, ring, low, high) for ring in _pieces(points)
-                      if any(points[j][1] > low for j in ring) and any(points[j][1] < high for j in ring))
-        for piece in pieces:
+        for piece in _slices(face, points, loops, low, high, subdivisions):
             local = []
             for key, pos, normal in piece:
                 if key not in seen:
@@ -104,27 +119,46 @@ def _page(geometry, selected, offsets, snap, low, high):
                 remap[slot] = len(slots)
                 slots.append(library[slot])
             indices.append(remap[slot])
+            if attributes:
+                tags.append(attributes[0][i])
     if faces:
-        return vertices, faces, normals, weights, indices, slots
+        page = vertices, faces, normals, weights, indices, slots
+        return (*page, tags) if attributes else page
     return None
 
 
-def split(geometry, cuts):
+def split(geometry, cuts, *, subdivisions=()):
     """Yield one geometry tuple or None per interval in increasing Y order.
 
     Coplanar faces belong to the interval starting at the cut. A crossing face
     has coincident boundary loops in both pages. Place cuts between column
     axes, e.g. (bay_index + .5) * hall.bay, to keep their quad belts intact.
+    Optional subdivisions split long triangles without splitting their page.
+    An optional seventh array of opaque per-face attributes follows the cuts.
     """
     cuts = tuple(cuts)
     if any(not isfinite(y) for y in cuts) or any(a >= b for a, b in zip(cuts, cuts[1:])):
         raise ValueError("Expected strictly increasing, finite Y cuts")
-    # Blender stores coordinates in single precision. Match exact round trips
-    # of a requested plane (e.g. 2.7 m) without using a broad welding epsilon.
-    snap = dict(zip(array('f', cuts), cuts))
-    if len(snap) != len(cuts):
+    subdivisions = tuple(sorted(set(subdivisions) - set(cuts)))
+    if not all(map(isfinite, subdivisions)):
+        raise ValueError("Expected finite Y subdivisions")
+    # Object-local points pass through several single precision transforms.
+    # Snap only near the designated planes, never between distinct instances.
+    planes = sorted((*cuts, *subdivisions))
+    snap = dict(zip(array('f', planes), planes))
+    if len(snap) != len(planes):
         raise ValueError("Two cuts coincide at mesh precision")
-    vertices, faces, normals, weights, indices, _ = geometry
+    vertices, faces, normals, weights, indices, _, *attributes = geometry
+    if len(attributes) > 1 or (attributes and len(attributes[0]) != len(faces)):
+        raise ValueError("Expected one attribute record per face")
+    if planes:
+        for y in {p[1] for p in vertices}:
+            if y in snap:
+                continue
+            k = bisect_left(planes, y)
+            close = min(planes[max(0, k-1):k+1], key=lambda cut: abs(y-cut))
+            if abs(y - close) <= max(1e-6, abs(close) * 2**-22):
+                snap[y] = close
     if len(faces) != len(weights) or len(faces) != len(indices):
         raise ValueError("Expected a density weight and material index per face")
 
@@ -149,4 +183,4 @@ def split(geometry, cuts):
     for page, group in enumerate(starts):
         current = array('I', merge(active, group))
         active = array('I', (i for i in current if ends[i] > page))
-        yield _page(geometry, current, offsets, snap, bounds[page], bounds[page + 1])
+        yield _page(geometry, current, offsets, snap, bounds[page], bounds[page + 1], subdivisions)

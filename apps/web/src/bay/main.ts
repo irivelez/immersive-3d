@@ -2,6 +2,8 @@ import {
   Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import shots from '../../../../studio/shots/shots.json' with { type: 'json' }
+import mid from '../../../../studio/bake/mid.json' with { type: 'json' }
+import { frame, type Lens } from './camera'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
@@ -32,8 +34,9 @@ async function start() {
   const scene = new Scene()
   const reflection = reflectionPass(renderer, params.get('reflection') !== '0')
   const camera = new PerspectiveCamera(50, 1, .05, 500)
-  // The upward check changes the lens and pose only. Keep S5 light and EV.
-  const lens = params.get('view') === 'up' ? shots.S6_looking_up.camera : bake.camera
+  // Move only the camera. The matched Cycles views share the S5 scene and meter.
+  const view = params.get('view')
+  const lens: Lens = view === 'mid' ? mid : view === 'up' ? shots.S6_looking_up.camera : bake.camera
   camera.position.copy(world(lens.pos))
   camera.lookAt(world(lens.look_at))
   const pages = bake.pages ?? [{ start: 0, end: bake.volume.maximum[1], mesh: 'mesh', light: 'light' }]
@@ -85,7 +88,7 @@ async function start() {
     const lightBytes = residents.reduce((sum, item) => sum + item.coarse.image.data!.byteLength +
       (item.uniform.value === item.coarse ? 0 : item.uniform.value.image.data!.byteLength), 0)
     window.__bay = {
-      exposure: bake.exposure, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      camera: lens, exposure: bake.exposure, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes,
       firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
       residentAssetBytes: detailed.reduce((sum, item) => sum + bake.assets[item.page.light]!.bytes, loadedBytes),
@@ -100,10 +103,7 @@ async function start() {
     const width = canvas.clientWidth, height = canvas.clientHeight
     const scale = capture ? 1 : Math.min(devicePixelRatio, Math.sqrt(2073600 / (width * height)))
     renderer.setSize(Math.round(width * scale), Math.round(height * scale), false)
-    camera.aspect = width / height
-    // Blender HORIZONTAL sensor fit, 36 mm gate. Keep vertical field on narrow screens.
-    camera.fov = 360 / Math.PI * Math.atan(18 / (lens.focal * Math.max(camera.aspect, 1.25)))
-    camera.updateProjectionMatrix()
+    frame(camera, lens, width, height)
     draw()
     if (refresh) requestAnimationFrame(() => refresh(-camera.position.z))
   }

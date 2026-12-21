@@ -62,6 +62,19 @@ def write_sky(sc, out, sun):
     """
     sky = next(node for node in sc.world.node_tree.nodes if node.bl_idname == 'ShaderNodeTexSky')
     diameter = sky.sun_size
+    lamp = sc.objects.get("AX_sun")
+    if lamp and not lamp.hide_render:
+        # The current rig replaces the disc with a calibrated SUN. It has
+        # its own strength multiplier, independent of the sky background.
+        if sky.sun_disc or lamp.type != 'LIGHT' or lamp.data.type != 'SUN':
+            raise ValueError("Expected one active studio sun")
+        axis = lamp.matrix_world.to_3x3().col[2].normalized()
+        if axis.dot(sun) < .99999:
+            raise ValueError("Lamp direction disagrees with the studio sun vector")
+        diameter = lamp.data.angle
+        irradiance = [lamp.data.energy * c for c in lamp.data.color]
+    else:
+        irradiance = None
     for obj in sc.objects:
         obj.hide_render = True
     data = bpy.data.cameras.new("Sky meter")
@@ -84,6 +97,9 @@ def write_sky(sc, out, sun):
     camera.rotation_euler = (math.pi / 2, 0, 0)
     sky.sun_disc = False
     sky_rgb = _render(sc, out / "sky.exr", 512, 256, '16')
+    if irradiance is not None:
+        print(f"[bay] AX_sun normal RGB irradiance {irradiance}", flush=True)
+        return {"irradiance": irradiance, "angularDiameter": diameter}
     with tempfile.TemporaryDirectory(prefix="ax_solar_") as directory:
         tmp = Path(directory)
         # A sub-degree solar disc can exceed half-float range by orders of

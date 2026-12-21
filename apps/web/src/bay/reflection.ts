@@ -3,6 +3,7 @@ import {
   type Mesh, type Scene, type WebGLRenderer,
 } from 'three'
 import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
+import { mirrorProjection } from './camera'
 
 // One honed plane spans the hall. A mirror camera preserves parallax at every
 // bay and sees columns and the far window even when they leave the main frame.
@@ -35,8 +36,7 @@ export function reflectionPass(renderer: WebGLRenderer, enabled: boolean) {
       // The second flip restores handedness. Screen Y is reversed in the shader.
       mirror.matrixWorld.multiplyMatrices(reflect, camera.matrixWorld).multiply(flip)
       mirror.matrixWorld.decompose(mirror.position, mirror.quaternion, mirror.scale)
-      mirror.projectionMatrix.copy(camera.projectionMatrix)
-      mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+      mirrorProjection(camera, mirror)
       uniforms.mirrorFocal.value = target.height * camera.projectionMatrix.elements[5] * .5
       uniforms.mirrored.value = true
       for (const mesh of floors) mesh.visible = false

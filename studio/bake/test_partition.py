@@ -90,3 +90,28 @@ class PartitionTest(unittest.TestCase):
         mesh[2].pop()
         with self.assertRaisesRegex(ValueError, "corner"):
             list(split(mesh, []))
+
+    def test_internal_cedar_cuts_share_topology_normals_and_material_tags(self):
+        mesh = fixture([(0, 0, 0), (1, 0, 0), (1, 162, 0), (0, 162, 0)], [(0, 1, 2, 3)])
+        tag = (.371, 15)
+        pages = list(split((*mesh, [tag]), [81], subdivisions=range(0, 163, 9)))
+        self.assertEqual(len(pages), 2)
+        for page in pages:
+            points, faces, loops, weights, _, slots, tags = page
+            self.assertEqual(slots, ["floor"])
+            self.assertEqual(tags, [tag] * 9)
+            self.assertEqual(len(points), 20)
+            self.assertEqual(loops, [(0, 0, 1)] * 36)
+            self.assertAlmostEqual(area(page), 81)
+            self.assertEqual(unwrap(points, faces, weights, 256, 2)[1]["charts"], 1)
+            for f in faces:
+                self.assertEqual(max(points[i][1] for i in f) - min(points[i][1] for i in f), 9)
+        with self.assertRaisesRegex(ValueError, "attribute"):
+            list(split((*mesh, []), []))
+
+    def test_transformed_vertices_close_to_plane_make_no_sliver(self):
+        mesh = fixture([(0, 0, 0), (1, 0, 0), (1, 78.30001, 0), (0, 78.29999, 0)], [(0, 1, 2, 3)])
+        front, rear = split(mesh, [78.3])
+        self.assertIsNone(rear)
+        self.assertEqual(len(front[1]), 1)
+        self.assertAlmostEqual(area(front), 78.3)

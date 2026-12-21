@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Optional Linux x64 runner when local Chrome cannot start. From a farm checkout:
 # bash studio/bake/compare-farm.sh /path/to/bake /path/to/S5_reveal.jpg ['?query']
+# bash studio/bake/compare-farm.sh /path/to/bake /path/to/views-directory ['?query']
+# Set BAY_REVIEW_ONLY=1 to keep only the JPEGs and metrics in OUT.
 # bash studio/bake/compare-farm.sh --check  # run the complete workspace suite
 # The farm owns OUT. Keep the install disposable and never modify system packages.
 set -euo pipefail
@@ -9,7 +11,7 @@ if [[ "${1:-}" == --check ]]; then
 else
   BAY_ASSETS="$(realpath "${1:?pass the baked asset directory}")"
   export BAY_ASSETS
-  reference="$(realpath "${2:?pass the Cycles review JPEG}")"
+  reference="$(realpath "${2:?pass the Cycles review JPEG or views directory}")"
   output="$(realpath "${OUT:?requires a farm job}")"
 fi
 cache="$(realpath studio/.cache)/bay-browser"
@@ -54,12 +56,12 @@ mkdir -p "$temp/project/studio/bake"
 cp -R apps package.json package-lock.json tsconfig.json "$temp/project/"
 cp studio/dimensions.json "$temp/project/studio/"
 cp -R studio/shots "$temp/project/studio/"
-cp studio/bake/compare.mjs "$temp/project/studio/bake/"
+cp studio/bake/compare*.mjs studio/bake/mid.json "$temp/project/studio/bake/"
 if [[ "$1" == --check ]]; then
-  cp -R tests scripts playwright.config.ts "$temp/project/"
+  cp -R tests scripts docs playwright.config.ts "$temp/project/"
 fi
 cd "$temp/project"
-export npm_config_cache="$PWD/.bridge/npm-cache"
+export npm_config_cache="$cache/npm"
 npm ci --no-audit --no-fund --ignore-scripts
 export FONTCONFIG_PATH="$temp" FONTCONFIG_FILE="$temp/fonts.conf"
 export LD_LIBRARY_PATH="$temp/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
