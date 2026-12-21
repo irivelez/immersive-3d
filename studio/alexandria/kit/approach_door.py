@@ -27,8 +27,6 @@ from .approach_kit import Builder
 T = 0.15                 # half the leaf's thickness: the hanging stile's radius
 PLATE = 0.025            # bronze sheet over the cedar core
 RAISE = 0.035            # rails and stiles stand proud of the sheet
-OPEN_RIGHT = 70.0        # degrees from shut, into the hall
-OPEN_LEFT = 0.0
 
 
 def build(ctx, coll):
@@ -39,7 +37,9 @@ def build(ctx, coll):
     foot = 0.016                                     # top of the socket plates
     height = h + 0.12 - foot
     detail = ctx.detail
-    for tag, hand, angle in (("R", 1, -OPEN_RIGHT), ("L", -1, OPEN_LEFT)):
+    door = D.approach.get("door") or {}
+    opening = (float(door.get("open_right", 70.0)), float(door.get("open_left", 0.0)))
+    for tag, hand, angle in (("R", 1, -opening[0]), ("L", -1, opening[1])):
         mesh = leaf(f"approach_door_leaf_{tag}", pivot_x, height, detail, hand)
         lib.add(f"approach_door_leaf_{tag}", mesh, coll, loc=(hand * pivot_x, pivot_y, foot),
                 rot=(0.0, 0.0, math.radians(angle)))
