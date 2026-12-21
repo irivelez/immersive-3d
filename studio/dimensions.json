@@ -80,7 +80,7 @@
     "_porch_columns_note": "Changed from 8 by the approach session (the brief asked it to choose): a hexastyle eustyle front, side bays 6.4 m on axis and an 8.4 m middle bay that clears the 6.2 m door (Vitruvius 3.3.6 after Hermogenes; analogy). Eight columns across 37.8 m leave 4.3 m bays and a middle bay twice as wide.",
     "porch": { "_label": "Our design; spacing and pediment after Vitruvius (analogy).", "corner_axis": 17.0, "middle_bay": 8.4, "return_bay": 6.4, "pediment_ratio": 0.1111 },
     "plinth": { "_label": "Invention: the two plinths that flank the flight, red granite on a limestone base.", "width": 4.4, "front": 0.3, "top": 1.9 },
-    "door": { "_label": "Art direction for the great door's leaves (kit/approach_door.py): degrees open from shut, into the hall. Our choice for S4: the left leaf shut, the right one open.", "open_left": 0.0, "open_right": 70.0 },
+    "door": { "_label": "Art direction for the great door's leaves (kit/approach_door.py): degrees open from shut, into the hall. Both leaves stand open, a little unevenly, so S2, S3 and S4 look through the whole doorway into the nave.", "open_left": 76.0, "open_right": 84.0 },
     "forecourt": { "width": 64.0, "depth": 48.0 },
     "court": {
       "_label": "Invention: a low Doric colonnade round the court; the sun-side one is open on both faces (Middle Stoa, Athenian Agora, c. 180 BCE; analogy). width above is between the enclosing wall faces.",
