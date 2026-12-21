@@ -9,7 +9,8 @@ the tables below. If anything fails, the people are skipped with one printed war
 Placement: (figure, x, y, z, heading[, recolour]) in the hall frame, metres. `heading` is the
 direction the figure faces, in degrees clockwise from +Y seen from above: 0 faces down the
 nave, 90 faces +X, 180 faces the entrance. `recolour` maps material names for that one
-placement, e.g. {"wool_blue": "wool_ochre"}, so an instance of a figure can wear other wool.
+placement, e.g. {"wool_blue": "wool_ochre"}, or to a toned copy, e.g. {"linen": ("linen",
+(0.62, 0.56, 0.47))}, so an instance of a figure can wear other cloth.
 """
 import hashlib
 import math
@@ -36,36 +37,45 @@ PARAPET = 14.55                    # |x| standing at the gallery parapet, where 
 NEAR_LIMIT = {"S5_reveal": 18.0, "S6_looking_up": 18.0, "S8_reading_floor": 18.0}
 LOW_DETAIL_BEYOND = 35.0           # metres from the camera; farther figures use the decimated mesh
 
-# The reveal, after the director's paintover and Astra's scale test: a few people, each a scale
-# cue, three of them in the light. Camera at (1.4, 4, 1.6) looking down +Y.
+# Undyed cloth is not white: oatmeal, grey-brown and faded blue-grey are the library's own linen
+# and wool with their albedo multiplied (see toned()).
+OATMEAL = ("linen", (0.86, 0.80, 0.68))
+GREY_BROWN = ("linen", (0.62, 0.56, 0.47))
+BLUE_GREY = ("wool_blue", (1.7, 1.5, 1.05))
+
+# The reveal, after the director's paintover and the scale reviews: a few people, each a scale
+# cue, at the nearest column bases and at the edges of the sun pools, the central 8 m of the
+# nave left clear. Camera at (1.4, 4, 1.6) looking down +Y.
 REVEAL = [
-    ("reader", 6.25, 26.7, FLOOR, 250, {"wool_blue": "wool_ochre"}),
+    ("reader", 6.25, 26.7, FLOOR, 250, {"wool_blue": "wool_ochre", "linen": OATMEAL}),
     #   23 m: reading beside the plinth (2.75 m square) of the right-row column at (8, 27)
-    ("looker", 3.5, 39.3, FLOOR, 330),           # 35 m: three-quarter back at the far edge of the pool
-                                                 # at y 38, head turned to his left
-    ("woman", 3.0, 74.2, FLOOR, 350),            # 70 m: the lapis reader walking from shade into the
-                                                 # pool at y 75.8
-    ("reader", 4.6, 76.2, FLOOR, 215, {"wool_blue": "linen"}),   # 72 m: reading in that pool
-    ("walker", -2.6, 104.0, FLOOR, 178),         # the far hall
-    ("priest", -3.0, 128.0, FLOOR, 20),
+    ("talker_a", -6.3, 29.4, FLOOR, 60),         # 26 m: two talking by the left-row column at (-8, 27)
+    ("talker_b", -5.55, 30.25, FLOOR, 232, {"linen": GREY_BROWN}),
+    ("looker", 4.4, 39.3, FLOOR, 330, {"linen": OATMEAL}),
+    #   35 m: three-quarter back at the right edge of the pool at y 38, head turned to his left
+    ("woman", 4.3, 74.0, FLOOR, 352),            # 70 m: the lapis reader walking away, from shade
+                                                 # into the pool at y 75.8
+    ("reader", 5.4, 76.6, FLOOR, 215, {"wool_blue": BLUE_GREY}),   # 73 m: reading in that pool
+    ("walker", -4.6, 100.0, FLOOR, 2),           # walking away down the nave, rolls under his arm
+    ("priest", -4.8, 128.0, FLOOR, 20),
     ("talker_a", PARAPET, 92.0, G1, 268),        # at the gallery parapets
     ("reader", -PARAPET, 108.0, G2, 95, {"wool_blue": "linen"}),
 ]
 
 # The hall at work, for the shots that see more of it (S7, S8): the reveal's people plus others
-# reading, talking and fetching rolls. The lapis woman is one person: she appears once.
+# reading, talking and fetching rolls, on the gallery decks too. The lapis woman is one person.
 HALL = REVEAL + [
-    ("talker_a", -4.7, 47.4, FLOOR, 68),         # two in quiet conversation, left of the axis
-    ("talker_b", -3.85, 48.15, FLOOR, 238),
     ("seated", -12.2, 58.6, FLOOR, 118),         # left aisle, on a stool
     ("reacher", 16.0, 51.8, FLOOR, 90),          # right aisle, a hand in a pigeonhole of bay 9
-    ("looker", -3.1, 82.0, FLOOR, 12),
+    ("looker", -4.8, 82.0, FLOOR, 12, {"linen": GREY_BROWN}),
     ("kneeler", 15.05, 86.4, FLOOR, 92),         # right aisle, at a low chest by the wall
-    ("walker", 3.2, 92.5, FLOOR, 186),
+    ("walker", 4.6, 92.5, FLOOR, 186),
     ("walker", -11.6, 117.0, FLOOR, 182),        # left aisle, far
     ("seated", 5.6, 121.0, FLOOR, 250),
-    ("reader", -3.4, 141.5, FLOOR, 96, {"wool_blue": "wool_red"}),
-    ("looker", -PARAPET, 124.0, G1, 80),         # lower and upper galleries, at the parapet
+    ("reader", -4.6, 141.5, FLOOR, 96, {"wool_blue": "wool_red"}),
+    ("talker_b", PARAPET, 62.0, G2, 270, {"linen": OATMEAL}),   # gallery decks
+    ("reader", PARAPET, 66.5, G1, 268, {"wool_blue": "wool_ochre"}),
+    ("looker", -PARAPET, 124.0, G1, 80),
     ("walker", PARAPET, 75.5, G2, 0),
     ("priest", PARAPET, 131.0, G2, 262),
 ]
@@ -244,8 +254,10 @@ def build(ctx):
         recolour = more[0] if more else {}
         for i, name in enumerate(obj.data.get("slots", "").split("|")):
             if name in recolour and i < len(obj.material_slots):
+                target = recolour[name]
                 obj.material_slots[i].link = 'OBJECT'
-                obj.material_slots[i].material = materials.get(recolour[name])
+                obj.material_slots[i].material = (toned(*target) if isinstance(target, tuple)
+                                                  else materials.get(target))
         placed += 1
     note = f"; not in the library yet: {', '.join(sorted(skipped))}" if skipped else ""
     print(f"[people] {placed} figures from {LIBRARY['file']}{note}")
