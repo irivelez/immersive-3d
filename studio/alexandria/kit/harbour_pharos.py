@@ -398,7 +398,9 @@ def build(ctx, coll, base):
         for sy in (-1, 1):
             plat.prism(4, 5.2, 4.5, -sea_drop - 1.0, podium + 4.2, cx=sx * ph, cy=sy * ph)
             plat.prism(4, 4.8, 4.8, podium + 4.2, podium + 4.7, cx=sx * ph, cy=sy * ph)
-    lib.add("pharos_platform", plat.mesh("pharos_platform", materials.get("limestone_ashlar")), coll,
+    # the platform's walls take the same sea weathering as the tower, in the library's darker limestone
+    sea_ashlar = _pale_stone("limestone_ashlar_sea", (0.36, 0.33, 0.28), **WEATHERED)
+    lib.add("pharos_platform", plat.mesh("pharos_platform", sea_ashlar), coll,
             loc=base, rot=(0.0, 0.0, YAW))
 
     walls = Mesher()
