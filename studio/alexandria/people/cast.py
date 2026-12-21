@@ -14,10 +14,10 @@ placement, e.g. {"wool_blue": "wool_ochre"}, or to a toned copy, e.g. {"linen": 
 
 A climber is placed as (figure, marker): he stands on the props team's `climb_<marker>` empty,
 facing its +X (into the wall); while a ladder has no marker yet, CLIMBS gives its feet. A
-reader at a table is placed as (figure, "table:NR:45"[, recolour]): at the end, nearer the camera, of the
-props team's nave-edge table on the right (NR) or left (NL) nearest y 45. Other figures step
-aside (along the aisle, or away from the nave) from any of the props team's furniture that
-would stand in their footprint, so they never stand in a table or stool.
+reader at a table is placed as (figure, "table:NR:45"[, recolour]): at the end nearer the
+camera of the props team's nave-edge table on the right (NR) or left (NL) nearest y 45.
+Other figures step aside (along the aisle, or away from the nave) from any of the props
+team's furniture that would stand in their footprint, so they never stand in a table.
 """
 import hashlib
 import math
