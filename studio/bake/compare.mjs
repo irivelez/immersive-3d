@@ -161,6 +161,7 @@ async function run(browser, base, pose) {
   const page = await browser.newPage({ viewport, hasTouch: touch, deviceScaleFactor: 1, serviceWorkers: 'block' })
   try {
     const { frame, metrics, manifest } = await capture(page, url)
+    hashes['browser.png'] = sha256(frame)
     if (pair) {
       if (!manifest) throw new Error('Could not verify the manifest served to the viewer')
       hashes.manifest = sha256(manifest)

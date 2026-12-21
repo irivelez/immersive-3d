@@ -6,10 +6,23 @@ import zlib
 
 import numpy as np
 
-from studio.bake.tiles import encode
+from studio.bake.tiles import _preview_codes, encode
 
 
 class TileTest(unittest.TestCase):
+    def test_preview_precision_and_neutral_axis(self):
+        codes = np.arange(256, dtype=np.uint8)
+        source = np.array([np.roll(codes, k) for k in (17, 0, 193, 49, 99, 10, 89, 61)])
+        preview = source.copy()
+        _preview_codes(preview)
+        errors = np.max(np.abs(preview.astype(int) - source), axis=1)
+        self.assertTrue(np.all(errors <= [1, 0, 1, 4, 3, 1, 3, 4]))
+        grey = np.tile(codes, (8, 1))
+        _preview_codes(grey)
+        for j in (0, 2, 4, 6):
+            np.testing.assert_array_equal(grey[j], grey[j // 4 * 4 + 1])
+        self.assertTrue((grey[:, 0] == 0).all() and (grey[:, 255] == 255).all())
+
     def test_restore_every_code_after_chroma_and_row_prediction(self):
         # Coprime strides exercise both scalar channels and wraparound in
         # every colour. Invert the two transfer curves before calling encode.
