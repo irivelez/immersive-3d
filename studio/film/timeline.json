@@ -43,7 +43,7 @@
     },
     {
       "name": "hall",
-      "shot": "S5_reveal",
+      "shot": "S4_threshold",
       "title": "Through the door into the great hall: the reveal",
       "start": 23.0, "end": 35.0, "duration": 12.0, "frames": [552, 840],
       "sound": "hall reveal",

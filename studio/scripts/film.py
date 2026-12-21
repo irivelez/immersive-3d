@@ -433,6 +433,12 @@ def render_range(args, sequence, timeline):
            "resolution": [sc.render.resolution_x, sc.render.resolution_y], "samples": cycles.samples,
            "adaptive_threshold": cycles.adaptive_threshold, "denoiser": denoiser, "device": device,
            "exposure_base": round(base_ev, 3), "build_seconds": round(build_seconds, 1), "seconds": {}}
+    def threshold(exposure):
+        """look/render.apply's adaptive threshold for an exposure: Cycles judges convergence on
+        scene-linear values, so tighten it by the brightening and never loosen it. The film moves
+        the exposure every frame, so it sets the threshold again every frame by the same rule."""
+        return preset.noise * min(1.0, 2.0 ** -exposure)
+
     out = pathlib.Path(args.out)
     lin = out / "linear.exr"
     r1 = [0.0]
@@ -484,6 +490,7 @@ def render_range(args, sequence, timeline):
         if data.dof.use_dof:
             data.dof.focus_distance = math.dist(pos, move.look(t))
         view.exposure = base_ev + ev
+        cycles.adaptive_threshold = threshold(view.exposure)
         sc.frame_current = frame
         if carried:
             heading = move.heading(meter_t)
@@ -508,7 +515,8 @@ def render_range(args, sequence, timeline):
         seconds = time.time() - f0
         log["seconds"][frame] = round(seconds, 2)
         print(f"[film] {args.segment} frame {frame} ({t:5.2f} s) in {seconds:5.1f} s "
-              f"(render {r1[0] - r0:4.1f} s), exposure {view.exposure:+.2f}, focal {focal:.1f}", flush=True)
+              f"(render {r1[0] - r0:4.1f} s), exposure {view.exposure:+.2f}, threshold {cycles.adaptive_threshold:.4f}, "
+              f"focal {focal:.1f}", flush=True)
         if args.bench:
             bench(jpg)
             break
