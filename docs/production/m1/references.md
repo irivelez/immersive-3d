@@ -146,6 +146,12 @@ Photos:
 2. [Internal Pantheon Light](https://commons.wikimedia.org/wiki/File:Internal_Pantheon_Light.JPG). Richjheath, 20 June 2008, public domain, 4272 × 2848. Shows the beam from the Pantheon's oculus, 43 m up, slanting across the dome, with the rotunda and visitors below. Use it for one beam's edge and density. Seen from 10 to 43 m.
 3. [Crepuscular Rays at Noon in Saint Peters Basilica, Vatican City](https://commons.wikimedia.org/wiki/File:Crepuscular_Rays_at_Noon_in_Saint_Peters_Basilica,_Vatican_City_(5939069865).jpg). Alex Proimos, 11 July 2011, CC BY 2.0, 4368 × 2912. Shows beams from the windows of the dome's drum falling through the crossing of St Peter's. These windows are far higher than 45 m, so use this photo for beam density only, not for length. Seen from 30 to 100 m.
 
+## Whole bay
+
+This photo shows no single surface, but it is a real basilican hall close to our section. It suits a side-by-side of the whole frame.
+
+- [Rom, Sankt Paul vor den Mauern (San Paolo fuori le mura), Innenansicht 1](https://commons.wikimedia.org/wiki/File:Rom,_Sankt_Paul_vor_den_Mauern_(San_Paolo_fuori_le_mura),_Innenansicht_1.jpg). Dnalor 01, 19 March 2005, CC BY-SA 3.0 AT, 2247 × 1917. Shows the nave of Saint Paul Outside the Walls in Rome, with colonnades and a clerestory under a coffered ceiling, and a polished floor reflecting the windows. [Wikipedia](https://en.wikipedia.org/wiki/Basilica_of_Saint_Paul_Outside_the_Walls) gives the basilica as 131.66 m long and 29.70 m high, and dates the nave's 80 columns and its ceiling to the 19th century. The ceiling is white and gold, not dark wood. Seen from 10 to 130 m.
+
 ## Gaps
 
 - **Rolls in pigeonholes:** No freely licensed photograph was found of rolls stored in cell cupboards. Sakya stands in for the stored wall and the Syracuse replica for the papyrus. A photograph of a real roll archive or a reconstructed Roman book cupboard would be a better match.
