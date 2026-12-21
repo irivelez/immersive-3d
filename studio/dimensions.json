@@ -91,6 +91,37 @@
     }
   },
 
+  "syssition": {
+    "_label": "Attested: the Mouseion had a large house (oikos megas) holding the common dining hall (syssition) of its scholars (Strabo 17.1.8). Its plan, size and place are unknown. The type is an analogy: Vitruvius' Egyptian oecus (6.3.9), a dining hall whose inner columns carry a second order one quarter smaller with windows between, so it looks like a basilica; the 1:2 plan is his rule for dining rooms (6.3.8). Couch size after the stone couches of the Corinth Asklepieion (1.82 to 1.89 by 0.80 m) and the couch rows round the walls of Greek dining rooms. Everything else, including the place west of the walk, is our design.",
+    "walk_door": 20,
+    "door_y": -123.52,
+    "_door_note": "The hall opens off the walk's west stoa through the approach's door k = walk_door (y = walk_far + (k + 1) * walk.bay). Its axis runs west (+X) from that door.",
+    "floor": -2.1,
+    "_floor_note": "The stoa floor level (ground + walk.stylobate), so the threshold is flush.",
+    "footprint": [12.9, 66.3, -136.2, -110.8],
+    "_footprint_note": "x0, x1, y0, y1 of everything this module builds, eaves included. x0 is the outer face of the walk's west back wall.",
+    "module": 3.6,
+    "_module_note": "The walk's bay, kept for the inner colonnade and the plan.",
+    "vestibule": { "depth": 7.2, "width": 10.8, "height": 8.4 },
+    "interior": { "length": 43.2, "width": 21.6 },
+    "wall": 1.2,
+    "ambulatory": 3.6,
+    "_ambulatory_note": "Inner wall face to the column axis: room for the couch platform, the tables and a service passage.",
+    "end_bay": 4.8,
+    "_end_bay_note": "The end colonnades have three bays of 4.8 m, so the axis passes between columns.",
+    "lower_column": { "height": 9.0, "lower_diameter": 1.0, "upper_diameter": 0.86, "flutes": 24, "drums": 6, "base_height": 0.5, "capital_height": 0.5, "plinth_side": 1.36 },
+    "lower_entablature": { "architrave": 0.72, "frieze": 0.58, "cornice": 0.55 },
+    "upper_column": { "height": 6.75, "lower_diameter": 0.75, "upper_diameter": 0.65, "flutes": 24, "drums": 4, "base_height": 0.38, "capital_height": 0.38, "plinth_side": 1.0 },
+    "_upper_column_note": "One quarter smaller than the lower order and standing over it (Vitruvius 6.3.9).",
+    "upper_entablature": { "architrave": 0.54, "frieze": 0.44, "cornice": 0.41 },
+    "window": { "sill": 1.3, "width": 2.0, "_label": "Our design: one opening between each pair of upper columns, unglazed, above a parapet." },
+    "door": { "width": 4.2, "height": 7.2 },
+    "couch": { "length": 1.86, "width": 0.8, "height": 0.62, "mattress": 0.12, "pitch": 1.92, "_label": "Length and width after the Corinth Asklepieion couches (analogy); the turned-leg wooden frame and its height are our design." },
+    "platform": { "depth": 0.95, "height": 0.2 },
+    "table": { "length": 0.76, "width": 0.44, "height": 0.52, "gap": 0.25 },
+    "krater": { "height": 0.9, "_label": "After the Derveni krater (90.5 cm, bronze, late fourth century BCE; analogy)." }
+  },
+
   "walk": {
     "_label": "Strabo's peripatos is attested; its form and size are our design. Doric colonnade after Hellenistic stoas (analogy).",
     "length": 126.0,
