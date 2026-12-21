@@ -87,27 +87,78 @@ def probe_mesh(bounds):
     return obj, image, count
 
 
-def ambient(sc, bounds, out):
+def _density(sc, obj, image, count, base):
+    """Sample the actual haze shader on the same metre grid as the light probes.
+
+    Both AX_haze and the probes live at the world origin. Using the studio's
+    Object coordinates here preserves the noise scale, seed and height falloff.
+    An emission bake reads the scalar socket without integrating any light.
+    """
+    haze = sc.objects.get("AX_haze")
+    if not haze or not base:
+        return np.ones(count.prod(), dtype=np.float32)
+    if not np.allclose(haze.matrix_world, obj.matrix_world):
+        raise ValueError("Haze and probe coordinate systems differ")
+    material = haze.active_material.copy()
+    tree = material.node_tree
+    output = next(node for node in tree.nodes if node.type == 'OUTPUT_MATERIAL')
+    scatter = output.inputs["Volume"].links[0].from_node
+    source = scatter.inputs["Density"]
+    tree.links.remove(output.inputs["Volume"].links[0])
+    emission = tree.nodes.new("ShaderNodeEmission")
+    if source.is_linked:
+        tree.links.new(source.links[0].from_socket, emission.inputs["Color"])
+    else:
+        emission.inputs["Color"].default_value = (*([source.default_value] * 3), 1.0)
+    emission.inputs["Strength"].default_value = 1.0 / base
+    tree.links.new(emission.outputs[0], output.inputs["Surface"])
+    target = tree.nodes.new("ShaderNodeTexImage")
+    target.image = image
+    tree.nodes.active = target
+    obj.data.materials[0] = material
+    sc.cycles.samples = 1
+    bpy.context.view_layer.update()
+    bpy.ops.object.bake(type="EMIT", uv_layer="Probes", margin=0,
+                        use_clear=True, use_selected_to_active=False)
+    rgba = np.empty(int(count.prod() * 6 * 4), dtype=np.float32)
+    image.pixels.foreach_get(rgba)
+    density = rgba.reshape(-1, 6, 4)[:, :, 0].mean(axis=1)
+    if not np.isfinite(density).all() or density.min() <= 0.:
+        raise ValueError("Invalid studio haze field")
+    return density
+
+
+def ambient(sc, bounds, out, haze):
     """Low-frequency incident radiance, omitting only the unscattered disc.
 
-    Capture all bounce light from the original world. Then switch off the disc
-    just for direct sky. Otherwise the anisotropic sun term would be counted
-    twice and a single bright probe would light a whole stack of shelves.
+    Capture all bounce light with the original sun. Then switch off both
+    possible direct sources (world disc or calibrated SUN lamp) for direct
+    sky. Otherwise we count the sun again in the shadowed scattering pass.
     """
     obj, image, count = probe_mesh(bounds)
     sky = next(n for n in sc.world.node_tree.nodes if n.type == 'TEX_SKY')
+    lamp = sc.objects.get("AX_sun")
+    hidden = lamp.hide_render if lamp else None
     saved = sc.cycles.samples, sky.sun_disc
     sc.cycles.samples = max(128, min(sc.cycles.samples, 512))
     field = np.zeros((count[2], count[1], count[0], 6, 3), dtype=np.float32)
     try:
         for component in ("INDIRECT", "DIRECT"):
             sky.sun_disc = component == "INDIRECT" and saved[1]
+            if lamp:
+                lamp.hide_render = hidden or component == "DIRECT"
+            bpy.context.view_layer.update()
             bpy.ops.object.bake(type="DIFFUSE", pass_filter={component}, uv_layer="Probes",
                                 margin=0, use_clear=True, use_selected_to_active=False)
             rgba = np.empty(int(count.prod() * 6 * 4), dtype=np.float32)
             image.pixels.foreach_get(rgba)
             field += rgba.reshape(*field.shape[:3], 6, 4)[..., :3]
+        relative = _density(sc, obj, image, count, haze)
+        relative.astype('<f2').tofile(out / "density.bin")
+        print(f"[air] relative haze density {np.percentile(relative, [0, 50, 100])}", flush=True)
     finally:
+        if lamp:
+            lamp.hide_render = hidden
         sc.cycles.samples, sky.sun_disc = saved
         bpy.data.objects.remove(obj, do_unlink=True)
     if not np.isfinite(field).all() or field.max() <= 0.:
