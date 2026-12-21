@@ -20,14 +20,18 @@ Owner: the shell session.
 import math
 
 import bpy
+from mathutils import Vector
 
 from .. import lib
 from ..config import D, niches
 from ..kit import ceiling, masonry
-from ..kit.masonry import Part, frame
+from ..kit.ceiling import Part           # masonry's Part, with the random value the materials read
+from ..kit.masonry import frame
 
 # --- our numbers (invention), derived from the shared ones where they can be ----------
 DECK = 0.30                 # gallery deck: boards on joists
+PLANKS = 0.08               # the deck's planks; the joists fill the rest of DECK below them
+JOIST = 0.16                # joist width; eight joists to a bay, one on each bay line
 BEAM = 0.30                 # transverse gallery beam under the deck
 CONSOLE = 1.20              # height of a gallery console
 AISLE_BEAM = 0.60           # aisle ceiling beams hang 21.0 to 21.6
@@ -35,9 +39,12 @@ AISLE_BOARDS = 0.15
 AISLE_ROOF_PITCH = 9.0      # degrees: a low Greek pitch, so the eaves clear the aisle ceiling
 AISLE_ROOF_THICK = 0.25
 EAVE_OVERHANG = 0.8         # aisle eaves beyond the outer wall face
+NAVE_EAVE = 1.3             # nave eaves beyond the clerestory's outer face, cut back if they would
+                            # shade the clerestory openings (see geometry)
 NAVE_ROOF_PITCH = 13.0
 NAVE_ROOF_THICK = 0.30
 BAND = 0.6                  # width of the dark floor bands
+FAR_SPLAY = 0.75            # the far window's reveal opens this much each way toward the hall
 NEAR = 25.0                 # at detail 1 ashlar blocks are modelled within this distance of the
                             # door; at detail 2 along the whole wall (the stacks shot is close)
 
@@ -93,8 +100,14 @@ def geometry():
     g["roof_top"] = min(23.85, clerestory.sill - 0.35)   # brief: below 24.0 and under the sill
     g["eave"] = g["outer"] + EAVE_OVERHANG
     g["gable"] = g["cl_out"] + 0.6                  # gable walls above the aisle roofs
-    g["nave_eave"] = g["cl_out"] + 1.3
     g["nave_under"] = g["top"] + 0.45               # nave roof underside at its eaves
+    # The eaves must not shade the clerestory openings. Under a hall sun every metre of
+    # overhang shades tan(elevation) / sin(angle off the axis) metres of the wall below it
+    # (2.26 m at 09:58); on the 30 m section the 1.3 m eaves shaded the top of every opening.
+    drop = max(math.tan(math.radians(sun.elevation))
+               / abs(math.sin(math.radians(sun.azimuth - D.site.hall_axis_azimuth)))
+               for key, sun in D.sun.items() if key.startswith("hall"))
+    g["nave_eave"] = g["cl_out"] + min(NAVE_EAVE, (g["nave_under"] - clerestory.head) / drop)
     return g
 
 
@@ -255,22 +268,26 @@ def aisle_wall(ctx, coll, g, side):
     for level in g.levels:
         part.box(face, face + 0.05, 0.0, g.L, level - 0.004, level + 0.22, "marble_white")
         boards = ctx.detail >= 1
-        part.box(face, face + g.deep - 0.15, 0.0, g.L, level - DECK, level - (0.006 if boards else 0.0), "cedar",
-                 skip="x")
+        part.box(face, face + g.deep - 0.15, 0.0, g.L, level - PLANKS + (0.006 if boards else 0.0),
+                 level - (0.006 if boards else 0.0), "cedar", skip="x")
         if boards:
             deck_boards(part, face, face + g.deep - 0.30, 0.0, g.L, level, key=int(level))
+            deck_boards(part, face, face + g.deep - 0.30, 0.0, g.L, level - PLANKS, key=int(level), under=True)
+        # joists from the wall to the edge beam, on the bay lines over the consoles' beams and
+        # seven between: the gallery soffit reads as timber
+        count = g.bays * 8
+        for j in range(count + 1):
+            y = min(max(j * g.bay / 8, JOIST / 2), g.L - JOIST / 2)
+            part.current_rand = masonry.jitter(j, int(level), 11)
+            part.box(face, face + g.deep - 0.30, y - JOIST / 2, y + JOIST / 2, level - DECK, level - PLANKS,
+                     "cedar", skip="xZ")
+        part.current_rand = 0.0
         part.box(face + g.deep - 0.30, face + g.deep, 0.0, g.L, level - DECK - BEAM, level + 0.10, "cedar")
         if ctx.detail >= 1:
             edge = face + g.deep
             part.box(edge, edge + 0.035, 0.0, g.L, level - 0.02, level + 0.10, "cedar")          # kerb nosing
             part.box(edge, edge + 0.02, 0.0, g.L, level - 0.32, level - 0.26, "cedar")           # bead
             part.box(edge, edge + 0.045, 0.0, g.L, level - DECK - BEAM, level - DECK - BEAM + 0.07, "cedar")
-        if ctx.detail >= 1:
-            for k in range(g.bays):
-                for j in range(1, 6):
-                    y = k * g.bay + j * g.bay / 6
-                    part.box(face, face + g.deep - 0.30, y - 0.06, y + 0.06, level - DECK - 0.18, level - DECK,
-                             "cedar")
     lib.add(name, part.mesh(), coll)
 
     # pilasters on the bay lines, one per storey, and the consoles that carry the galleries
@@ -295,10 +312,20 @@ def aisle_wall(ctx, coll, g, side):
             lib.add(f"niche_frame_{name[-1]}_{b:02d}_{z0:.1f}", mesh, coll, loc=(x, (y0 + y1) / 2, z0), rot=rot)
 
 
-def deck_boards(part, x0, x1, y0, y1, z, key=0):
+def deck_boards(part, x0, x1, y0, y1, z, key=0, under=False):
     """Cedar planks along the gallery, about 0.24 m wide and 3 to 5 m long with staggered
-    butt joints, each a chamfered tile so the joints are real."""
-    xy = frame((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    butt joints, each a chamfered tile so the joints are real. `under` lays the same planks'
+    undersides, facing down, for the soffit between the joists."""
+    if under:
+        yx = frame((0.0, 0.0, z), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0))          # normal -z
+
+        def lay(a0, a1, b0, b1, bevel, lift):
+            part.tile(yx, b0, b1, a0, a1, bevel, "cedar", lift=lift)
+    else:
+        xy = frame((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+
+        def lay(a0, a1, b0, b1, bevel, lift):
+            part.tile(xy, a0, a1, b0, b1, bevel, "cedar", lift=lift)
     n = max(1, round((x1 - x0) / 0.24))
     width = (x1 - x0) / n
     for i in range(n):
@@ -310,8 +337,7 @@ def deck_boards(part, x0, x1, y0, y1, z, key=0):
             b0, b1 = max(y, y0), min(y + length, y1)
             if b1 - b0 > 0.3:
                 part.current_rand = masonry.jitter(i, j, key, 7)
-                part.tile(xy, min(a0, a1), max(a0, a1), b0, b1, 0.004, "cedar",
-                          lift=0.0015 * part.current_rand)
+                lay(min(a0, a1), max(a0, a1), b0, b1, 0.004, 0.0015 * part.current_rand)
             y += length
             j += 1
     part.current_rand = 0.0
@@ -468,7 +494,7 @@ def balustrade_panel(length, detail):
             if hi - lo > 0.05:
                 pa = (0.0, ya + (yb - ya) * lo, za + (zb - za) * lo)
                 pb = (0.0, ya + (yb - ya) * hi, za + (zb - za) * hi)
-                part.bar(pa, pb, width, width, (1.0, 0.0, 0.0), "bronze")
+                square_bar(part, pa, pb, width, width, (1.0, 0.0, 0.0), "bronze")
             c += step
     return part.mesh(name)
 
@@ -535,7 +561,7 @@ def stair_mesh(g, detail):
         for xs in (x0, x1 - 0.07):
             p0 = (xs + 0.035, y_start - run * 0.5, z_start - 0.12 + rise * 0.5)
             p1 = (xs + 0.035, y_end + run * 0.6, z_end - 0.12)
-            part.bar(p0, p1, 0.07, 0.34, (1.0, 0.0, 0.0), "cedar")
+            square_bar(part, p0, p1, 0.07, 0.34, (1.0, 0.0, 0.0), "cedar")
 
     # flight 1: floor to the first gallery, climbing towards the end wall
     run1 = (first / 0.2) * STAIR_TREAD
@@ -553,7 +579,7 @@ def stair_mesh(g, detail):
         part.box(b0 - 0.24, b0, y - 0.12, y + 0.12, -0.004, second - 0.16, "wood_dark")
     # rails on the open sides
     rail = 0.95
-    part.bar((b0 + 0.05, land_lo, first + rail), (b0 + 0.05, up_y0, second + rail), 0.07, 0.09,
+    square_bar(part, (b0 + 0.05, land_lo, first + rail), (b0 + 0.05, up_y0, second + rail), 0.07, 0.09,
              (1.0, 0.0, 0.0), "wood_dark")
     for y, z0 in ((land_lo, first), (up_y0, second)):
         part.box(b0, b0 + 0.1, y - 0.05, y + 0.05, z0, z0 + rail + 0.05, "wood_dark")
@@ -598,14 +624,18 @@ def nave_ceiling(ctx, coll, g):
     clear_bay = g.bay - beam_w
     wy = clear_bay / 2
     depth = 0.72
-    cell = ceiling.coffer(wx, wy, depth, 0.30, ctx.detail)
+    # two coffers whose panel planks run across each other, alternating like a chequer, so
+    # the grain changes direction from panel to panel
+    cells = (ceiling.coffer(wx, wy, depth, 0.30, ctx.detail), ceiling.coffer(wy, wx, depth, 0.30, ctx.detail))
     soffit = top - depth - 0.05
     for k in range(g.bays):
         for r in range(2):
             y = k * g.bay + beam_w / 2 + wy * (r + 0.5)
             for c in range(cols):
                 x = -wall + plate + wx * (c + 0.5)
-                lib.add(f"coffer_{k:02d}_{r}_{c}", cell, coll, loc=(x, y, soffit))
+                turn = (2 * k + r + c) % 2
+                lib.add(f"coffer_{k:02d}_{r}_{c}", cells[turn], coll, loc=(x, y, soffit),
+                        rot=(0.0, 0.0, math.pi / 2 * turn))
 
 
 def aisle_ceilings(ctx, coll, g):
@@ -653,6 +683,47 @@ def end_outline(g, x0, x1, z0):
     return clean
 
 
+def eased(points, r=0.006):
+    """A profile or outline with its corners eased by r: every inner point becomes two, r back
+    along each edge, so no marble arris is razor sharp. The end points stay (they lie on the wall)."""
+    out = [points[0]]
+    for (ax, ay), (bx, by), (cx, cy) in zip(points, points[1:], points[2:]):
+        la, lc = math.hypot(ax - bx, ay - by), math.hypot(cx - bx, cy - by)
+        if min(la, lc) < 3 * r:
+            out.append((bx, by))
+            continue
+        out += [(bx + (ax - bx) * r / la, by + (ay - by) * r / la), (bx + (cx - bx) * r / lc, by + (cy - by) * r / lc)]
+    out.append(points[-1])
+    return out
+
+
+def square_bar(part, p0, p1, width, depth, side, material):
+    """A straight bar of rectangular section from p0 to p1, `width` across `side` and `depth`
+    along side x direction. Like masonry's Part.bar, whose boxes come out inside out."""
+    p0, p1, side = Vector(p0), Vector(p1), Vector(side)
+    d = (p1 - p0).normalized()
+    up = side.cross(d).normalized()
+    w, h = side * (width / 2), up * (depth / 2)
+    part.quadbox([p0 - w - h, p0 + w - h, p1 + w - h, p1 - w - h,
+                  p0 - w + h, p0 + w + h, p1 + w + h, p1 - w + h], material)
+
+
+def shaft(part, p0, p1, r0, r1, material, segments):
+    """A capped round shaft from p0 (radius r0) to p1 (radius r1), smooth shaded."""
+    p0, p1 = Vector(p0), Vector(p1)
+    axis = (p1 - p0).normalized()
+    side = axis.orthogonal().normalized()
+    up = axis.cross(side).normalized()
+    a, b = [part.verts([c + (side * math.cos(2 * math.pi * k / segments) +
+                             up * math.sin(2 * math.pi * k / segments)) * r for k in range(segments)])
+            for c, r in ((p0, r0), (p1, r1))]
+    for k in range(segments):
+        j = (k + 1) % segments
+        part.face([a[k], a[j], b[j], b[k]], material, smooth=True)
+    part.face(a[::-1], material)
+    part.face(b, material)
+
+
 def prism_y(part, outline, y0, y1, material):
     """Extrude an (x, z) outline, counter-clockwise seen from -y, from y0 to y1."""
     fr = frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))      # normal -y
@@ -662,20 +733,31 @@ def prism_y(part, outline, y0, y1, material):
 def end_walls(ctx, coll, g):
     hall = D.hall
     door_w, door_h = hall.entrance.door_width / 2, hall.entrance.door_height
-    far = hall.far_end
-    win = far.window_width / 2
+    rv = far_reveal(g)
+    win, sill, head = rv.xi, rv.z0i, rv.z1i          # the far wall is cut at the splayed inner opening
     z0 = -0.006
     part = Part("end_walls")
     # entrance wall, y from -t to 0
     prism_y(part, end_outline(g, -g.outer, -door_w, z0), -g.t, 0.0, "limestone_ashlar")
     prism_y(part, end_outline(g, door_w, g.outer, z0), -g.t, 0.0, "limestone_ashlar")
     prism_y(part, end_outline(g, -door_w, door_w, door_h), -g.t, 0.0, "limestone_ashlar")
+    if ctx.detail >= 1:
+        # the porch face in real coursed ashlar, as the aisle walls are near the door: each block
+        # its own tone, V joints, lengths scattered so the courses do not repeat. It stands 16 mm
+        # proud of the core (the two faces never fight), runs between the approach team's antae
+        # (x = +/-corner_axis) up to the porch ceiling's deck, and stops under the door frame.
+        col, ent, ashlar = hall.column, hall.entablature, D.kit.ashlar
+        reach_x, top = D.approach.porch.corner_axis, col.height + ent.architrave + ent.frieze + 0.75
+        hole, hole_top = door_w + 0.9, door_h + 1.0            # inside the frame's outer edge (1.10 m)
+        fr = frame((0.0, -g.t - 0.016, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))     # normal -y, to the porch
+        for a0, a1, b0, b1 in ((-reach_x, -hole, 0.0, top), (hole, reach_x, 0.0, top), (-hole, hole, hole_top, top)):
+            masonry.ashlar(part, fr, a0, a1, b0, b1, "limestone_ashlar", course=ashlar.course_height,
+                           block=ashlar.block_length, bevel=ashlar.bevel, base=0.0, vary=0.3, key=7)
     # far wall, y from L to L + t
     prism_y(part, end_outline(g, -g.outer, -win, z0), g.L, g.L + g.t, "limestone_ashlar")
     prism_y(part, end_outline(g, win, g.outer, z0), g.L, g.L + g.t, "limestone_ashlar")
-    prism_y(part, [(-win, z0), (win, z0), (win, far.window_sill), (-win, far.window_sill)],
-            g.L, g.L + g.t, "limestone_ashlar")
-    prism_y(part, end_outline(g, -win, win, far.window_head), g.L, g.L + g.t, "limestone_ashlar")
+    prism_y(part, [(-win, z0), (win, z0), (win, sill), (-win, sill)], g.L, g.L + g.t, "limestone_ashlar")
+    prism_y(part, end_outline(g, -win, win, head), g.L, g.L + g.t, "limestone_ashlar")
     lib.add("end_walls", part.mesh(), coll)
 
 
@@ -689,9 +771,9 @@ def door(ctx, coll, g):
     part = Part("door_frame")
     outside = frame((0.0, -g.t, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))   # normal -y, out to the porch
     path = [(-w, 0.0), (-w + taper, h), (w - taper, h), (w, 0.0)]
-    profile = [(-0.03, 0.0), (-0.03, 0.16), (0.30, 0.16), (0.30, 0.19), (0.62, 0.19), (0.62, 0.22),
-               (0.90, 0.22), (0.93, 0.26), (0.98, 0.30), (1.04, 0.30), (1.08, 0.25), (1.10, 0.20), (1.10, 0.0),
-               (-0.03, 0.0)]
+    profile = eased([(-0.03, 0.0), (-0.03, 0.16), (0.30, 0.16), (0.30, 0.19), (0.62, 0.19), (0.62, 0.22),
+                     (0.90, 0.22), (0.93, 0.26), (0.98, 0.30), (1.04, 0.30), (1.08, 0.25), (1.10, 0.20),
+                     (1.10, 0.0), (-0.03, 0.0)])
     part.sweep(outside, path, profile, "marble_white")
     frame_top = h + 1.10
     # consoles (ancones) flanking the top of the frame, carrying the hood
@@ -706,16 +788,16 @@ def door(ctx, coll, g):
             sm = t * t * (3 - 2 * t)
             curve.append((0.30 + 0.32 * sm + 0.05 * math.sin(t * math.pi * 2), frame_top + 0.6 - ch + ch * t))
         outline = [(0.0, frame_top + 0.6 - ch)] + curve + [(0.0, frame_top + 0.6)]
-        part.prism(side, outline, -(xc + cw / 2), -(xc - cw / 2), "marble_white")
+        part.prism(side, eased(outline), -(xc + cw / 2), -(xc - cw / 2), "marble_white")
     # frieze and hood cornice over the consoles
     hood_w = w - taper + 1.10 + cw + 0.35
     side = frame((0.0, -g.t, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0))
-    part.prism(side, [(0.0, frame_top), (0.26, frame_top), (0.26, frame_top + 0.6), (0.0, frame_top + 0.6)],
+    part.prism(side, eased([(0.0, frame_top), (0.26, frame_top), (0.26, frame_top + 0.6), (0.0, frame_top + 0.6)]),
                -(hood_w - 0.3), hood_w - 0.3, "marble_white")
     zc = frame_top + 0.6
     cornice = [(0.0, zc), (0.30, zc), (0.30, zc + 0.10), (0.40, zc + 0.18), (0.50, zc + 0.26), (0.84, zc + 0.26),
                (0.84, zc + 0.52), (0.89, zc + 0.58), (0.93, zc + 0.68), (0.95, zc + 0.80), (0.0, zc + 0.80)]
-    part.prism(side, cornice, -hood_w, hood_w, "marble_white")
+    part.prism(side, eased(cornice), -hood_w, hood_w, "marble_white")
     # reveal linings, inside the opening
     part.box(-w, -w + 0.03, -g.t, 0.0, 0.0, h, "marble_white", skip="x")
     part.box(w - 0.03, w, -g.t, 0.0, 0.0, h, "marble_white", skip="X")
@@ -725,105 +807,95 @@ def door(ctx, coll, g):
     part.sweep(inside, [(-w, 0.0), (-w, h), (w, h), (w, 0.0)],
                [(-0.03, 0.0), (-0.03, 0.10), (0.55, 0.10), (0.60, 0.05), (0.60, 0.0)], "marble_white")
     lib.add("door_frame", part.mesh(), coll)
-
-    leaf = door_leaf(w - 0.03, h - 0.04, ctx.detail)
-    hinge_y = 0.12 + 0.20
-    lib.add("door_leaf_R", leaf, coll, loc=(w - 0.05, hinge_y, 0.02), rot=(0.0, 0.0, math.radians(-100)))
-    lib.add("door_leaf_L", leaf, coll, loc=(-w + 0.05, hinge_y, 0.02), rot=(0.0, 0.0, math.radians(-80)))
-
-
-def door_leaf(width, height, detail):
-    """A bronze-clad leaf hinged on its local z axis, reaching along -x, 0.4 m thick and the same
-    on both faces: stiles, rails and sunk panels, and at detail 2 rows of bronze bosses."""
-    name = f"AX_door_leaf_{width:.2f}_{height:.2f}_d{detail}"
-    mesh = bpy.data.meshes.get(name)
-    if mesh is not None:
-        return mesh
-    part = Part(name)
-    half = 0.15
-    part.box(-width, 0.0, -half, half, 0.0, height, "bronze")
-    stile, rail = 0.42, 0.50
-    rows = 6
-    for s in (-1, 1):
-        y0, y1 = (half, half + 0.05) if s > 0 else (-half - 0.05, -half)
-        for x0, x1 in ((-width, -width + stile), (-width / 2 - stile / 2, -width / 2 + stile / 2), (-stile, 0.0)):
-            part.box(x0, x1, y0, y1, 0.0, height, "bronze")
-        panel_h = (height - rail) / rows
-        for r in range(rows + 1):
-            z = r * panel_h
-            part.box(-width + stile, -stile, y0, y1, z, z + rail, "bronze")
-        if detail >= 2:
-            if s < 0:
-                fr = frame((0.0, y0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
-            else:
-                fr = frame((0.0, y1, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
-            for r in range(rows + 1):
-                z = r * panel_h + rail / 2
-                n = 7
-                for i in range(n):
-                    x = -width + stile + (width - 2 * stile) * (i + 0.5) / n
-                    part.dome(fr, x if s < 0 else -x, z, 0.06, 0.045, "bronze")
-    return part.mesh(name)
+    # the leaves are the approach team's (spaces/approach.py): pivot stiles at x = +/-2.97, y = 0.30
 
 
 # --------------------------------------------------------------------------------------
 # The far wall: great opening with its grille, deep reveal, and the shrine
 # --------------------------------------------------------------------------------------
-def far_opening(ctx, coll, g):
+def far_reveal(g):
+    """The far window's reveal. The clear opening of dimensions.json (9 x 18 m) is kept at the
+    back, where the grille sits; from there to the hall the reveal splays FAR_SPLAY each way,
+    so seen down the nave its linings show as a frame of light round the lattice."""
     far = D.hall.far_end
     w = far.window_width / 2
-    z0, z1 = far.window_sill, far.window_head
+    return G(xg=w, z0g=far.window_sill, z1g=far.window_head,                  # at the grille
+              xi=w + FAR_SPLAY, z0i=far.window_sill - FAR_SPLAY, z1i=far.window_head + FAR_SPLAY,
+              ys=g.L + g.t - 0.55)                                          # where the splay ends
+
+
+def far_opening(ctx, coll, g):
+    rv = far_reveal(g)
     part = Part("far_opening")
-    # a deep stepped frame on the inner face: with the 2.4 m wall it makes a 3 m reveal
+    # the splayed linings, mitred at the corners, from the hall face back to the grille
+    L, yo = g.L, g.L + g.t
+    bl, br = (-rv.xi, L, rv.z0i), (rv.xi, L, rv.z0i)
+    tr, tl = (rv.xi, L, rv.z1i), (-rv.xi, L, rv.z1i)
+    blg, brg = (-rv.xg, rv.ys, rv.z0g), (rv.xg, rv.ys, rv.z0g)
+    trg, tlg = (rv.xg, rv.ys, rv.z1g), (-rv.xg, rv.ys, rv.z1g)
+    for k, quad in enumerate(((bl, blg, tlg, tl), (br, tr, trg, brg), (bl, br, brg, blg), (tl, tlg, trg, tr))):
+        part.current_rand = (0.21, 0.43, 0.67, 0.89)[k]                       # a slab of its own
+        part.poly(quad, "marble_white")
+    part.current_rand = 0.0
+    # behind the splay, round the grille, the wall closes in to the clear opening
+    part.box(-rv.xi, -rv.xg, rv.ys, yo, rv.z0i, rv.z1i, "marble_white", skip="x")
+    part.box(rv.xg, rv.xi, rv.ys, yo, rv.z0i, rv.z1i, "marble_white", skip="X")
+    part.box(-rv.xg, rv.xg, rv.ys, yo, rv.z0i, rv.z0g, "marble_white", skip="z")
+    part.box(-rv.xg, rv.xg, rv.ys, yo, rv.z1g, rv.z1i, "marble_white", skip="Z")
+    # an architrave of three fasciae round the inner opening, on the hall face
+    w, z0, z1 = rv.xi, rv.z0i, rv.z1i
     inside = frame((0.0, g.L, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))      # normal -y, into the hall
     path = [(-w, z0), (-w, z1), (w, z1), (w, z0)]
-    profile = [(-0.03, 0.0), (-0.03, 0.62), (0.42, 0.62), (0.42, 0.50), (0.85, 0.50), (0.85, 0.36),
-               (1.25, 0.36), (1.25, 0.0)]
+    profile = eased([(-0.03, 0.0), (-0.03, 0.45), (0.25, 0.45), (0.25, 0.36), (0.48, 0.36), (0.48, 0.27),
+                     (0.70, 0.27), (0.70, 0.0)])            # outer edge 5.95 m off the axis, clear of the cornice
     part.sweep(inside, path, profile, "marble_white", closed=True)
-    # reveal linings
-    part.box(-w, -w + 0.03, g.L, g.L + g.t, z0, z1, "marble_white", skip="x")
-    part.box(w - 0.03, w, g.L, g.L + g.t, z0, z1, "marble_white", skip="X")
-    part.box(-w, w, g.L, g.L + g.t, z1 - 0.03, z1, "marble_white", skip="Z")
-    part.box(-w, w, g.L, g.L + g.t, z0, z0 + 0.03, "marble_white", skip="z")
     # a hood over the frame: frieze band and cornice, projecting into the hall
     top = z1 + profile[-1][0]
     span = w + profile[-1][0] + 0.45
     hood = frame((0.0, g.L, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0))     # (e, z), normal -x
-    part.prism(hood, [(0.0, top), (0.40, top), (0.40, top + 0.55), (0.0, top + 0.55)], -span + 0.3, span - 0.3,
+    part.prism(hood, eased([(0.0, top), (0.40, top), (0.40, top + 0.55), (0.0, top + 0.55)]), -span + 0.3, span - 0.3,
                "marble_white")
     zc = top + 0.55
-    part.prism(hood, [(0.0, zc), (0.45, zc), (0.45, zc + 0.08), (0.58, zc + 0.16), (0.70, zc + 0.22),
-                      (1.00, zc + 0.22), (1.00, zc + 0.46), (1.05, zc + 0.52), (1.08, zc + 0.62), (0.0, zc + 0.62)],
+    part.prism(hood, eased([(0.0, zc), (0.45, zc), (0.45, zc + 0.08), (0.58, zc + 0.16), (0.70, zc + 0.22),
+                             (1.00, zc + 0.22), (1.00, zc + 0.46), (1.05, zc + 0.52), (1.08, zc + 0.62), (0.0, zc + 0.62)]),
                -span, span, "marble_white")
     lib.add("far_frame", part.mesh(), coll)
 
-    # the grille, set near the outer face at the back of the reveal: a dark bronze lattice of
-    # square cells, ten across, each with a lozenge linking the midpoints of its sides, so the
-    # far window reads as a pattern of light (about half open). Analogy: Roman bronze transennae.
+    # the grille, set near the outer face at the back of the reveal: a bronze lattice held in a
+    # heavy frame of two posts and a mid rail, so the opening reads as three tall bays (as the
+    # Erechtheion's west front was screened between its columns; analogy), not as the small
+    # panes of a sash window. Every panel is square-ish cells with a lozenge linking the
+    # midpoints of their sides, about 20 % open. From the door, 160 m away, the cells blur into
+    # one light; the 0.5 m posts and rail (4 px in S5 at 1920) still read, so the far window
+    # reads as a framed grille, not a lit screen. Analogy: Roman bronze transennae.
     grille = Part("far_grille")
     metal = "bronze_patina"
+    w, z0, z1 = rv.xg, rv.z0g, rv.z1g
     y0, y1 = g.L + g.t - 0.45, g.L + g.t - 0.18
-    border, bar, thin = 0.26, 0.15, 0.06
-    cols = 10
-    rows = max(1, round((z1 - z0 - 2 * border) / ((2 * w - 2 * border) / cols)))
+    border, heavy, bar, thin = 0.40, 0.50, 0.22, 0.09
+    cols, rows, bays, tiers = 12, 24, 3, 2
     xs = [-w + border + i * (2 * w - 2 * border) / cols for i in range(cols + 1)]
     zs = [z0 + border + i * (z1 - z0 - 2 * border) / rows for i in range(rows + 1)]
-    # the border frame, then the grid bars (the outermost grid lines lie on the border)
-    grille.box(-w, w, y0 - 0.04, y1, z0, z0 + border, metal)
-    grille.box(-w, w, y0 - 0.04, y1, z1 - border, z1, metal)
-    grille.box(-w, -w + border, y0 - 0.04, y1, z0 + border, z1 - border, metal)
-    grille.box(w - border, w, y0 - 0.04, y1, z0 + border, z1 - border, metal)
-    for x in xs[1:-1]:
-        grille.box(x - bar / 2, x + bar / 2, y0, y1, z0 + border, z1 - border, metal)
-    for z in zs[1:-1]:
-        grille.box(-w + border, w - border, y0, y1, z - bar / 2, z + bar / 2, metal)
+
+    def half(i, n, parts):                    # half the width of grid line i (the outermost lie on the border)
+        return 0.0 if i in (0, n) else heavy / 2 if i % (n // parts) == 0 else bar / 2
+
+    # the border frame, then the grid bars; the posts and rails stand 0.1 m proud of the lattice
+    grille.box(-w, w, y0 - 0.10, y1, z0, z0 + border, metal)
+    grille.box(-w, w, y0 - 0.10, y1, z1 - border, z1, metal)
+    grille.box(-w, -w + border, y0 - 0.10, y1, z0 + border, z1 - border, metal)
+    grille.box(w - border, w, y0 - 0.10, y1, z0 + border, z1 - border, metal)
+    for i in range(1, cols):
+        h = half(i, cols, bays)
+        grille.box(xs[i] - h, xs[i] + h, y0 - (0.10 if h > bar else 0.0), y1, z0 + border, z1 - border, metal)
+    for i in range(1, rows):
+        h = half(i, rows, tiers)
+        grille.box(-w + border, w - border, y0 - (0.10 if h > bar else 0.0), y1, zs[i] - h, zs[i] + h, metal)
     ym = (y0 + y1) / 2
     for c in range(cols):
-        a0 = xs[c] + (bar / 2 if c else 0.0)
-        a1 = xs[c + 1] - (bar / 2 if c < cols - 1 else 0.0)
+        a0, a1 = xs[c] + half(c, cols, bays), xs[c + 1] - half(c + 1, cols, bays)
         for r in range(rows):
-            b0 = zs[r] + (bar / 2 if r else 0.0)
-            b1 = zs[r + 1] - (bar / 2 if r < rows - 1 else 0.0)
+            b0, b1 = zs[r] + half(r, rows, tiers), zs[r + 1] - half(r + 1, rows, tiers)
             ac, bc = (a0 + a1) / 2, (b0 + b1) / 2
             mids = [(ac, b0), (a1, bc), (ac, b1), (a0, bc)]
             for k in range(4):
@@ -831,7 +903,7 @@ def far_opening(ctx, coll, g):
                 da, db = qa - pa, qb - pb
                 n = (da * da + db * db) ** 0.5
                 ext = thin / 2 / n            # run each bar a little into the grid bars
-                grille.bar((pa - da * ext, ym, pb - db * ext), (qa + da * ext, ym, qb + db * ext), thin,
+                square_bar(grille, (pa - da * ext, ym, pb - db * ext), (qa + da * ext, ym, qb + db * ext), thin,
                            (y1 - y0) * 0.6, (-db / n, 0.0, da / n), metal)
     lib.add("far_grille", grille.mesh(), coll)
 
@@ -848,10 +920,11 @@ def shrine(ctx, coll, g):
         part.box(-half + 0.0, half, front + i * tread, g.L + 0.1, -0.004 + i * rise, (i + 1) * rise, "marble_white")
     deck = steps * rise
     # nine plinths along the back
+    y_plinth = g.L - 3.3                      # leaves the naiskos about a metre clear of the wall
     pitch = 2 * (half - 0.7) / 8
     for i in range(9):
         x = -(half - 0.7) + i * pitch
-        y = g.L - 2.3
+        y = y_plinth
         part.box(x - 0.62, x + 0.62, y - 0.62, y + 0.62, deck, deck + 0.22, "marble_white")
         part.box(x - 0.52, x + 0.52, y - 0.52, y + 0.52, deck + 0.22, deck + 1.42, "alabaster")
         part.box(x - 0.60, x + 0.60, y - 0.60, y + 0.60, deck + 1.42, deck + 1.62, "marble_white")
@@ -861,9 +934,74 @@ def shrine(ctx, coll, g):
     part.box(-1.30, 1.30, ya - 0.72, ya + 0.72, deck + 0.25, deck + 1.10, "marble_white")
     part.box(-1.45, 1.45, ya - 0.86, ya + 0.86, deck + 1.10, deck + 1.30, "marble_white")
     for s in (-1, 1):
-        part.bar((s * 1.20, ya - 0.86, deck + 1.50), (s * 1.20, ya + 0.86, deck + 1.50), 0.40, 0.40,
+        square_bar(part, (s * 1.20, ya - 0.86, deck + 1.50), (s * 1.20, ya + 0.86, deck + 1.50), 0.40, 0.40,
                  (1.0, 0.0, 0.0), "marble_white")
+
+    # the naiskos: a free-standing canopy on four Ionic columns over the three middle plinths,
+    # one bay wide, with a gabled roof and a pediment at each end. It stands clear of the far
+    # wall and below the window frame, so the light from the lattice falls behind and over it
+    # and the haze glows around it. Analogy: the naiskos in the adyton of the Didymaion; the
+    # form and size are ours.
+    r, hc = 0.40, 6.4
+    xc = 1.5 * pitch
+    yf, yb = y_plinth - 1.3, y_plinth + 1.3
+    column = shrine_column(hc, r, ctx.detail)
+    for x in (-xc, xc):
+        for y in (yf, yb):
+            lib.add(f"shrine_column_{'LR'[x > 0]}{'FB'[y > yf]}", column, coll, loc=(x, y, deck))
+    top = deck + hc
+    xo, y0e, y1e = xc + r + 0.12, yf - r - 0.12, yb + r + 0.12
+    for a0, a1, b0, b1 in ((-xo, xo, y0e, y0e + 0.8), (-xo, xo, y1e - 0.8, y1e),
+                           (-xo, -xo + 0.8, y0e + 0.8, y1e - 0.8), (xo - 0.8, xo, y0e + 0.8, y1e - 0.8)):
+        part.box(a0, a1, b0, b1, top, top + 0.62, "marble_white")                     # architraves
+    part.box(-xo, xo, y0e, y1e, top + 0.62, top + 1.20, "marble_white")              # frieze; its soffit is the ceiling
+    part.box(-xo - 0.06, xo + 0.06, y0e - 0.06, y1e + 0.06, top + 0.62, top + 0.70, "marble_white")  # crown of the architrave
+    part.box(-xo - 0.25, xo + 0.25, y0e - 0.25, y1e + 0.25, top + 1.20, top + 1.50, "marble_white")  # cornice
+    z0 = top + 1.50
+    span = xo + 0.25
+    rise = span * math.tan(math.radians(15.0))
+    gable = frame((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))                 # (x, z), normal -y
+    part.prism(gable, [(-span + 0.1, z0), (span - 0.1, z0), (0.0, z0 + rise - 0.03)],
+               -(y1e + 0.10), -(y0e - 0.10), "marble_white")                            # tympana and roof mass
+    ym, length = (y0e + y1e) / 2, (y1e - y0e) + 0.80
+    slope = math.hypot(span, rise)
+    for s in (-1, 1):
+        t = Vector((-s * span, 0.0, rise)) / slope                                    # up the slope
+        n = Vector((s * rise, 0.0, span)) / slope                                     # out of the roof
+        eave = Vector((s * span, ym, z0)) - t * 0.30 + n * 0.13
+        ridge = Vector((0.0, ym, z0 + rise)) + t * 0.12 + n * 0.13
+        square_bar(part, eave, ridge, 0.26, length, n, "marble_white")                         # roof slabs, raking cornices
+        for y in (y0e - 0.40, y1e + 0.40):                                            # corner acroteria
+            part.box(s * span - 0.16, s * span + 0.16, y - 0.12, y + 0.12, z0 + 0.10, z0 + 0.52, "marble_white")
+    for y in (y0e - 0.40, y1e + 0.40):                                                # ridge acroteria
+        part.box(-0.20, 0.20, y - 0.10, y + 0.10, z0 + rise + 0.18, z0 + rise + 0.78, "marble_white")
     lib.add("shrine", part.mesh(), coll)
+
+
+def shrine_column(height, radius, detail):
+    """A small Ionic column for the naiskos, its foot at the origin: Attic base, tapered shaft,
+    echinus, volute rolls showing their eyes to the hall (-y), abacus."""
+    name = f"AX_shrine_column_{height:.2f}_d{detail}"
+    mesh = bpy.data.meshes.get(name)
+    if mesh is not None:
+        return mesh
+    part = Part(name)
+    r, m = radius, "marble_white"
+    top_r = r * 0.86
+    seg = 28 if detail else 14
+    part.box(-r - 0.16, r + 0.16, -r - 0.16, r + 0.16, 0.0, 0.14, m)                  # plinth
+    part.cylinder((0, 0, 0.14), (0, 0, 0.26), r + 0.13, m, segments=seg)              # torus
+    part.cylinder((0, 0, 0.26), (0, 0, 0.34), r + 0.05, m, segments=seg)              # scotia
+    part.cylinder((0, 0, 0.34), (0, 0, 0.44), r + 0.10, m, segments=seg)              # torus
+    shaft(part, (0, 0, 0.44), (0, 0, height - 0.40), r, top_r, m, seg)
+    part.cylinder((0, 0, height - 0.40), (0, 0, height - 0.28), top_r + 0.07, m, segments=seg)   # echinus
+    for s in (-1, 1):
+        x = s * (top_r + 0.12)
+        part.cylinder((x, -r - 0.06, height - 0.27), (x, r + 0.06, height - 0.27), 0.15, m,
+                      segments=max(10, seg // 2))                                     # volutes
+    part.box(-top_r - 0.14, top_r + 0.14, -r - 0.02, r + 0.02, height - 0.27, height - 0.12, m)  # canalis
+    part.box(-r - 0.18, r + 0.18, -r - 0.18, r + 0.18, height - 0.12, height, m)      # abacus
+    return part.mesh(name)
 
 
 # --------------------------------------------------------------------------------------
@@ -896,11 +1034,11 @@ def roofs(ctx, coll, g):
         for s in (-1, 1):
             a = (0.0, y, ridge_under + th)
             b = (s * ne, y, nu + th)
-            part.bar(a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
+            square_bar(part, a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
             a = (s * (g.roof_in + 0.4), y, g.roof_top - 0.4 * g.slope_a)
             b = (s * g.eave, y, g.roof_top - (g.eave - g.roof_in) * g.slope_a)
-            part.bar(a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
-    part.bar((0.0, y0, ridge_under + th + 0.05), (0.0, y1, ridge_under + th + 0.05), 0.34, 0.30,
+            square_bar(part, a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
+    square_bar(part, (0.0, y0, ridge_under + th + 0.05), (0.0, y1, ridge_under + th + 0.05), 0.34, 0.30,
              (1.0, 0.0, 0.0), "terracotta")
     lib.add("roofs", part.mesh(), coll)
 
@@ -915,4 +1053,29 @@ def exterior(ctx, coll, g):
         part.box(x, x + s * 0.22, -g.t, g.L + g.t, g.ground + 0.45, g.ground + 0.62, "limestone_rough")
         part.box(x, x + s * 0.55, -g.t, g.L + g.t, eave_z - 0.55, eave_z, "limestone_ashlar")
         part.box(x, x + s * 0.30, -g.t, g.L + g.t, eave_z - 0.85, eave_z - 0.55, "limestone_ashlar")
+    entrance_front(part, g)
     lib.add("exterior", part.mesh(), coll)
+
+
+def entrance_front(part, g):
+    """Cornices on the entrance front, so the gable that rises above the porch roof reads as
+    a pediment over the nave: a horizontal cornice at the eaves and two raking cornices, each
+    0.55 m in front of the wall. (Lower down the porch roof covers the front.)"""
+    face, out = -g.t, 0.55
+    nu = g.nave_under
+    half = g.nave_eave + 0.1
+    part.box(-half, half, face - out, face, nu - 0.62, nu, "marble_white")              # horizontal cornice
+    part.box(-half + 0.1, half - 0.1, face - out + 0.12, face, nu - 0.95, nu - 0.62, "marble_white")
+    # raking cornices: from 0.2 below the roof's underside to 0.12 above its top, so they
+    # hide the end of the roof slab; 0.07 further out than the horizontal one
+    rake, width = out + 0.07, 0.62
+    ym = face - rake / 2
+    for s in (-1, 1):
+        a = Vector((s * half, ym, nave_roof_under(g, half)))
+        b = Vector((0.0, ym, nave_roof_under(g, 0.0)))
+        d = (b - a).normalized()
+        n = Vector((s * d.z, 0.0, -s * d.x))                                          # up, off the roof
+        off = n * (width / 2 - 0.2)
+        square_bar(part, a + off, b + off, width, rake, n, "marble_white")
+    apex = nave_roof_under(g, 0.0)                    # a plinth for an acroterion closes the apex
+    part.box(-0.45, 0.45, face - rake - 0.08, face, apex - 0.3, apex + 0.75, "marble_white")

@@ -25,7 +25,8 @@ LOD = {
     2: {"reach": 1e9, "hi": 13.0, "mid": 32.0},
 }
 EMPTY_CELL = 0.035          # share of pigeonholes left empty
-TAGGED = 0.17               # share of rolls (with room below) that carry a title tag
+CAPSA = 0.025               # share of pigeonholes (in cupboards not kept full) holding a roll box
+TAGGED = 0.24               # share of rolls (with room below) that carry a title tag
 
 
 def build(ctx):
@@ -58,6 +59,11 @@ def build(ctx):
     scatter.add_sources(mid_src, mid_meshes, "roll_mid")
     scatter.add_sources(pile_src, pile_meshes, "pile")
 
+    # a few pigeonholes hold a capsa, a cedar roll box bound in leather, standing on end
+    capsa = reading.roll_box_mesh(detail, 0.12, 0.3, "cedar")
+    capsa_lid = reading.lid_mesh(detail, 0.127, "cedar")
+    boxes = 0
+
     # piles sorted by height: some cupboards are kept well stocked, some have been thinned
     heights = [max((z + r for _, z, r in c), default=0.0) for c in piles]
     order = sorted(range(len(piles)), key=lambda i: heights[i])
@@ -67,6 +73,7 @@ def build(ctx):
     counts = {"niches": 0, "cells": 0, "rolls_hi": 0, "rolls_mid": 0, "rolls_lo": 0}
 
     # --- niches -------------------------------------------------------------------------
+    shared = rng
     for niche in niches():
         yc = (niche.y0 + niche.y1) / 2
         centre = Vector((niche.x, yc, (niche.z0 + niche.z1) / 2))
@@ -75,7 +82,11 @@ def build(ctx):
             continue
         side = niche.side
         yaw = 0.0 if side > 0 else math.pi
-        mesh, cells = cupboards[rng.randrange(len(cupboards))]
+        # Each cupboard draws from its own stream, keyed by where it stands, and each cell
+        # from its own: a cupboard holds the same rolls in every shot, whatever the camera
+        # and the level of detail it is seen at.
+        crng = random.Random(f"{ctx.seed}:{'LR'[side > 0]}{niche.bay}:{niche.level}{niche.tier}")
+        mesh, cells = cupboards[crng.randrange(len(cupboards))]
         lib.add(f"cupboard_{'LR'[side > 0]}{niche.bay:02d}_{niche.level}{niche.tier}", mesh, coll,
                 loc=(niche.x - side * proud, yc, niche.z0), rot=(0.0, 0.0, yaw))
         counts["niches"] += 1
@@ -84,10 +95,32 @@ def build(ctx):
         def world(lx, ly, lz):
             return (niche.x + side * (lx - proud), yc + side * ly, niche.z0 + lz)
 
-        stock = rng.random()
-        stock = "full" if stock < 0.14 else "thin" if stock < 0.32 else "mixed"
+        stock = crng.random()
+        stock = "full" if stock < 0.24 else "thin" if stock < 0.32 else "mixed"
         previous = -1
         for row, col, y0, y1, z0, z1 in cells:
+            rng = random.Random(crng.getrandbits(48))
+            if stock != "full" and rng.random() < CAPSA:
+                ly = (y0 + y1) / 2 + rng.uniform(-0.04, 0.04)
+                spot = f"{'LR'[side > 0]}{niche.bay:02d}_{niche.level}{niche.tier}_{row}{col}"
+                lib.add(f"capsa_{spot}", capsa, coll, loc=world(0.19, ly, z0), rot=(0.0, 0.0, rng.uniform(0, 6.28)))
+                boxes += 1
+                if rng.random() < 0.7:      # lid on
+                    lib.add(f"capsa_lid_{spot}", capsa_lid, coll, loc=world(0.19, ly, z0 + 0.3 - 0.035),
+                            rot=(0.0, 0.0, rng.uniform(0, 6.28)))
+                else:                       # open: rolls standing in it, their tops showing
+                    pos, rot, scl, var = points["mid" if lod == "lo" else lod]
+                    for a in range(rng.randint(4, 7)):
+                        ang = rng.uniform(0, 2 * math.pi)
+                        rr = 0.0 if a == 0 else rng.uniform(0.035, 0.07)
+                        r = rng.uniform(0.018, 0.027)
+                        length = rng.uniform(0.27, 0.34)
+                        pos.append(world(0.19 + rr * math.cos(ang), ly + rr * math.sin(ang), z0 + 0.012 + length))
+                        rot.append((rng.uniform(0, 6.28), math.pi / 2 + rng.uniform(-0.08, 0.08),
+                                    rng.uniform(0, 6.28)))
+                        scl.append((length / rolls.L0, r / rolls.R0, r / rolls.R0))
+                        var.append(rng.choice(plain))
+                continue
             if rng.random() < EMPTY_CELL * (3.0 if stock == "thin" else 1.0):
                 continue
             if stock == "full" and rng.random() < 0.8:
@@ -142,6 +175,7 @@ def build(ctx):
                 var.append(v)
             counts[f"rolls_{lod}"] += len(placed)
 
+    rng = shared
     for key, source in (("hi", hi_src), ("mid", mid_src), ("lo", pile_src)):
         pos, rot, scl, var = points[key]
         if pos:
@@ -156,7 +190,7 @@ def build(ctx):
     instanced = sum(sum(tris[key][v] for v in points[key][3]) for key in tris)
     cupboard_tris = _tris(cupboards[0][0]) * counts["niches"]
     unique = sum(sum(t) for t in tris.values()) + sum(_tris(m) for m, _ in cupboards)
-    print(f"[props] {counts['niches']} cupboards, {counts['cells']} pigeonholes, rolls: "
+    print(f"[props] {counts['niches']} cupboards, {counts['cells']} pigeonholes, {boxes} roll boxes, rolls: "
           f"{counts['rolls_hi']} hi + {counts['rolls_mid']} mid instances, {counts['rolls_lo']} in "
           f"{len(points['lo'][0])} stand-ins; {ladders} ladders; {floor}")
     print(f"[props] triangles: {(instanced + cupboard_tris) / 1e6:.1f} M rendered, "
@@ -174,6 +208,7 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=No
     `front_max` keeps a front row short and forward, to leave room for a back row.
     Returns tuples (p, y, z, r, length, spin, pitch, turn, variant)."""
     rolls_out = []
+    aged_plain = rolls.aged(specs, plain)
     order = sorted(range(len(circles)), key=lambda i: circles[i][1])
     for i in order:
         y, z, r = circles[i]
@@ -183,6 +218,8 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=No
         variant = rng.choice(tagged if has_tag else plain)
         spin = rng.uniform(-0.25, 0.25) if has_tag else rng.uniform(0.0, 2 * math.pi)
         p = rolls.protrusion(rng) if depth is None else rng.uniform(*depth)
+        if not has_tag and (p > 0.05 or depth is not None) and rng.random() < 0.85:
+            variant = rng.choice(aged_plain)        # set deep, an older roll: the hole reads dark
         length = min(0.33, max(0.21, rng.gauss(rolls.L0, 0.022)))
         if front_max is not None:
             p, length = min(p, front_max), min(length, 0.3)
@@ -200,6 +237,11 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=No
                 spin = rng.uniform(0.0, 2 * math.pi)
             else:
                 p = limit
+        squash = specs[variant].get("flat")
+        if squash is not None:
+            # a roll pressed flat lies on its broad side and settles onto what is below it
+            spin = (0.0 if "tag" in specs[variant] else rng.choice((0.0, math.pi))) + rng.uniform(-0.15, 0.15)
+            z -= (1.0 - squash[1]) * r
         rolls_out.append((p, y, z, r, length, spin, rng.gauss(0.0, 0.012), rng.gauss(0.0, 0.02), variant))
     # now and then a roll put back crosswise on top of a pile that has room above it
     top = max((z + r for _, _, z, r, *_ in rolls_out), default=0.0)

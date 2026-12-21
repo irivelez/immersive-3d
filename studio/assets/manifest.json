@@ -3,6 +3,49 @@
  "licence_policy": [
   "CC0-1.0"
  ],
+ "_skies_doc": "Photographed skies (HDRI) for the exterior shots, fetched and checked (size and MD5) by studio/alexandria/look/sky.py into studio/.cache/assets/<id>/<res>/sky.hdr. CC0 only, like the assets below.",
+ "skies": [
+  {
+   "id": "rocky_ridge_puresky",
+   "title": "Rocky Ridge (Pure Sky)",
+   "source": "Poly Haven",
+   "source_id": "rocky_ridge_puresky",
+   "source_page": "https://polyhaven.com/a/rocky_ridge_puresky",
+   "api_record": "https://api.polyhaven.com/files/rocky_ridge_puresky",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "licence_evidence": {
+    "url": "https://polyhaven.com/license",
+    "read": "2026-12-21"
+   },
+   "author": "Greg Zaal (photography), Jarod Guest (sky-only edit)",
+   "origin": "HDRI photograph, equirectangular, unclipped (21 EV); sky only, the ground replaced by its mirror",
+   "taken": "2015-07-05 near Johannesburg (26.1 S), low sun 5.8 degrees up, thin cirrus fanning from the sun",
+   "used_by": [
+    "S1_sea_arrival",
+    "S2_forecourt",
+    "S3_walk"
+   ],
+   "use": "Seen by camera and glossy rays only, turned to our sun's azimuth and scaled to the physical sky; see studio/alexandria/look/sky.py. Fetched by look/sky.py, not by fetch_assets.py.",
+   "files": {
+    "2k": {
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rocky_ridge_puresky_2k.hdr",
+     "bytes": 4909490,
+     "md5": "44c6f5dcc9eac1b3e4930541998b7e2f"
+    },
+    "8k": {
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/rocky_ridge_puresky_8k.hdr",
+     "bytes": 63482034,
+     "md5": "b57a2bcff683d309f0c8f5a83ac0d0c3"
+    },
+    "16k": {
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/16k%2B/rocky_ridge_puresky_16k.hdr",
+     "bytes": 203950813,
+     "md5": "960ae4549165d5d91b2fba8711c56906"
+    }
+   }
+  }
+ ],
  "assets": [
   {
    "id": "rock_boulder_dry",

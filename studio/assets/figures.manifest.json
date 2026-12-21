@@ -1,0 +1,32 @@
+{
+  "_doc": "Third-party assets of the figures module (studio/alexandria/people). Bodies come from MakeHuman via MPFB2 on the farm; the baked library lives on the orphan branch studio-assets.",
+  "assets": [
+    {
+      "id": "mpfb2-makehuman",
+      "source": "https://extensions.blender.org/add-ons/mpfb/ (MPFB 2.0.18; downloaded on the farm by studio/alexandria/people/make/mpfb_setup.py)",
+      "licence": "MakeHuman base mesh, targets, rigs and weights: CC0 1.0. MPFB add-on code: GPL-3.0-or-later, used as a tool on the farm and not redistributed.",
+      "author": "Joel Palmius and the MakeHuman community",
+      "files": [
+        {
+          "path": "mpfb-2.0.18.zip",
+          "sha256": "c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad"
+        }
+      ],
+      "used_in": "studio/alexandria/people/make/bake_cast.py generates the bodies baked into people/cast-*.blend"
+    },
+    {
+      "id": "cast-v5",
+      "source": "https://raw.githubusercontent.com/irivelez/immersive-3d/studio-assets/people/cast-v5.blend",
+      "licence": "CC0 1.0 (bodies derived from MakeHuman CC0 assets; garments, poses, hair and props are ours)",
+      "author": "Alexandria studio, figures module",
+      "files": [
+        {
+          "path": "people/cast-v5.blend",
+          "sha256": "9fd50c0349f41aaf055cc433df34a409daa4cb2d70e928401dbc6dcb183347ee"
+        }
+      ],
+      "used_in": "studio/alexandria/people/cast.py (downloaded into studio/.cache/people/ and verified at build time)",
+      "note": "thirteen figures: sitter at the props team's tables, climber, bender; talker_a's beard joined at the mouth"
+    }
+  ]
+}
