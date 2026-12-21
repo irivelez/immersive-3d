@@ -804,8 +804,8 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
                 wx = side * (hall.nave_width / 2 + hall.aisle_width - 0.55)
                 objects += _basket(coll, kit, rng, f"wbasket_{'LR'[side > 0]}{b:02d}",
                                    (wx, yc + rng.uniform(-1.5, 1.5), 0.0))
-            # nave edge: a table in most odd bays, along the nave, not quite in file. Three stay
-            # as they stood, at (5.55, bay centre): the figures team seats readers at the ones
+            # nave edge: a table in most odd bays, along the nave, not quite in file. Three always
+            # stand, close to (±5.55, bay centre): the figures team seats readers at the ones
             # nearest y 45 on the right and y 64 on the left (bays 7 and 11), and the camera
             # proposed for S8 (#32) looks at the right one in bay 11, at (5.55, 62.1, 0.74).
             kept = (side, b) in ((1, 7), (-1, 11), (1, 11))
