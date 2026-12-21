@@ -17,7 +17,7 @@ import math
 import random
 
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from .. import lib, materials
 from ..config import D
@@ -423,22 +423,30 @@ def build(ctx, coll, at, hall_built, approach_built):
     lib.add("harbour_east_wall", wall.mesh("harbour_east_wall", materials.get("limestone_ashlar")), coll)
 
     # the royal quarter on the cape: palace wings, a temple front, gardens
-    for i, (px, py, w, d, h) in enumerate(((-1000.0, -330.0, 120.0, 48.0, 16.0), (-1010.0, -540.0, 90.0, 60.0, 18.0),
-                                           (-990.0, -760.0, 70.0, 44.0, 15.0), (-860.0, -140.0, 160.0, 40.0, 16.0))):
-        meshes = house(kit, round(w), round(d), round(h), 3, 2 + i)
-        _place(f"hb_palace_{i}", meshes, coll, loc=(px, py, ground))
+    # the palaces stand on a terrace above the harbour (4 m, invented) and rise in three and
+    # four storeys, so from the sea the cape reads as one mass behind the Akra
+    terrace = lib.Boxes()
+    for i, (px, py, w, d, h) in enumerate(((-1000.0, -330.0, 120.0, 48.0, 22.0), (-1010.0, -540.0, 90.0, 60.0, 26.0),
+                                           (-990.0, -760.0, 70.0, 44.0, 21.0), (-860.0, -140.0, 160.0, 40.0, 22.0),
+                                           (-1080.0, -650.0, 60.0, 70.0, 24.0), (-1090.0, -430.0, 54.0, 80.0, 20.0))):
+        terrace.add(px - w / 2 - 6.0, px + w / 2 + 6.0, py - d / 2 - 6.0, py + d / 2 + 6.0, ground - 1.0, ground + 4.0)
+        meshes = house(kit, round(w), round(d), round(h), 4, 2 + i)
+        _place(f"hb_palace_{i}", meshes, coll, loc=(px, py, ground + 4.0))
+        if i >= 4:
+            continue
         if i < 3:
             # a colonnade on the harbour side (+X), facing the water
             _place(f"hb_palace_stoa_{i}", stoa(kit, round(d), 8.0, 7.0), coll,
-                   loc=(px + w / 2 + 4.6, py, ground), rot=math.pi / 2)
+                   loc=(px + w / 2 + 4.6, py, ground + 4.0), rot=math.pi / 2)
         else:
-            _place(f"hb_palace_stoa_{i}", stoa(kit, round(w), 8.0, 7.0), coll, loc=(px, py - d / 2 - 4.6, ground))
+            _place(f"hb_palace_stoa_{i}", stoa(kit, round(w), 8.0, 7.0), coll, loc=(px, py - d / 2 - 4.6, ground + 4.0))
+    lib.add("harbour_palace_terrace", terrace.mesh("harbour_palace_terrace", materials.get("limestone_ashlar")), coll)
     _place("hb_temple_cape", temple(kit, 6, 11, 11.0, 3.4), coll, loc=(-1000.0, -900.0, ground), rot=math.pi * 0.35)
     # the Akra: the walled point of the cape with its towers (Strabo's Lochias "with a royal palace"; towers invented)
     akra = lib.Boxes()
     for tx, ty in ((-1120.0, -880.0), (-1040.0, -985.0), (-930.0, -960.0), (-1150.0, -700.0), (-860.0, -760.0)):
-        akra.add(tx - 6.0, tx + 6.0, ty - 6.0, ty + 6.0, ground - 0.5, ground + 21.0)
-        akra.add(tx - 6.6, tx + 6.6, ty - 6.6, ty + 6.6, ground + 20.0, ground + 21.6)
+        akra.add(tx - 6.5, tx + 6.5, ty - 6.5, ty + 6.5, ground - 0.5, ground + 25.0)
+        akra.add(tx - 7.1, tx + 7.1, ty - 7.1, ty + 7.1, ground + 24.0, ground + 25.6)
     lib.add("harbour_akra", akra.mesh("harbour_akra", materials.get("limestone_ashlar")), coll)
     _place("hb_temple_city", temple(kit, 8, 15, 14.0, 3.8), coll, loc=(-420.0, 160.0, ground), rot=0.0)
     _place("hb_temple_west", temple(kit, 6, 11, 12.0, 3.6), coll, loc=(820.0, 60.0, ground), rot=0.0)
@@ -448,7 +456,7 @@ def build(ctx, coll, at, hall_built, approach_built):
         py = rng.uniform(-950.0, -260.0)
         if not inside(CAPE, px, py, 12.0):
             continue
-        mesh = palm(kit, round(rng.uniform(11.0, 18.0)), i % 4)
+        mesh = palm(kit, round(rng.uniform(12.0, 20.0)), i % 4)
         _place(f"hb_palm_{i}", mesh, coll, loc=(px, py, ground), rot=rng.uniform(0, 6.28))
     for i in range(30 if detail else 12):
         px = rng.uniform(-700.0, 1300.0)
@@ -456,6 +464,12 @@ def build(ctx, coll, at, hall_built, approach_built):
         if clear(px, py, 8.0):
             mesh = palm(kit, round(rng.uniform(10.0, 16.0)), 4 + i % 3)
             _place(f"hb_palm_c{i}", mesh, coll, loc=(px, py, ground), rot=rng.uniform(0, 6.28))
+
+    # a quay on Pharos island's north shore under the tower, where a merchantman lies moored
+    quay = Mesher()
+    q = Matrix.Translation((555.0, -1742.8, 0.0)) @ Matrix.Rotation(math.atan2(-27.2, 170.0), 4, 'Z')
+    quay.box(-85.0, 85.0, -6.0, 6.0, sea - 4.0, sea + 1.6, matrix=q)
+    lib.add("harbour_island_quay", quay.mesh("harbour_island_quay", materials.get("limestone_ashlar")), coll)
 
     # houses on Pharos island and a sea wall at its east end
     for i in range(40 if detail else 16):

@@ -105,7 +105,7 @@ def _white_stone():
 
 def _stained_stone():
     """The same stone where rain off the sills has run dirt down the face."""
-    return _pale_stone("limestone_white_stained", (0.43, 0.41, 0.37), joint_dark=0.72, grime=0.6)
+    return _pale_stone("limestone_white_stained", (0.36, 0.345, 0.31), joint_dark=0.72, grime=0.6)
 
 
 def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail, streaks=None):
@@ -124,11 +124,11 @@ def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail, streak
     def streak(f, k, uc, top_w):
         n, t = faces[f]
         up = Vector((0.0, 0.0, 1.0))
-        run = rng.uniform(3.5, 6.0)                  # metres below the sill
+        run = rng.uniform(4.5, 7.5)                  # metres below the sill
         drift = rng.uniform(-0.15, 0.15)
         v_sill = 0.42
         start = z0 + k * bh + v_sill
-        for j in (k, k - 1, k - 2):
+        for j in (k, k - 1, k - 2, k - 3):
             if j < 0:
                 break
             lo = max(start - run, z0 + j * bh)
@@ -157,7 +157,7 @@ def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail, streak
                     du = rng.uniform(-0.5, 0.5)
                     openings.append((u + du - 0.3, u + du + 0.3, 0.42, 0.42 + 1.55))
                     if streaks is not None and rng.random() < 0.85:
-                        streak(f, k, u + du, rng.uniform(0.5, 0.75))
+                        streak(f, k, u + du, rng.uniform(0.8, 1.15))
             if f == door_face and k == door_band:
                 openings = [o for o in openings if abs((o[0] + o[1]) / 2) > 3.0]
                 openings.append((-1.3, 1.3, 0.0, bh - 0.12))
@@ -309,7 +309,7 @@ def _smoke(coll, source, detail, rng, toward=-15.0, length=150.0, rise=20.0):
     nodes.clear()
     out = nodes.new("ShaderNodeOutputMaterial")
     volume = nodes.new("ShaderNodeVolumePrincipled")
-    volume.inputs["Color"].default_value = (0.50, 0.48, 0.45, 1.0)
+    volume.inputs["Color"].default_value = (0.36, 0.34, 0.32, 1.0)
     volume.inputs["Anisotropy"].default_value = 0.35
     coords = nodes.new("ShaderNodeTexCoord")
     ball = nodes.new("ShaderNodeTexGradient")
@@ -354,7 +354,7 @@ def _smoke(coll, source, detail, rng, toward=-15.0, length=150.0, rise=20.0):
         obj = lib.add(f"pharos_smoke_{i:02d}", puff, coll, loc=at,
                       rot=(rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(0, 6.28)),
                       scale=(r * 1.35, r, r * 0.8))
-        density = 0.55 / r * (1.0 - 0.65 * s_)       # about the same opacity across each puff
+        density = 2.2 / r * (1.0 - 0.6 * s_)         # about the same opacity across each puff
         obj.color = (density, density, density, 1.0)
 
 
@@ -469,13 +469,25 @@ def build(ctx, coll, base):
     # the fire in the lantern
     fire = Mesher()
     fire_z = z - ped_h - roof_h - ent_h - col_h
-    for i in range(5):
-        a = i * 1.3
-        fire.prism(5, 0.9 - 0.12 * i, 0.08, fire_z, fire_z + 1.6 + 0.5 * (i % 3), cx=0.6 * math.cos(a),
-                   cy=0.6 * math.sin(a), rot=a, flat=False)
+    # the fire burns in a bronze brazier on a stone hearth, raised so that it shows between
+    # the columns from the water below; tongues of flame of different heights
+    hearth = Mesher()
+    hearth.prism(8, 1.5, 1.5, fire_z, fire_z + 0.7, rot=math.pi / 8.0)
+    lib.add("pharos_hearth", hearth.mesh("pharos_hearth", materials.get("marble_white")), coll, loc=base,
+            rot=(0.0, 0.0, YAW))
+    brazier = Mesher()
+    brazier.prism(12, 1.2, 1.75, fire_z + 0.7, fire_z + 1.3, flat=False)
+    lib.add("pharos_brazier", brazier.mesh("pharos_brazier", materials.get("bronze")), coll, loc=base,
+            rot=(0.0, 0.0, YAW))
+    fire_z += 1.2
+    for i in range(9):
+        a = i * 2.4
+        r = 0.25 + 0.75 * ((i * 37) % 9) / 8.0
+        fire.prism(5, 0.95 - 0.06 * i, 0.06, fire_z, fire_z + 2.2 + 0.7 * ((i * 5) % 4), cx=r * math.cos(a),
+                   cy=r * math.sin(a), rot=a, flat=False)
     lib.add("pharos_fire", fire.mesh("pharos_fire", materials.get("flame")), coll, loc=base, rot=(0.0, 0.0, YAW))
     if ctx.shot.get("smoke") and ctx.preset.volumes and not ctx.clay:
-        _smoke(coll, Vector((base[0], base[1], base[2] + fire_z + 1.5)), detail, rng)
+        _smoke(coll, Vector((base[0], base[1], base[2] + fire_z + 2.5)), detail, rng)
 
     _ramp(coll, base, door_z, (-1.0, 0.0, 0.0), half - (half - w_top) * door_band / max(1, round(lower / BAND) - 1), 78.0, detail)
     print(f"[harbour] Pharos: {height:.0f} m to the statue's head; podium {podium:.1f}, square tier "

@@ -133,7 +133,8 @@ def merchantman(detail, length=24.0, under_sail=False, name="hb_merchant"):
             sail.mesh(f"{name}_sail", materials.get("linen")))
 
 
-def galley(detail, length=38.0, name="hb_galley"):
+def galley(detail, length=38.0, name="hb_galley", oars=False):
+    """A war galley at rest, or with `oars` run out and dipping, as when it is rowed."""
     beam, depth, draft = 5.2, 2.5, 1.1
     hull = _hull(f"{name}_hull", length, beam, depth, draft, 0.8, 2.2, 0.35, materials.get("wood_dark"), detail)
     gear = Mesher()
@@ -148,6 +149,14 @@ def galley(detail, length=38.0, name="hb_galley"):
     _tube(gear, pts, 0.2, 6)
     # a deck canopy rail
     gear.box(length * 0.2, length * 0.8, -0.3, 0.3, deck, deck + 0.5)
+    if oars:
+        # one bank of oars a side from the outriggers, swept aft, blades just under the water
+        n = 22 if detail else 12
+        for sgn in (-1, 1):
+            for i in range(n):
+                x = length * (0.2 + 0.6 * i / (n - 1))
+                _tube(gear, [(x, sgn * (beam * 0.5 + 0.8), deck - 0.35), (x - 1.4, sgn * (beam * 0.5 + 6.4), -0.3)],
+                      0.06, 4)
     spars = Mesher()
     _tube(spars, [(length * 0.55, 0.0, deck - 0.3), (length * 0.55, 0.0, deck + 13.0)], 0.17, 8)
     _tube(spars, [(length * 0.55 + 0.25, -7.0, deck + 12.2), (length * 0.55 + 0.25, 7.0, deck + 12.2)], 0.11, 6)
@@ -158,9 +167,16 @@ def galley(detail, length=38.0, name="hb_galley"):
             sail.mesh(f"{name}_sail", materials.get("linen")))
 
 
-def boat(detail, length=7.0, name="hb_boat", sail=False):
-    """A small open boat; with `sail`, a short mast and a little square sail set on a yard."""
+def boat(detail, length=7.0, name="hb_boat", sail=False, oars=False):
+    """A small open boat; with `sail`, a short mast and a little square sail set on a yard;
+    with `oars`, two pairs of oars out."""
     hull = _hull(f"{name}_hull", length, 2.2, 1.1, 0.4, 0.3, 0.4, 0.6, materials.get("wood_oak"), detail)
+    if oars:
+        gear = Mesher()
+        for x in (length * 0.38, length * 0.6):
+            for sgn in (-1, 1):
+                _tube(gear, [(x, sgn * 0.95, 0.75), (x - 0.7, sgn * 3.6, -0.15)], 0.04, 4)
+        return (hull, gear.mesh(f"{name}_oars", materials.get("wood_oak")))
     if not sail:
         return (hull,)
     spars = Mesher()
@@ -238,15 +254,22 @@ def build(ctx, coll, at):
     # another, nearer, running before the north-westerly for the mouth: in S1 it stands dark
     # against the bright water beside the glitter path
     _place("hb_sailing_near", sailing, coll, (404.0, -1940.0), math.radians(128.0), sea)
-    # the harbour at work in the middle distance of S1: a merchantman under sail entering the
-    # mouth, a galley going out, ships riding at anchor inside it, a fishing boat coming home
-    work = ((sailing, (288.0, -1596.0), 107.5), (kinds[2], (68.0, -1498.0), 250.0),
-            (kinds[0], (159.0, -1339.0), -100.0), (kinds[1], (-20.0, -1290.0), -96.0),
-            (sailing, (-237.0, -1162.0), 115.0), (skiff, (380.0, -1760.0), 100.0),
-            (kinds[3], (230.0, -1690.0), 160.0), (kinds[0], (-140.0, -1060.0), -104.0))
+    # the harbour at work in S1, looking east past the Pharos into the mouth: a merchantman
+    # under sail entering, a galley under oar going out, another merchantman under sail
+    # inside, ships at anchor deeper in, two boats close by, and one ship moored at the quay
+    # on Pharos island under the tower
+    rowed_galley = galley(detail, 38.0, name="hb_galley_oars", oars=True)
+    rowed = boat(detail, 7.0, name="hb_boat_oars", oars=True)
+    work = ((sailing, (374.0, -1677.0), 124.0), (rowed_galley, (200.0, -1621.0), 244.0),
+            (sailing, (8.0, -1378.0), 200.0), (kinds[0], (-267.0, -1348.0), -100.0),
+            (kinds[1], (-386.0, -1156.0), -96.0), (kinds[0], (-581.0, -1091.0), -104.0),
+            (rowed, (571.0, -1805.0), 35.0), (skiff, (457.0, -1778.0), 75.0),
+            (rowed_galley, (-120.0, -1250.0), 170.0))
     for i, (meshes, (px, py), hd) in enumerate(work):
         _place(f"hb_work_{i}", meshes, coll, (px, py), math.radians(hd), sea)
     count += len(work)
+    _place("hb_island_moored", kinds[0], coll, (545.0, -1752.0), math.radians(-9.0), sea)
+    count += 1
     print(f"[harbour] ships: {count + 2}")
 
 
@@ -254,11 +277,11 @@ def foreground(ctx, coll):
     """The visitor's ship: its bow, seen from the starboard side of the foredeck.
 
     Built in the camera's frame so the bow stays in the lower left whatever camera the lead
-    sets. The visitor stands half a metre inboard of the starboard rail and looks a little
-    to starboard of the heading, towards the Pharos: the stem post with a coil of rope hung
-    on it, both bow rails closing to it over the foredeck, and the forestay rising from the
-    stem head to the masthead behind. Optional shot keys: deck.turn (degrees the view is
-    turned to starboard of the heading, default 8), deck.side (m from the centre line to
+    sets. The visitor stands half a metre inboard of the starboard rail and looks along the
+    heading: the stem post with a coil of rope hung on it, the open bow rails on their
+    stanchions closing to it over the foredeck, and the forestay rising from the stem head
+    to the masthead behind. Optional shot keys: deck.turn (degrees the view is
+    turned to starboard of the heading, default 0), deck.side (m from the centre line to
     the eye, default 3.0), deck.stem (m from the eye forward to the stem, default 7.5),
     deck.show.
     """
@@ -267,7 +290,7 @@ def foreground(ctx, coll):
     lx, ly, _ = (float(v) for v in cam.look_at)
     yaw = math.atan2(lx - cx, ly - cy)                  # view direction, from +Y towards +X
     opts = ctx.shot.get("deck", {})
-    turn = math.radians(float(opts.get("turn", 8.0)))
+    turn = math.radians(float(opts.get("turn", 0.0)))
     side = float(opts.get("side", 3.0))
     length = float(opts.get("stem", 7.5))
     eye = D.visitor.eye_height
@@ -287,20 +310,25 @@ def foreground(ctx, coll):
         return sheer * max(0.0, x / length) ** 2
 
     hull, timber, rope = Mesher(), Mesher(), Mesher()
+    wash = 0.3                                         # a low washboard; above it the rail is open
     for a, b in zip(xs[:-1], xs[1:]):
         ha, hb, za, zb = half(a), half(b), deck_z(a), deck_z(b)
         hull.quad((a, -ha, za), (b, -hb, zb), (b, hb, zb), (a, ha, za))
         for sgn in (-1.0, 1.0):
             ia, ib = sgn * ha, sgn * hb
-            oa, ob = sgn * (ha + 0.09), sgn * (hb + 0.09)
-            ta, tb = za + bulwark, zb + bulwark
-            hull.quad((a, ia, za), (b, ib, zb), (b, ib, tb), (a, ia, ta))          # inner face
-            hull.quad((a, oa, ta), (b, ob, tb), (b, ob * 0.86, -freeboard - 0.4),  # planking to the water
+            oa, ob = sgn * (ha + 0.07), sgn * (hb + 0.07)
+            wa, wb = za + wash, zb + wash
+            hull.quad((a, ia, za), (b, ib, zb), (b, ib, wb), (a, ia, wa))          # washboard, inside
+            hull.quad((a, ia, wa), (b, ib, wb), (b, ob, wb), (a, oa, wa))          # and its top
+            hull.quad((a, oa, wa), (b, ob, wb), (b, ob * 0.86, -freeboard - 0.4),  # planking to the water
                       (a, oa * 0.86, -freeboard - 0.4))
-            ya0, ya1, yb0, yb1 = sgn * (ha - 0.07), sgn * (ha + 0.14), sgn * (hb - 0.07), sgn * (hb + 0.14)
-            timber.quad((a, ya0, ta + 0.08), (b, yb0, tb + 0.08), (b, yb1, tb + 0.08), (a, ya1, ta + 0.08))
-            timber.quad((a, ya0, ta - 0.05), (b, yb0, tb - 0.05), (b, yb0, tb + 0.08), (a, ya0, ta + 0.08))
-            timber.quad((a, ya1, ta + 0.08), (b, yb1, tb + 0.08), (b, yb1, tb - 0.05), (a, ya1, ta - 0.05))
+            # the cap rail on its stanchions
+            ta, tb = za + bulwark, zb + bulwark
+            ya0, ya1, yb0, yb1 = sgn * (ha - 0.06), sgn * (ha + 0.08), sgn * (hb - 0.06), sgn * (hb + 0.08)
+            timber.quad((a, ya0, ta + 0.07), (b, yb0, tb + 0.07), (b, yb1, tb + 0.07), (a, ya1, ta + 0.07))
+            timber.quad((a, ya0, ta - 0.05), (b, yb0, tb - 0.05), (b, yb0, tb + 0.07), (a, ya0, ta + 0.07))
+            timber.quad((a, ya1, ta + 0.07), (b, yb1, tb + 0.07), (b, yb1, tb - 0.05), (a, ya1, ta - 0.05))
+            timber.quad((a, ya1, ta - 0.05), (b, yb1, tb - 0.05), (b, yb0, tb - 0.05), (a, ya0, ta - 0.05))
     # deck seams, payed with pitch, running fore and aft and cut off by the curving sides
     if detail:
         y = -breadth + 0.11
@@ -310,36 +338,47 @@ def foreground(ctx, coll):
                     za, zb = deck_z(a) + 0.003, deck_z(b) + 0.003
                     timber.quad((a, y - 0.007, za), (b, y - 0.007, zb), (b, y + 0.007, zb), (a, y + 0.007, za))
             y += 0.22
-    # timberheads inside both bulwarks
-    x = aft + 0.5
-    while x < length - 1.2:
+    # stanchions carrying the rail, the frames' heads run up through the washboard
+    x = aft + 0.4
+    while x < length - 0.9:
         h, z = half(x), deck_z(x)
-        timber.box(x - 0.06, x + 0.06, h - 0.14, h - 0.01, z, z + bulwark - 0.05)
-        timber.box(x - 0.06, x + 0.06, -h + 0.01, -h + 0.14, z, z + bulwark - 0.05)
-        x += 0.85
-    # the stem post, raking forward and rising above the rails
-    head = deck_z(length) + bulwark + 0.9
+        timber.box(x - 0.05, x + 0.05, h - 0.06, h + 0.04, z, z + bulwark - 0.05)
+        timber.box(x - 0.05, x + 0.05, -h - 0.04, -h + 0.06, z, z + bulwark - 0.05)
+        x += 0.8
+    # the stem post, raking forward and rising well above the rails to a turned-back head
+    head = deck_z(length) + bulwark + 1.25
     _tube(timber, [(length - 0.5, 0.0, -freeboard - 0.6), (length - 0.1, 0.0, -freeboard + 0.4),
-                   (length + 0.12, 0.0, 0.3), (length + 0.16, 0.0, head - 0.9), (length + 0.08, 0.0, head - 0.25),
-                   (length - 0.08, 0.0, head)], 0.15, 6 if detail else 4)
+                   (length + 0.12, 0.0, 0.3), (length + 0.2, 0.0, head - 1.1), (length + 0.14, 0.0, head - 0.35),
+                   (length - 0.02, 0.0, head - 0.02), (length - 0.2, 0.0, head - 0.12)], 0.13, 8 if detail else 4)
     # the forestay from the stem head aft and up to the masthead
     _tube(rope, [(length + 0.05, 0.0, head - 0.15), (-2.5, 0.0, 14.5)], 0.024, 6 if detail else 4)
-    # a coil hung on a peg on the stem's after face: long narrow loops, athwartships
-    peg = Vector((length - 0.2, 0.0, deck_z(length) + bulwark + 0.25))
-    timber.box(peg.x - 0.05, peg.x + 0.12, -0.03, 0.03, peg.z - 0.03, peg.z + 0.03)
+    # a coil of rope hung on a peg on the stem's after face: seven turns falling from the peg,
+    # each a little longer and turned a little further than the last, so they fan out at the
+    # bottom and every turn shows; a seizing gathers them at the top and the end hangs free
+    peg = Vector((length - 0.12, 0.0, deck_z(length) + bulwark + 0.55))
+    timber.box(peg.x - 0.16, peg.x + 0.02, -0.025, 0.025, peg.z - 0.025, peg.z + 0.025)
     rng = random.Random(ctx.seed * 7 + 1)
-    m = 24 if detail else 12
-    for k in range(5):
-        drop = rng.uniform(0.5, 0.66)
-        width = rng.uniform(0.08, 0.1)
-        splay = (k - 2) * 0.035 + rng.uniform(-0.01, 0.01)
+    m = 28 if detail else 14
+    turns = 7
+    for k in range(turns):
+        fan = math.radians(-24.0 + 48.0 * k / (turns - 1) + rng.uniform(-4.0, 4.0))
+        across = Vector((math.sin(fan) * 0.35, math.cos(fan), 0.0))   # mostly athwartships
+        rx = rng.uniform(0.17, 0.22)
+        drop = 0.52 + 0.03 * k + rng.uniform(-0.03, 0.03)
+        top = peg + Vector((-0.04 - 0.018 * k, 0.0, -0.02))
         pts = []
         for j in range(m + 1):
-            a = 2 * math.pi * j / m
-            dz = (1 - math.cos(a)) / 2 * drop
-            pts.append((peg.x - 0.05 - 0.022 * k - (1 - math.cos(a)) * 0.012,
-                        math.sin(a) * width + splay * dz / drop, peg.z - dz))
-        _tube(rope, pts, 0.018, 6 if detail else 4)
+            a = 2.0 * math.pi * j / m
+            sag = (1.0 - math.cos(a)) / 2.0
+            pts.append(top + across * (math.sin(a) * rx * (0.35 + 0.65 * sag ** 0.5))
+                       + Vector((0.0, 0.0, -drop * sag)))
+        _tube(rope, pts, 0.017, 6 if detail else 4)
+    seize = peg + Vector((-0.1, 0.0, -0.07))
+    _tube(rope, [seize + Vector((0.0, 0.06 * math.cos(a), 0.06 * math.sin(a))) for a in
+                 [2.0 * math.pi * j / 10 for j in range(11)]], 0.012, 4)
+    tail = [peg + Vector((-0.06, 0.04, -0.06)), peg + Vector((-0.08, 0.07, -0.45)),
+            peg + Vector((-0.05, 0.05, -0.85)), peg + Vector((-0.09, 0.08, -1.1))]
+    _tube(rope, tail, 0.017, 6 if detail else 4)
 
     ch, sh = math.cos(heading), math.sin(heading)
     port = Vector((-ch, sh, 0.0))
