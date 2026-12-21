@@ -48,7 +48,7 @@ Smaller AXT2 levels are cheap. These sizes come from the real ax-shafts pages, e
 | 2048 (`light-4`) | 3.66 MB | 1.09 MB | 0.29 MB | 0.08 MB |
 | Bytes per texel | 2.9–3.5 | 3.5–4.2 | 4.0–4.7 | 4.7–5.0 |
 
-The newest bake's own half-resolution previews take 2.3 bytes per texel, two thirds to four fifths of the ax-shafts figure. The estimates below assume a third is saved at the smaller levels as well: 2.8 bytes per texel at ¼, 3.0 at ⅛ and 3.2 at 1/16. If only a fifth is saved, the proxy atlases grow by about 0.3 MB on desktop and 0.05 MB on the phone.
+The newest bake's own half-resolution previews take 2.3 bytes per texel, two thirds to four fifths of the ax-shafts figure. The estimates below assume a third is saved at the smaller levels as well: 2.8 bytes per texel at ¼, 3.0 at ⅛ and 3.2 at 1/16. If only a fifth is saved, the proxy atlases grow by about 0.2 MB on desktop and 0.07 MB on the phone.
 
 But the content of these levels would be wrong. Each page atlas holds 7,000 to 29,000 charts at 32 to 56 % occupancy, with a 2-texel margin. The average chart is 6 to 18 texels across: on page 0 it is 2048² × 0.385 / 18,599, about 9 × 9 texels. `tiles.write()` caps the preview divisor at the margin for exactly this reason. At ¼ and below, most charts fall under one texel and blend with their neighbours in the atlas, which are unrelated surfaces. A wider margin would cost full-resolution density on every page. So the first frame needs its own geometry with its own small atlases: **proxies**.
 
