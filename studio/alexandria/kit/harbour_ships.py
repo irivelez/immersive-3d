@@ -469,12 +469,12 @@ def foreground(ctx, coll):
         timber.box(x - 0.05, x + 0.05, -h - 0.04, -h + 0.06, z, z + bulwark - 0.05)
         x += 0.8
     # the stem post, raking forward and rising well above the rails
-    head = deck_z(length) + bulwark + 1.25
+    head = deck_z(length) + bulwark + 1.0
     stem = Mesher()
     path = _resample([(length - 0.5, 0.0, -freeboard - 0.6), (length - 0.1, 0.0, -freeboard + 0.4),
                       (length + 0.12, 0.0, 0.3), (length + 0.2, 0.0, head - 1.1), (length + 0.17, 0.0, head - 0.4),
                       (length + 0.1, 0.0, head)], 0.08)
-    _sweep(stem, path, _frames(path), 0.13, 12 if detail else 6)
+    _sweep(stem, path, _frames(path), 0.11, 12 if detail else 6)
     # the forestay from the stem head aft and up to the masthead
     _rope(rope, [(length + 0.05, 0.0, head - 0.15), (-2.5, 0.0, 14.5)], 0.024, detail)
     # a coil of rope hung on a peg on the stem's after face: seven turns falling from the peg,

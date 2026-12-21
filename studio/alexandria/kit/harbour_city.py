@@ -518,14 +518,22 @@ def build(ctx, coll, at, hall_built, approach_built):
     lib.add("harbour_island_quay", quay.mesh("harbour_island_quay", harbour_weather.shore("limestone_ashlar", 0.8)),
             coll)
 
-    # houses on Pharos island and a sea wall at its east end
+    # houses on Pharos island, west of the tower's end of it, which is left to the tower, a
+    # few palms and the island quay
     for i in range(40 if detail else 16):
-        px = rng.uniform(700.0, 2800.0)
+        px = rng.uniform(1050.0, 2800.0)
         py = rng.uniform(-1900.0, -1580.0)
         if not inside(ISLAND, px, py, 15.0):
             continue
         meshes = house(kit, 12, 12, round(rng.uniform(5.0, 8.0)), 2, rng.randrange(6))
         _place(f"hb_island_house_{i}", meshes, coll, loc=(px, py, sea + 2.4), rot=rng.choice((0.0, math.pi / 2)))
+
+    trees = random.Random(ctx.seed + 77)
+    for i in range(12 if detail else 6):
+        px, py = trees.uniform(640.0, 980.0), trees.uniform(-1760.0, -1580.0)
+        if inside(ISLAND, px, py, 14.0):
+            _place(f"hb_island_palm_{i}", palm(kit, round(trees.uniform(11.0, 17.0)), i % 4), coll,
+                   loc=(px, py, sea + 2.4), rot=trees.uniform(0.0, 6.28))
 
     if not hall_built:
         # stand-in for the Mouseion's great hall so the city reads whole from the sea (invention)
