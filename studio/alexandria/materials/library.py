@@ -44,10 +44,10 @@ RECIPES = {
     # fine grey veins a few millimetres wide, dust only deep in hollows and at the feet,
     # 3 mm edge highlights (bevel). Roughness 0.34-0.48.
     "marble_white": dict(target=(0.60, 0.555, 0.495), rough=0.41, rough_var=0.2, grain=1.6, grain_amp=0.05,
-                         relief=0.0, joints="drums", grime=0.25, grime_dist=0.05,
+                         relief=0.0, joints="drums", grime=0.12, grime_dist=0.05,
                          grime_tint=(0.42, 0.39, 0.34), floor_grime=0.08, floor_reach=1.8, dust=0.0,
                          sss=0.0, objvar=0.06, macro=0.04, blockvar=0.04, blockhue=0.012, normal=0.0,
-                         veins=0.1, broad=0.06, bevel=0.003),
+                         veins=0.1, broad=0.05, bevel=0.003),
     # walls: dressed limestone, tight Greek joints (anathyrosis) read by the worn arris, not by mortar
     # Dressed faces: the boulder scan's relief reads as crumpled foil under grazing clerestory
     # light, so it gives colour only; the tooling bump stands in for a dressed surface.
@@ -79,7 +79,7 @@ RECIPES = {
     # a little dusty. (Aswan's coarse rose granite read as kitchen-counter pink at hall scale.)
     "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.26, grain=70.0, clusters=0.0, facets=0.05,
                         soften=0.2, soft_edge=0.03, dull=0.12, relief=0.0, grime=0.2, dust=0.3, bevel=0.003,
-                        minerals=((0.05, 0.02, 0.028, 0.05), (0.2, 0.12, 0.13, 0.11), (0.11, 0.032, 0.05, 1.0))),
+                        minerals=((0.05, 0.016, 0.022, 0.05), (0.2, 0.12, 0.12, 0.11), (0.12, 0.026, 0.034, 1.0))),
     "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.32, grain=20.0, grain_small=1.9, clusters=0.3,
                          soften=0.4, soft_edge=0.035, dull=0.12, relief=0.0002, grime=0.25, dust=0.35, bevel=0.003,
                          minerals=((0.05, 0.049, 0.049, 0.2), (0.1, 0.1, 0.102, 0.42), (0.16, 0.158, 0.153, 1.0))),
@@ -215,6 +215,11 @@ def joints(g, spec):
         _, _, oz = g.split(g.obj())
         drum = g.floor(g.mul(g.sub(oz, COLUMN.base_height), 1.0 / DRUM))
         rb = g.white(g.join(drum, g.mul(g.random(), 7.0), 1.7))
+        # Columns whose drums a module cut itself (ax-orders' variants, tagged with ax_random)
+        # take each drum's tone from that, so the steps do not line up along the colonnade.
+        fr = g.face_random()
+        own = g.math('GREATER_THAN', fr, 1e-6)
+        rb = g.vlerp(rb, g.white(w=g.mul(fr, 997.0)), own)
         return None, None, rb
     elif kind == "ashlar":
         nx, ny, _ = g.split(g.normal())
