@@ -353,15 +353,16 @@ def render_range(args, sequence, timeline):
         out=str(pathlib.Path(args.out) / f"meter-{args.segment}.jpg"), save=None, no_render=True,
         only=",".join(spec["modules"]) if spec.get("modules") else None, clay=args.clay,
         detail=args.detail if args.detail is not None else settings.get("detail"),
-        samples=None, scale=None, set=sets)
+        samples=int(args.samples or settings.get("samples", 64)), scale=None, set=sets)
     pathlib.Path(args.out).mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     scene.run(build_args)
     build_seconds = time.time() - t0
     shot = config.SHOTS[spec["shot"]]
     preset = config.ns(dict(config.PRESETS[build_args.preset]))
-    if build_args.detail is not None:
-        preset["detail"] = build_args.detail
+    for key in ("detail", "samples"):
+        if getattr(build_args, key) is not None:
+            preset[key] = getattr(build_args, key)
     groups = build_args.only.split(",") if build_args.only else list(shot.modules)
     fctx = config.NS(name=spec["shot"], shot=shot, preset=preset, detail=preset.detail, groups=groups,
                      clay=bool(args.clay), seed=shot.get("seed", 7))
@@ -377,10 +378,8 @@ def render_range(args, sequence, timeline):
     sc.render.fps = fps
     sc.render.use_motion_blur = False
     sc.render.use_persistent_data = True
-    cycles.samples = int(args.samples or settings.get("samples", 64))
-    cycles.use_adaptive_sampling = bool(settings.get("adaptive", True))
-    cycles.adaptive_threshold = float(settings.get("adaptive_threshold", 0.02))
-    cycles.adaptive_min_samples = int(settings.get("adaptive_min_samples", 0))
+    # Samples go through the build (preset), so look/render sets them and every setting that
+    # depends on them (the adaptive threshold among them) exactly as it does for a still.
     cycles.seed = int(settings.get("seed", 7))
     cycles.use_animated_seed = False
     for prop, key in (("max_bounces", "bounces"), ("diffuse_bounces", "diffuse_bounces"),
@@ -436,6 +435,43 @@ def render_range(args, sequence, timeline):
            "exposure_base": round(base_ev, 3), "build_seconds": round(build_seconds, 1), "seconds": {}}
     out = pathlib.Path(args.out)
     lin = out / "linear.exr"
+    r1 = [0.0]
+
+    def shoot(jpg):
+        """Render the current frame to jpg, finished like a still when the shot asks for it."""
+        if use_finish:
+            render.output(str(lin))
+            bpy.ops.render.render(write_still=True)
+            r1[0] = time.time()
+            render.output(str(jpg))
+            sc.render.image_settings.quality = quality
+            fctx.seed = int(settings.get("seed", 7)) * 100003 + sc.frame_current     # fresh grain every frame
+            finish.process(fctx, str(lin), str(jpg))
+        else:
+            render.output(str(jpg))
+            sc.render.image_settings.quality = quality
+            bpy.ops.render.render(write_still=True)
+            r1[0] = time.time()
+
+    def bench(jpg):
+        """Render the same frame again with cheaper settings and report what each one costs."""
+        saved = {k: getattr(cycles, k) for k in ("samples", "volume_step_rate", "max_bounces", "diffuse_bounces",
+                                                   "glossy_bounces", "transmission_bounces", "volume_bounces")}
+        variants = [("again", {}), ("samples48", {"samples": 48}), ("step3", {"volume_step_rate": 3.0}),
+                    ("bounces6", {"max_bounces": 6, "diffuse_bounces": 4, "glossy_bounces": 3}),
+                    ("cheap", {"samples": 48, "volume_step_rate": 3.0, "max_bounces": 6, "diffuse_bounces": 4,
+                               "glossy_bounces": 3}),
+                    ("samples1", {"samples": 1})]
+        for name, change in variants:
+            for k, v in saved.items():
+                setattr(cycles, k, v)
+            for k, v in change.items():
+                setattr(cycles, k, v)
+            b0 = time.time()
+            shoot(jpg.with_name(f"bench_{name}_{jpg.name}"))
+            log["bench_" + name] = round(r1[0] - b0, 2)
+            print(f"[bench] {name}: render {r1[0] - b0:5.1f} s, all {time.time() - b0:5.1f} s", flush=True)
+
     started = time.time()
     for frame in frames:
         t = frame / fps - seg["start"]
@@ -467,21 +503,15 @@ def render_range(args, sequence, timeline):
             fctx.shot.camera.focal = focal
             sea.build(fctx, lib.collection("harbour"), config.stations())
         jpg = out / f"arrival_{frame:04d}.jpg"
-        if use_finish:
-            render.output(str(lin))
-            bpy.ops.render.render(write_still=True)
-            render.output(str(jpg))
-            sc.render.image_settings.quality = quality
-            fctx.seed = int(settings.get("seed", 7)) * 100003 + frame     # fresh grain every frame
-            finish.process(fctx, str(lin), str(jpg))
-        else:
-            render.output(str(jpg))
-            sc.render.image_settings.quality = quality
-            bpy.ops.render.render(write_still=True)
+        r0 = time.time()
+        shoot(jpg)
         seconds = time.time() - f0
         log["seconds"][frame] = round(seconds, 2)
-        print(f"[film] {args.segment} frame {frame} ({t:5.2f} s) in {seconds:5.1f} s, "
-              f"exposure {view.exposure:+.2f}, focal {focal:.1f}", flush=True)
+        print(f"[film] {args.segment} frame {frame} ({t:5.2f} s) in {seconds:5.1f} s "
+              f"(render {r1[0] - r0:4.1f} s), exposure {view.exposure:+.2f}, focal {focal:.1f}", flush=True)
+        if args.bench:
+            bench(jpg)
+            break
         (out / f"film-{args.segment}-{frames[0]}-{frames[-1]}.json").write_text(json.dumps(log, indent=1))
     total = time.time() - started
     log["render_seconds"] = round(total, 1)
@@ -506,6 +536,7 @@ def main():
     parser.add_argument("--preset", help="quality preset for the build, overriding arrival.json")
     parser.add_argument("--detail", type=int, choices=(0, 1, 2), help="geometry detail, overriding arrival.json")
     parser.add_argument("--clay", action="store_true", help="neutral clay, no finish")
+    parser.add_argument("--bench", action="store_true", help="render the first frame with cheaper variants and time them")
     parser.add_argument("--set", action="append", default=[], metavar="PATH=VALUE", help="override a shot value")
     args = parser.parse_args(argv)
     sequence, timeline = load()
