@@ -81,7 +81,7 @@
     "camera": {"projection": "equirect", "pos": [-1.2, 76.0, 1.6], "look_at": [-1.2, 160.0, 1.6]},
     "view": {"look_at": [-1.2, 110.0, 16.0]},
     "white_balance": 8200,
-    "exposure_bias": -0.8,
+    "exposure_bias": -1.0,
     "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
   },
   "P08_stacks": {
@@ -93,7 +93,7 @@
     "camera": {"projection": "equirect", "pos": [11.2, 66.0, 1.6], "look_at": [11.2, 160.0, 1.6]},
     "view": {"look_at": [15.8, 84.0, 5.0]},
     "white_balance": 8200,
-    "exposure_bias": -0.4,
+    "exposure_bias": -1.2,
     "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
   },
   "P09_gallery": {
@@ -105,7 +105,7 @@
     "camera": {"projection": "equirect", "pos": [-14.9, 46.0, 15.8], "look_at": [-14.9, 160.0, 15.8]},
     "view": {"look_at": [5.0, 108.0, 1.5]},
     "white_balance": 8200,
-    "exposure_bias": -0.6,
+    "exposure_bias": -1.8,
     "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
   },
   "P10_shrine": {
@@ -118,7 +118,7 @@
     "camera": {"projection": "equirect", "pos": [-2.5, 146.5, 1.6], "look_at": [-2.5, 200.0, 1.6]},
     "view": {"look_at": [0.0, 162.0, 14.0]},
     "white_balance": 8200,
-    "exposure_bias": -0.8,
+    "exposure_bias": -1.0,
     "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
   }
 }
