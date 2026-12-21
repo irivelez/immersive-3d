@@ -67,7 +67,7 @@
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0045,
-    "camera": { "pos": [-14.9, 46.0, 15.8], "look_at": [5.0, 108.0, 1.5], "focal": 28.0 },
+    "camera": { "pos": [-14.6, 43.2, 15.8], "look_at": [2.0, 62.0, 0.0], "focal": 24.0 },
     "white_balance": 8200,
     "exposure_bias": 0.0
   }
