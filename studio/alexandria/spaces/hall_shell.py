@@ -987,4 +987,30 @@ def exterior(ctx, coll, g):
         part.box(x, x + s * 0.22, -g.t, g.L + g.t, g.ground + 0.45, g.ground + 0.62, "limestone_rough")
         part.box(x, x + s * 0.55, -g.t, g.L + g.t, eave_z - 0.55, eave_z, "limestone_ashlar")
         part.box(x, x + s * 0.30, -g.t, g.L + g.t, eave_z - 0.85, eave_z - 0.55, "limestone_ashlar")
+    entrance_front(part, g)
     lib.add("exterior", part.mesh(), coll)
+
+
+def entrance_front(part, g):
+    """Cornices on the entrance front, so the gable that rises above the porch reads as a
+    temple front: a pediment over the nave (horizontal and raking cornices) and a raking
+    cornice along each aisle roof. Each runs 0.55 m in front of the wall."""
+    face, out = -g.t, 0.55
+    ym = face - out / 2
+    ne, nu, th = g.nave_eave, g.nave_under, NAVE_ROOF_THICK
+    half = ne + 0.35
+    part.box(-half, half, face - out, face, nu - 0.62, nu, "marble_white")              # horizontal cornice
+    part.box(-half + 0.1, half - 0.1, face - out + 0.12, face, nu - 0.95, nu - 0.62, "marble_white")
+    ridge_top = nave_roof_under(g, 0.0) + th
+
+    def rake(x0, z0, x1, z1, width):
+        a, b = Vector((x0, ym, z0)), Vector((x1, ym, z1))
+        d = (b - a).normalized()
+        n = Vector((-d.z, 0.0, d.x)) if d.x > 0 else Vector((d.z, 0.0, -d.x))         # up, off the roof
+        off = n * (width / 2 - 0.12)
+        part.bar(a + off, b + off, width, out, n, "marble_white")
+
+    for s in (-1, 1):
+        rake(s * half, nu + th - 0.35 * g.slope_n, 0.0, ridge_top + 0.02, 0.62)        # the pediment
+        top = lambda ax: g.roof_top - (ax - g.roof_in) * g.slope_a
+        rake(s * g.gable, top(g.gable), s * (g.eave + 0.2), top(g.eave + 0.2), 0.42)  # over the aisle
