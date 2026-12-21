@@ -58,7 +58,7 @@
     "entablature": { "architrave": 1.55, "frieze": 1.25, "cornice": 1.2, "top": 23.7 },
     "clerestory": {
       "_note": "Basilican section: the nave wall rises above the aisle roofs. One opening per bay on each side, centred between columns, no glass, bronze lattice allowed.",
-      "sill": 25.4, "head": 32.6, "opening_width": 3.0, "pier_depth": 1.2, "reveal_splay": 0.3, "_light_note": "Sized for the 62 degree sun. Crossing the 1.2 m wall that sun drops 2.7 m, so light entering lower than that above the level sill never reaches the nave, and the nave eaves, 1.3 m beyond the wall, shade the 2.9 m of wall below them. With the 30 m ceiling the 5.2 m openings passed about 1.9 m of sun, which the grilles thinned until the integrated hall lost its pools; at 36 m the 7.2 m openings pass about 4.5 m and the eaves clear them. Inner reveals splay 0.3 m a side."
+      "sill": 25.4, "head": 32.6, "opening_width": 3.0, "pier_depth": 1.2, "reveal_splay": 0.3, "_light_note": "Sized for the 62 degree sun, which drops 2.26 m for every metre it crosses the hall. Two things cut it: the Ionic cornice (top 23.7) projects 1.26 m in front of the clerestory's nave face, so a beam must leave the 1.2 m wall high enough to clear it, and the nave eaves shade the wall below them. With the 30 m ceiling (openings 24.2 to 29.4 m) nothing passed and the integrated hall lost its pools; at 36 m (25.4 to 32.6 m) about a 3.3 m band passes. Inner reveals splay 0.3 m a side."
     },
     "ceiling": { "clear_height": 36.0, "beam_depth": 1.3, "coffer_module": 2.7, "material": "cedar", "_clear_height_note": "The brief asks for 35 to 45 m. At 36 m the columns rise to 55% of the clear height, as Milan's nave piers do (about 24.5 of 45 m; a reference for the feeling, not evidence)." },
     "aisle": {
@@ -80,7 +80,7 @@
     "_porch_columns_note": "Changed from 8 by the approach session (the brief asked it to choose): a hexastyle eustyle front, side bays 6.4 m on axis and an 8.4 m middle bay that clears the 6.2 m door (Vitruvius 3.3.6 after Hermogenes; analogy). Eight columns across 37.8 m leave 4.3 m bays and a middle bay twice as wide.",
     "porch": { "_label": "Our design; spacing and pediment after Vitruvius (analogy).", "corner_axis": 17.0, "middle_bay": 8.4, "return_bay": 6.4, "pediment_ratio": 0.1111 },
     "plinth": { "_label": "Invention: the two plinths that flank the flight, red granite on a limestone base.", "width": 4.4, "front": 0.3, "top": 1.9 },
-    "door": { "_label": "Art direction for the great door's leaves (kit/approach_door.py): degrees open from shut, into the hall. Our choice for S4: the left leaf shut, the right one open.", "open_left": 0.0, "open_right": 70.0 },
+    "door": { "_label": "Art direction for the great door's leaves (kit/approach_door.py): degrees open from shut, into the hall. Both leaves stand open, a little unevenly, so S2, S3 and S4 look through the whole doorway into the nave.", "open_left": 76.0, "open_right": 84.0 },
     "forecourt": { "width": 64.0, "depth": 48.0 },
     "court": {
       "_label": "Invention: a low Doric colonnade round the court; the sun-side one is open on both faces (Middle Stoa, Athenian Agora, c. 180 BCE; analogy). width above is between the enclosing wall faces.",
