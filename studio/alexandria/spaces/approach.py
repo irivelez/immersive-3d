@@ -416,7 +416,16 @@ def podium(ctx, coll, at):
             if half - xb < 0.7:
                 xb = half
             dz = rng.uniform(-0.003, 0.0015) if detail else 0.0
-            steps.block().prism([(u, v + dz) for u, v in outline], "x", x + 0.003, xb - 0.003)
+            shape = outline
+            if detail:
+                # feet wear the middle of the flight: its blocks sit a little lower and their
+                # nosings are rounded off far more than those at the ends
+                worn = (1.0 - min(1.0, abs(x + xb) / 2 / half)) ** 2 * rng.uniform(0.6, 1.0)
+                dz -= 0.004 * worn
+                r = c + 0.02 * worn
+                shape = [(yb, z), (yf - nose + r, z), (yf - nose + 0.3 * r, z - 0.3 * r), (yf - nose, z - r),
+                         (yf - nose, z - 0.035), (yf, z - 0.05), (yf, z - rise - 0.08), (yb, z - rise - 0.08)]
+            steps.block().prism([(u, v + dz) for u, v in shape], "x", x + 0.003, xb - 0.003)
             x = xb
     if detail:
         # grit swept into the inner corner of each tread: blown sand and dirt, thin in the
@@ -430,7 +439,7 @@ def podium(ctx, coll, at):
                 f = rng.uniform(0.3, 1.0) * (0.25 + 0.75 * (abs(x + xb) / 2 / half) ** 2)
                 if f > 0.12:
                     steps.use("sand" if rng.random() < 0.45 else "earth").block()
-                    steps.prism([(yb + 0.002, z - 0.004), (yb - 0.06 * f, z - 0.004), (yb + 0.002, z + 0.035 * f)],
+                    steps.prism([(yb + 0.002, z - 0.009), (yb - 0.06 * f - 0.008, z - 0.009), (yb + 0.002, z + 0.035 * f)],
                                 "x", x, xb)
                 x = xb
         steps.use(MARBLE)
