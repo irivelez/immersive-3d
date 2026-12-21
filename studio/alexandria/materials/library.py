@@ -445,19 +445,22 @@ def bronze(g, name, colour, roughness):
 
 
 def papyrus(g, name, colour, roughness):
-    """Rolls: warm buff, cross-laid fibre strips, every roll its own shade, darker where shaded."""
+    """Rolls: honey to light tan, cross-laid fibre strips, every roll its own shade and hue, a
+    few much older ones darker and greyer, darker where shaded."""
     aged = name == "papyrus_aged"
-    target = (0.35, 0.25, 0.14) if aged else (0.45, 0.35, 0.22)
+    target = (0.27, 0.18, 0.085) if aged else (0.38, 0.265, 0.13)
     vec = coords(g, dict(DEFAULTS))
     along = g.wave(vec, 18.0, distortion=8.0, detail=4.0, direction='X')     # strips about 2 cm
     across = g.wave(vec, 14.0, distortion=8.0, detail=4.0, direction='Z')    # the cross-laid layer
     hair = g.noise(g.vmul(vec, (40.0, 600.0, 600.0)), 1.0, detail=2.0)       # fibres along the roll
     fibre = g.madd(g.add(g.add(along, across), hair), 0.07, 0.9)
-    shade = g.madd(g.random(), 0.3, 0.85)                 # roll to roll: +/- 15 %
-    old = g.smooth(0.72, 0.74, g.fract(g.mul(g.random(), 13.0)))   # about a quarter much older
+    shade = g.madd(g.random(), 0.4, 0.8)                  # roll to roll: +/- 20 %
+    hue = g.fract(g.mul(g.random(), 7.0))                  # honey .. tan
+    old = g.smooth(0.885, 0.895, g.fract(g.mul(g.random(), 13.0)))  # about one in nine much older
     blotch = g.madd(g.noise(vec, 18.0, detail=4.0), 0.24, 0.88)
     base = g.vscale(target, g.mul(g.mul(fibre, shade), blotch))
-    base = g.vlerp(base, g.vmul(base, (0.72, 0.64, 0.55)), old)
+    base = g.vmul(base, g.vlerp((1.04, 1.0, 0.86), (0.96, 1.0, 1.14), hue))
+    base = g.vlerp(base, g.vmul(base, (0.6, 0.6, 0.75)), old)          # darker and greyer
     occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
     base = g.vscale(base, g.madd(occl, -0.5, 1.0))
     bsdf = g.node("ShaderNodeBsdfPrincipled")
