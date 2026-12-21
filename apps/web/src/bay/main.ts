@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
 import { reflectionPass } from './reflection'
+import { shaftsPass } from './shafts'
 import { decode, loadPages, stream, type Resident } from './stream'
 import { loadDressing } from './dressing'
 import { attachWalk } from './walk'
@@ -67,6 +68,7 @@ async function start() {
       bake.assets.dressing ? loadDressing(bake.assets.dressing, shared) : undefined),
   ])
   const finish = finishPass(renderer, params.get('finish') === '0' ? null : bake.finish, lighting.display)
+  const shafts = shaftsPass(renderer, lighting.shared, finish, { capture, mobile, redraw: () => draw() })
   scene.add(lighting.environment)
   if (dressing) {
     scene.add(dressing.scene)
@@ -98,7 +100,7 @@ async function start() {
   const residents: Resident[] = models
   let firstDrawMs: number | undefined
   function draw() {
-    reflection.render(scene, camera, finish)
+    reflection.render(scene, camera, shafts ?? finish)
     firstDrawMs ??= performance.now()
     const detailed = residents.filter(item => item.uniform.value !== item.coarse)
     const lightBytes = residents.reduce((sum, item) => sum + item.coarse.image.data!.byteLength +
