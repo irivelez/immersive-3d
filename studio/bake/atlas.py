@@ -79,57 +79,88 @@ def _oriented(width, height, polys):
     return width, height, polys
 
 
-def _belts(vertices, faces, weights, normals, neighbours, used):
-    """Cut a single seam down a closed quad belt, following topology from a cap.
+def _rims(faces, neighbours, used):
+    """Walk quad strips from a boundary, including a cap with independent vertices.
 
-    A row must close around the drum and every quad must match the previous
-    rim. Incomplete or irregular patches fall back to planar charting. Measure
-    the generator and rim in metres, restarting at hard edges and density cuts.
+    A studio lathe can omit its cap or duplicate the entire rim for a hard
+    edge. Never weld coincident positions to infer this topology: overlapping
+    instances must have completely independent lightmaps.
     """
-    for cap, face in enumerate(faces):
-        n = len(face)
-        if n < 8:
+    visited = set()
+    for seed, face in enumerate(faces):
+        if used[seed] or len(face) != 4:
             continue
-        rim = [(cap, j) for j in reversed(range(n))]
+        for edge, adjacent in enumerate(neighbours[seed]):
+            if adjacent >= 0 and len(faces[adjacent]) == 4:
+                continue
+            row = []
+            i, k = seed, edge
+            while (i, k) not in visited and not used[i]:
+                visited.add((i, k))
+                row.append((i, k))
+                side = (k+1) % 4
+                j = neighbours[i][side]
+                if j < 0 or len(faces[j]) != 4:
+                    break
+                i, k = j, faces[j].index(faces[i][side])
+                if i == seed and k == edge:
+                    if len(row) >= 8:
+                        yield row
+                    break
+
+
+def _next_row(row, faces, neighbours, used):
+    next_row = []
+    for i, k in row:
+        side = (k+2) % 4
+        j = neighbours[i][side]
+        if j < 0 or used[j] or len(faces[j]) != 4:
+            return []
+        next_row.append((j, (faces[j].index(faces[i][side]) - 1) % 4))
+    return next_row
+
+
+def _belts(vertices, faces, weights, normals, neighbours, used):
+    """Measure the rim and generator in metres, with one seam down a drum."""
+    for row in _rims(faces, neighbours, used):
+        n = len(row)
         polys = {}
         height = 0
-        while True:
-            row = []
-            for previous, j in rim:
-                i = neighbours[previous][j]
-                if i < 0 or used[i] or len(faces[i]) != 4:
-                    break
-                k = (faces[i].index(faces[previous][j]) - 1) % 4
-                row.append((i, k))
-            if len(row) != n or len({i for i, _ in row}) != n:
-                break
+        while row:
             weight = weights[row[0][0]]
-            if any(weights[i] != weight or neighbours[i][(k+1) % 4] != row[(j+1) % n][0]
-                   for j, (i, k) in enumerate(row)):
+            if len({i for i, _ in row}) != n or any(
+                    weights[i] != weight or neighbours[i][(k+1) % 4] != row[(j+1) % n][0]
+                    for j, (i, k) in enumerate(row)):
                 break
             lengths, rises = [], []
             for i, k in row:
                 a, b, c, d = (vertices[faces[i][(k+t) % 4]] for t in range(4))
                 lengths.append(max(dist(a, b), dist(c, d)) * weight)
                 rises.append(dist(a, d) * weight)
-            if min(lengths) <= 0 or min(rises) <= 0 or max(rises) > 1.25 * min(rises):
+            if min(lengths) <= 0 or min(rises) <= 0:
                 break
-            if polys and (weight != weights[rim[0][0]] or
-                          any(_dot(normals[i], normals[p]) < 0.75 for (i, _), (p, _) in zip(row, rim)) or
-                          any(not 0.8 <= a / b <= 1.25 for a, b in zip(lengths, widths))):
+            # Keep millimetre drum grooves on their parent shaft. At a
+            # lightmap's density each groove is a fraction of a pixel. A
+            # separate island per side would give it an unrelated irradiance.
+            rise = sum(rises) / n
+            if polys and (weight != weights[previous[0][0]] or
+                          (min(rise, previous_rise) > .005 * weight and
+                           any(_dot(normals[i], normals[p]) < .75 for (i, _), (p, _) in zip(row, previous))) or
+                          any(not .8 <= a / b <= 1.25 for a, b in zip(lengths, widths))):
                 yield _oriented(offsets[-1], height, polys)
                 polys = {}
                 height = 0
             if not polys:
                 widths = lengths
                 offsets = list(accumulate(widths, initial=0.0))
-            top = height + sum(rises) / n
+            top = height + rise
             for j, (i, k) in enumerate(row):
                 left, right = offsets[j:j+2]
                 quad = [(left, height), (right, height), (right, top), (left, top)]
                 polys[i] = quad[-k:] + quad[:-k]
                 used[i] = 1
-            rim = [(i, (k+2) % 4) for i, k in row]
+            previous, previous_rise = row, rise
+            row = _next_row(row, faces, neighbours, used)
             height = top
         if polys:
             yield _oriented(offsets[-1], height, polys)

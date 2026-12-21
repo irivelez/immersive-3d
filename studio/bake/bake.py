@@ -14,18 +14,23 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
 import air
+import surfaces
+import tiles
+from geometry import adapt, clean
 from partition import split
 from sun import write_sky
 from colour import write_look
 from denoise import denoise
 from alexandria import lib, materials, scene
-from alexandria.config import D, NS, SHOTS
-from alexandria.look import light
+from alexandria.config import D, NS, SHOTS, PRESETS, load_json
+from alexandria.look import light, finish
 
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--only", choices=["hall"], help="diagnostic without dressing or figures")
+    parser.add_argument("--views", type=pathlib.Path, help="use this paired reference's S5 meter")
     parser.add_argument("--size", type=int, default=2048)
     parser.add_argument("--margin", type=int, default=3)
     parser.add_argument("--samples", type=int, default=384)
@@ -49,8 +54,17 @@ def arguments():
 def build(args):
     # Meter BEFORE touching the shot. This invokes exactly the same modules, world,
     # portals, volume and camera as studio/scripts/build.py, including future dressing.
-    scene.run(NS(shot="S5_reveal", preset="review", set=[], detail=args.detail,
-                 only=None, no_render=True, clay=False, save=None, out=str(args.out / "meter.jpg")))
+    materials.set_texture_k(PRESETS.review.texture_k)
+    overrides = []
+    if args.views:
+        views = load_json(args.views)
+        if (views.shot != "S5_reveal" or views.views.s5.camera != SHOTS.S5_reveal.camera
+                or views.clearHeight != D.hall.ceiling.clear_height or views.only != args.only
+                or views.detail != args.detail):
+            raise ValueError("Reference and bake must use the same S5 kit and camera")
+        overrides.append(f"exposure={views.exposure}")
+    scene.run(NS(shot="S5_reveal", preset="review", set=overrides, detail=args.detail,
+                 only=args.only, no_render=True, clay=False, save=None, out=str(args.out / "meter.jpg")))
     return bpy.context.scene, SHOTS.S5_reveal
 
 
@@ -81,7 +95,7 @@ def geometry():
     Never expand stacks of rolls into unique browser vertices or lightmap charts.
     """
     vertices, faces, normals, weights, indices = [], [], [], [], []
-    slots, sources = {}, set()
+    slots, sources, tags = {}, set(), []
     collections = [bpy.data.collections.get(key) for key in ("hall_shell", "hall_nave")]
     owners = {obj for coll in collections if coll for obj in coll.all_objects}
     depsgraph = bpy.context.evaluated_depsgraph_get()
@@ -93,6 +107,11 @@ def geometry():
         mesh = obj.data
         world = inst.matrix_world.copy()
         normal_matrix = world.to_3x3().inverted_safe().transposed()
+        inverse = world.inverted_safe()
+        # Object Info.Random is zero on non-instanced depsgraph entries.
+        # Keep the sample stable across page cuts and scene traversal order.
+        seed = int.from_bytes(hashlib.sha256(obj.name.encode()).digest()[:3], "little") / 2**24
+        blocks = mesh.attributes.get("ax_random")
         mirrored = world.is_negative
         base = len(vertices)
         vertices.extend(tuple(world @ vertex.co) for vertex in mesh.vertices)
@@ -107,6 +126,7 @@ def geometry():
             order = -1 if mirrored else 1
             face = tuple(base + i for i in list(poly.vertices)[::order])
             faces.append(face)
+            tags.append((inverse, seed, blocks.data[poly.index].value if blocks else 0.))
             indices.append(slots.setdefault(material, len(slots)))
             normals.extend(tuple((normal_matrix @ corner_normals[i].vector).normalized())
                            for i in list(poly.loop_indices)[::order])
@@ -116,30 +136,27 @@ def geometry():
     if not faces:
         raise ValueError("No architecture found. Check the hall modules' collection names.")
     print(f"[bay] {len(sources)} sources, {len(faces)} polygons, {len(slots)} materials", flush=True)
-    return (vertices, faces, normals, weights, indices, list(slots)), sources
+    return (vertices, faces, normals, weights, indices, list(slots), tags), sources
 
 
-def prepare(page, size, margin):
-    vertices, faces, normals, weights, indices, slots = page
+def prepare(page, size, margin, library):
+    vertices, faces, normals, weights, indices, slots, tags = page
     coords, stats = atlas.unwrap(vertices, faces, weights, size, margin)
     print("[bay] atlas", stats, flush=True)
     mesh = bpy.data.meshes.new("Hall")
     mesh.from_pydata(vertices, [], faces)
     for mat in slots:
-        mesh.materials.append(mat)
+        if mat not in library:
+            library[mat] = surfaces.receiver_material(mat)
+        mesh.materials.append(library[mat])
     mesh.polygons.foreach_set("material_index", np.asarray(indices, dtype=np.int32))
     mesh.polygons.foreach_set("use_smooth", np.ones(len(faces), dtype=bool))
     mesh.update()
     mesh.normals_split_custom_set(normals)
-    # Both UV sets are explicit. The first is a metre projection for tileable
-    # material maps. Only TEXCOORD_1 is unique and used for lighting.
-    uv0 = mesh.uv_layers.new(name="Metres")
-    metres = []
-    for face, poly in zip(faces, mesh.polygons):
-        axis = max(range(3), key=lambda i: abs(poly.normal[i]))
-        axes = ((1, 2), (0, 2), (0, 1))[axis]
-        metres.extend((vertices[index][axes[0]], vertices[index][axes[1]]) for index in face)
-    uv0.uv.foreach_set("vector", np.asarray(metres, dtype=np.float32).ravel())
+    surfaces.attributes(mesh, vertices, faces, tags)
+    # Keep TEXCOORD_1 for the existing loader. The surface data now shares
+    # the lightmap, so TEXCOORD_0 can compress to a constant.
+    mesh.uv_layers.new(name="Reserved", do_init=False)
     uv1 = mesh.uv_layers.new(name="Light")
     uv1.uv.foreach_set("vector", np.asarray([uv for chart in coords for uv in chart], dtype=np.float32).ravel())
     mesh.uv_layers.active_index = 1
@@ -177,49 +194,41 @@ def bake(args, sc, obj, size, suffix, sources=()):
                                  cage_extrusion=.002, max_ray_distance=.004)
     if result != {'FINISHED'}:
         raise RuntimeError(f"Bake failed: {result}")
-    for tree, target in targets:
-        tree.nodes.remove(target)
-    pixels = np.empty(size * size * 4, dtype=np.float32)
-    image.pixels.foreach_get(pixels)
-    rgb = pixels.reshape(-1, 4)[:, :3]
+    def read():
+        pixels = np.empty(size * size * 4, dtype=np.float32)
+        image.pixels.foreach_get(pixels)
+        return pixels.reshape(size, size, 4)[:, :, :3].copy()
+
+    rgb = read()
     if not np.isfinite(rgb).all() or rgb.max() <= 0:
         raise ValueError("Invalid irradiance")
     print("[bay] linear RGB percentiles", np.percentile(rgb, [10, 50, 90, 99, 100]), flush=True)
     if not args.raw:
-        rgb[:] = denoise(rgb.reshape(size, size, 3), bpy.app.binary_path).reshape(-1, 3)
-        image.pixels.foreach_set(pixels)
-        image.update()
-    settings = sc.render.image_settings
-    settings.file_format = 'OPEN_EXR'
-    settings.color_mode = 'RGB'
-    settings.color_depth = '16'
-    settings.exr_codec = 'ZIP'
-    image.save_render(str(args.out / f"light{suffix}.exr"), scene=sc)
-    divisor = preview(sc, image, pixels, args.out / f"preview{suffix}.exr", args.margin)
+        rgb = denoise(rgb, bpy.app.binary_path)
+    # Preserve the scan, dust, block colour and roughness that a GI denoiser
+    # would otherwise smooth away. They are filtered independently in WebGL.
+    sc.cycles.samples = min(4, args.samples)
+    layers = []
+    for factors in (False, True):
+        with surfaces.material_output(obj.data.materials, factors):
+            for tree, target in targets:
+                tree.nodes.active = target
+            bpy.context.view_layer.update()
+            bpy.ops.object.bake(type='EMIT', uv_layer="Light", margin=args.margin,
+                                margin_type='EXTEND', use_selected_to_active=False,
+                                target='IMAGE_TEXTURES')
+            layers.append(read())
+    for tree, target in targets:
+        tree.nodes.remove(target)
     bpy.data.images.remove(image)
-    return divisor
+    sc.cycles.samples = args.samples
+    print("[bay] material peaks", [a.max(axis=(0, 1)).tolist() for a in layers], flush=True)
+    return tiles.write(args.out, suffix, rgb, *layers, args.margin)
 
 
-def preview(sc, image, pixels, path, margin):
-    # Keep a full texel of gutter after the box reduction. No full mip chain
-    # is sampled. Small maps cost less to send once than to request twice.
-    size = image.size[0]
-    divisor = min(4, margin, size // 256) if size >= 1024 else 1
-    while size % divisor:
-        divisor -= 1
-    if divisor > 1:
-        small = size // divisor
-        coarse = pixels.reshape(small, divisor, small, divisor, 4).mean(axis=(1, 3))
-        image.scale(small, small)
-        image.pixels.foreach_set(coarse.ravel())
-        image.update()
-        image.save_render(str(path), scene=sc)
-    return divisor
-
-
-def material_proxy(mat):
-    """Preserve library keys and scalar factors, even for a node-group material."""
-    name = mat.name
+def material_slot(mat, original):
+    """Only a named fallback travels inside glTF. The page contains the full BSDF inputs."""
+    name = original.name
     shader = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
     fallback = getattr(materials, "PALETTE", {}).get(name.removeprefix("AX_"))
     if not fallback:
@@ -229,11 +238,10 @@ def material_proxy(mat):
     for key, default in zip(keys, fallback):
         socket = shader.inputs[key] if shader else None
         if socket is None or socket.is_linked:
-            print(f"[bay] approximate {name} {key} with library/viewport value")
             factors.append(default)
         else:
             factors.append(socket.default_value)
-    mat.name = "Source " + name
+    original.name = "Source " + name
     proxy = bpy.data.materials.new(name)
     bsdf = next(n for n in proxy.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
     bsdf.inputs["Base Color"].default_value = (*factors[0][:3], 1.)
@@ -242,11 +250,11 @@ def material_proxy(mat):
     return proxy
 
 
-def export(args, obj, suffix, proxies):
+def export(args, obj, suffix, proxies, originals):
     # Never ship bake targets or automatically embed the materials team's scans.
     for i, mat in enumerate(list(obj.data.materials)):
         if mat not in proxies:
-            proxies[mat] = material_proxy(mat)
+            proxies[mat] = material_slot(mat, originals[mat])
         obj.data.materials[i] = proxies[mat]
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -286,7 +294,7 @@ def asset(path):
             "source": "studio/bake from alexandria.scene S5_reveal", "license": "LicenseRef-ProjectOriginal"}
 
 
-def prepare_pages(args, geometry):
+def prepare_pages(args, geometry, library):
     """Cut between column axes. Keep receivers on every page live for GI."""
     hall = D.hall
     cuts = set()
@@ -295,7 +303,7 @@ def prepare_pages(args, geometry):
     if args.page_bays:
         cuts.update(k - .5 for k in range(args.page_bays, hall.bays + 1, args.page_bays))
     cuts = [k * hall.bay for k in sorted(cuts)]
-    sections = split(geometry, cuts) if cuts else [geometry]
+    sections = split(geometry, cuts, subdivisions=[(i + .5) * hall.bay for i in range(hall.bays)])
     bounds = [0., *cuts, hall.length]
     receivers = []
     for i, section in enumerate(sections):
@@ -307,10 +315,10 @@ def prepare_pages(args, geometry):
         elif cuts:
             # Keep the base linear density roughly constant for short pages.
             scale = math.sqrt((end - start) / hall.length)
-            size = min(args.size, max(512, 256 * math.ceil(scale * args.size / 256)))
+            size = min(args.size, max(768, 256 * math.ceil(scale * args.size / 256)))
         else:
             size = args.size
-        obj, stats = prepare(section, size, args.margin)
+        obj, stats = prepare(section, size, args.margin, library)
         receivers.append((obj, dict(start=start, end=end, atlas=stats)))
     return receivers
 
@@ -322,7 +330,10 @@ def main():
     sun = light.sun_of(shot)
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
     lut = write_look(sc, args.out)
-    architecture, sources = geometry()
+    with adapt(D.hall, args.focus, args.detail):
+        architecture, sources = geometry()
+    architecture = clean(architecture)
+    scans = surfaces.provenance(architecture[5])
     if not args.project:
         for source in sources:
             source.hide_render = True
@@ -330,12 +341,15 @@ def main():
     elif any(source.type != 'MESH' for source in sources):
         raise ValueError("Projection requires selectable studio mesh objects")
     volume = air.sunlight(architecture, args.out, vector)
-    receivers = prepare_pages(args, architecture)
+    library = {}
+    receivers = prepare_pages(args, architecture, library)
+    originals = {v: k for k, v in library.items()}
     del architecture
     if args.project:
         for obj, _ in receivers:
             obj.hide_render = True
-    files = {"lut": "agx.bin", "sky": "sky.exr", "ambient": "ambient.bin", "visibility": "visibility.bin"}
+    files = {"lut": "agx.bin", "sky": "sky.exr", "ambient": "ambient.bin",
+             "density": "density.bin", "visibility": "visibility.bin"}
     for i, (obj, page) in enumerate(receivers):
         suffix = f"-{i}" if i else ""
         obj.hide_render = False
@@ -345,23 +359,29 @@ def main():
             obj.hide_render = True
         for key in (["mesh", "light", "preview"] if divisor > 1 else ["mesh", "light"]):
             page[key] = key + suffix
-            files[key + suffix] = f"hall{suffix}.glb" if key == "mesh" else f"{key}{suffix}.exr"
-    air.ambient(sc, volume, args.out)
+            files[key + suffix] = f"hall{suffix}.glb" if key == "mesh" else f"{key}{suffix}.bin"
+    air.ambient(sc, volume, args.out, shot.haze)
     proxies = {}
     for i, (obj, page) in enumerate(receivers):
         obj.hide_render = False
-        page["geometry"] = export(args, obj, f"-{i}" if i else "", proxies)
+        page["geometry"] = export(args, obj, f"-{i}" if i else "", proxies, originals)
     solar = write_sky(sc, args.out, vector)
     manifest = {
         "solar": solar, "lut": lut, "volume": volume,
-        "schema": 1, "shot": "S5_reveal", "camera": shot.camera, "sun": list(vector),
+        "schema": 1, "encoding": "AXT1", "scans": scans, "only": args.only,
+        "clearHeight": D.hall.ceiling.clear_height, "whiteBalance": shot.get("white_balance"),
+        "finish": finish.settings(shot), "shot": "S5_reveal", "camera": shot.camera, "sun": list(vector),
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,
-        "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .55),
-                 "colour": shot.get("haze_colour", [.92, .90, .86])},
+        "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .35),
+                 "colour": shot.get("haze_colour", [.93, .90, .85])},
         "detail": args.detail, "samples": args.samples, "denoised": not args.raw,
         "pages": [page for _, page in receivers],
         "assets": {key: asset(args.out / name) for key, name in files.items()},
     }
+    for key, record in manifest["assets"].items():
+        if key.startswith(("light", "preview")):
+            record.update(source="studio/alexandria/materials and studio/assets/manifest.json",
+                          license="LicenseRef-ProjectOriginal AND CC0-1.0")
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"[bay] {len(receivers)} pages, {time.monotonic() - started:.1f}s")
 

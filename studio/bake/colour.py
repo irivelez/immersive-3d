@@ -60,7 +60,9 @@ def write_look(sc, out):
     grey = neutral.mean(axis=1)
     mid = np.interp(np.log2(.18), stops, grey)
     white = np.interp(0, stops, grey)
-    if (np.ptp(neutral, axis=1).max() > 6 or np.diff(grey).min() < -1
+    # White balance intentionally moves the grey ramp away from the diagonal.
+    limit = 60 if getattr(sc.view_settings, "use_white_balance", False) else 6
+    if (np.ptp(neutral, axis=1).max() > limit or np.diff(grey).min() < -1
             or grey[0] > 12 or grey[-1] < 245 or not 80 < mid < 150
             or not 155 < white < 245 or not np.all(cube[..., 3] == 255)):
         raise ValueError(f"Unexpected AgX grey ramp (display codes): {grey.tolist()}")

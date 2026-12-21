@@ -2,6 +2,7 @@
  * Run at the repo root with the pinned Node after ./scripts/setup.
  *
  *   BAY_ASSETS=/absolute/bake node studio/bake/compare.mjs auto path/to/S5_reveal.jpg studio/out/compare
+ *   BAY_ASSETS=/absolute/bake node studio/bake/compare.mjs 'auto?tier=auto' path/to/views-directory studio/out/compare
  *   node studio/bake/compare.mjs 'http://localhost:5173/bay.html' path/to/S5_reveal.jpg studio/out/compare
  *
  * "auto" builds and serves a temporary static bay. Append a query (auto?...) for
@@ -9,17 +10,21 @@
  * Only comparison.jpg is sized for Git. Keep the lossless images and JSON local.
  */
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { measure, regions } from './compare-metrics.mjs'
 import { chromium } from '@playwright/test'
 import { build, preview as serve } from 'vite'
 
 const [target, source, output] = process.argv.slice(2)
 if (!target || !source || !output) {
-  throw new Error('Usage: node studio/bake/compare.mjs auto|URL S5_reveal.jpg OUTPUT_DIR')
+  throw new Error('Usage: node studio/bake/compare.mjs auto|URL S5_reveal.jpg|VIEWS_DIR OUTPUT_DIR')
 }
-const reference = await readFile(source)
+const pair = (await stat(source)).isDirectory()
+  ? JSON.parse(await readFile(join(source, 'views.json'), 'utf8')) : null
+const reviewOnly = process.env.BAY_REVIEW_ONLY === '1'
 const viewport = { width: 1920, height: 1080 }
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -79,7 +84,7 @@ async function capture(page, url) {
 
 // Decode both images with the same browser and compare the display-referred
 // sRGB bytes at native resolution. No balancing, registration or cropping.
-async function compare({ cycles, browser, width, height }) {
+async function compare({ cycles, browser, width, height, title, boxes, reviewOnly }) {
   function context(w, h) {
     const canvas = document.createElement('canvas')
     canvas.width = w
@@ -100,31 +105,15 @@ async function compare({ cycles, browser, width, height }) {
   const a = await decode(cycles)
   const b = await decode(browser)
   const diff = pixels.createImageData(width, height)
-  let absolute = 0, squared = 0, bias = 0
-  for (let i = 0; i < diff.data.length; i += 4) {
-    for (let j = i; j < i + 3; j++) {
-      const delta = b.rgba[j] - a.rgba[j]
-      diff.data[j] = Math.abs(delta)
-      absolute += Math.abs(delta)
-      squared += delta * delta
-      bias += delta
-    }
-    diff.data[i + 3] = 255
-  }
-  const count = width * height * 3
-  const stats = {
-    units: 'sRGB bytes per RGB channel (0–255)',
-    mae: absolute / count,
-    rmse: Math.sqrt(squared / count),
-    meanWebGLMinusCycles: bias / count,
-  }
+  const stats = window.measure(a.rgba, b.rgba, width, height, boxes, diff.data)
   pixels.putImageData(diff, 0, 0)
-  const difference = pixels.canvas.toDataURL('image/png')
+  const difference = reviewOnly ? null : pixels.canvas.toDataURL('image/png')
   // Gain is only for the third panel. Keep the archived difference at 1×.
   for (let i = 0; i < diff.data.length; i++) diff.data[i] *= 3
   pixels.putImageData(diff, 0, 0)
   const panels = [
-    ['Cycles', a.image], ['WebGL 2', b.image], ['Absolute RGB difference × 3', pixels.canvas],
+    ['Cycles  /  ' + title, a.image], ['WebGL 2  /  ' + title, b.image],
+    ['Absolute RGB difference × 3    MAE ' + stats.mae.toFixed(2), pixels.canvas],
   ]
   const w = 768, h = 432, gutter = 16, header = 58
   const strip = context(w * 3 + gutter * 4, h + header + gutter)
@@ -145,6 +134,50 @@ async function compare({ cycles, browser, width, height }) {
   throw new Error('Comparison JPEG exceeds the preview budget')
 }
 
+async function run(browser, base, pose) {
+  const url = new URL(base)
+  const view = pair?.views[pose]
+  if (pair) {
+    if (pose === 'mid') url.searchParams.set('view', pose)
+    else url.searchParams.delete('view')
+  }
+  const title = { s5: 'S5 entrance', mid: 'Bay 15', up: 'Clerestory' }[pose] ?? 'Diagnostic'
+  const reference = await readFile(pair ? join(source, view.file) : source)
+  const hashes = { cycles: sha256(reference) }
+  if (pair && hashes.cycles !== view.sha256) throw new Error('Cycles review file does not match views.json')
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' })
+  try {
+    const { frame, metrics } = await capture(page, url)
+    if (pair && !isDeepStrictEqual(metrics.bay.camera, view.camera)) {
+      throw new Error(pose + ': browser and reference cameras differ')
+    }
+    if (pair && Math.abs(metrics.bay.exposure - pair.exposure) > 1e-4) {
+      throw new Error('Exposure mismatch. Re-render using --bake: ' + metrics.bay.exposure + ' vs ' + pair.exposure)
+    }
+    await page.goto('about:blank')
+    // Install the same pure measurement function exercised by the Node tests.
+    await page.addScriptTag({ content: 'window.measure = ' + measure.toString() })
+    const { stats, difference, preview } = await page.evaluate(compare, {
+      cycles: 'data:image/jpeg;base64,' + reference.toString('base64'),
+      browser: 'data:image/png;base64,' + frame.toString('base64'),
+      title, boxes: pair ? regions[pose] : {}, reviewOnly, ...viewport,
+    })
+    const fromUrl = data => Buffer.from(data.split(',')[1], 'base64')
+    const files = { 'comparison.jpg': fromUrl(preview) }
+    if (!reviewOnly) Object.assign(files, { 'browser.png': frame, 'difference.png': fromUrl(difference) })
+    const prefix = pair ? pose + '-' : ''
+    for (const [name, data] of Object.entries(files)) {
+      await writeFile(join(output, prefix + name), data)
+      hashes[name] = sha256(data)
+    }
+    const report = { browser: browser.version(), query: url.search, ...metrics, reference: pair, stats, sha256: hashes }
+    await writeFile(join(output, prefix + 'metrics.json'), JSON.stringify(report, null, 2) + '\n')
+    console.log({ pose, output, renderer: metrics.renderer, stats, sha256: hashes })
+  } finally {
+    await page.close()
+  }
+}
+
 let server, browser, temporary
 try {
   let url
@@ -163,25 +196,10 @@ try {
   }
   url.searchParams.set('capture', '1')
   browser = await launch()
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' })
-  const { frame, metrics } = await capture(page, url)
-  await page.goto('about:blank')
-  const { stats, difference, preview } = await page.evaluate(compare, {
-    cycles: 'data:image/jpeg;base64,' + reference.toString('base64'),
-    browser: 'data:image/png;base64,' + frame.toString('base64'),
-    ...viewport,
-  })
-  const fromUrl = data => Buffer.from(data.split(',')[1], 'base64')
-  const files = { 'browser.png': frame, 'difference.png': fromUrl(difference), 'comparison.jpg': fromUrl(preview) }
-  const hashes = { cycles: sha256(reference) }
   await mkdir(output, { recursive: true })
-  for (const [name, data] of Object.entries(files)) {
-    await writeFile(join(output, name), data)
-    hashes[name] = sha256(data)
+  for (const pose of pair ? ['s5', 'mid'] : [url.searchParams.get('view') ?? 's5']) {
+    await run(browser, url, pose)
   }
-  const report = { browser: browser.version(), query: url.search, ...metrics, stats, sha256: hashes }
-  await writeFile(join(output, 'metrics.json'), JSON.stringify(report, null, 2) + '\n')
-  console.log({ output, renderer: metrics.renderer, stats, sha256: hashes })
 } finally {
   await browser?.close()
   await server?.close()
