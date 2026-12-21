@@ -88,6 +88,30 @@ Their MAEs are [4.21 for ashlar](courses-comparison.jpg),
 [6.93 with the door](ashlar-comparison.jpg), [5.43 for paving](paving-comparison.jpg)
 and [11.71 for the grille](grille-comparison.jpg).
 
+## After the browser captures
+
+The assigned worker disappeared. A local test used the same production
+bundle and decoder workers with an offscreen OpenGL ES context via ANGLE
+and SwiftShader. It ran on the older material pack, whose 26 files still
+match the manifest from `astra-140121-25957`. Both passes used full maps,
+the same seven 1920 × 1080 poses and the original Cycles JPEGs. A Node
+test harness supplied the canvas and resources and read the RGBA8 buffer
+directly. These diagnostics are separate from the Chromium evidence above.
+
+| Local offscreen MAE | S5 | Bay 15 | Up | Courses | Door | Paving | Grille |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before, 1c74893 | 5.567 | 5.114 | 4.684 | 4.212 | 6.933 | 5.505 | 11.709 |
+| After, 58fe86d | 5.459 | 5.046 | 4.612 | 4.208 | 6.901 | 5.485 | 9.039 |
+
+The diagonal bars had inward winding. Viewing both sides and integrating
+the bright sky across the rough reflection restored a light edge inside
+the diamonds. In the lattice rectangle the error fell from 16.87 to
+11.06. A wider pixel filter reduced the stair steps on the bases without
+a new pass. Some diagonal edges still show visible steps and the reveal still lacks variation.
+The source masonry also labels its variation `ax_rand` while the material
+library reads `ax_random`. Coordinate that change with the shell team and
+regenerate both sides of the comparison.
+
 ## What to repeat
 
 The automatic export has zero collapsed faces or UVs. Repairing the focal
