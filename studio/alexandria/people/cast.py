@@ -13,8 +13,10 @@ placement, e.g. {"wool_blue": "wool_ochre"}, or to a toned copy, e.g. {"linen": 
 (0.62, 0.56, 0.47))}, so an instance of a figure can wear other cloth.
 
 A climber is placed as (figure, marker): he stands on the props team's `climb_<marker>` empty,
-facing its +X (into the wall); while a ladder has no marker yet, CLIMBS gives its feet. Other
-figures step aside (along the aisle, or away from the nave) from any furniture or column that
+facing its +X (into the wall); while a ladder has no marker yet, CLIMBS gives its feet. A
+reader at a table is placed as (figure, "table:NR:45"[, recolour]): at the end, nearer the camera, of the
+props team's nave-edge table on the right (NR) or left (NL) nearest y 45. Other figures step
+aside (along the aisle, or away from the nave) from any of the props team's furniture that
 would stand in their footprint, so they never stand in a table or stool.
 """
 import hashlib
@@ -75,6 +77,7 @@ REVEAL = [
     ("woman", 4.3, 74.0, FLOOR, 352),            # 70 m: the lapis reader walking away through
                                                  # the pool at y 74.8
     ("reader", 5.4, 76.6, FLOOR, 215, {"wool_blue": BLUE_GREY}),   # 73 m: reading in that pool
+    ("bender", "table:NR:45"),                    # bent over the end of a reading table
     ("walker", -4.6, 100.0, FLOOR, 2),           # walking away down the nave, rolls under his arm
     ("priest", -4.8, 128.0, FLOOR, 20),
     ("talker_a", PARAPET, 92.0, G1, 268),        # at the gallery parapets
@@ -98,6 +101,7 @@ HALL = REVEAL + [
     ("walker", PARAPET, 75.5, G2, 0),
     ("priest", PARAPET, 131.0, G2, 262),
     ("climber", "L10_2"),                        # up the ladder on the left upper gallery
+    ("bender", "table:NL:64", {"wool_ochre": "wool_red"}),
 ]
 
 # Looking up: tiny people at the left upper gallery's parapet give the vault its height.
@@ -229,12 +233,36 @@ def climb_spot(name):
     return None
 
 
+def table_spot(spec, cam):
+    """(x, y, z, heading) 0.30 m beyond the camera's end of the table that `spec` names."""
+    _, side, near_y = spec.split(":")
+    tables = [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(f"table_{side}")]
+    if not tables:
+        return None
+    table = min(tables, key=lambda o: abs(o.matrix_world.translation.y - float(near_y)))
+    box = [Vector(c) for c in table.bound_box]
+    lo = Vector((min(c.x for c in box), min(c.y for c in box), 0.0))
+    hi = Vector((max(c.x for c in box), max(c.y for c in box), 0.0))
+    along = Vector((1.0, 0.0, 0.0)) if hi.x - lo.x >= hi.y - lo.y else Vector((0.0, 1.0, 0.0))
+    half = max(hi.x - lo.x, hi.y - lo.y) / 2
+    m = table.matrix_world
+    centre = m @ ((lo + hi) / 2)
+    axis = m.to_3x3() @ along
+    axis.z = 0.0
+    axis.normalize()
+    ends = [centre + axis * (half + 0.30), centre - axis * (half + 0.30)]
+    end = min(ends, key=lambda p: (p - cam).length)
+    face = centre - end
+    return end.x, end.y, m.translation.z, math.degrees(math.atan2(face.x, face.y))
+
+
 def obstacles():
-    """World footprints (x0, y0, x1, y1, z0, z1) of the things a figure must not stand in:
-    every mesh under 3 m across (tables, stools, lamp stands, boxes, ladders, plinths)."""
+    """World footprints (x0, y0, x1, y1, z0, z1) of the things a figure must not stand in: the
+    props team's furniture under 3 m across (tables, stools, lamp stands, boxes, ladders)."""
     boxes = []
-    for obj in bpy.data.objects:
-        if obj.type != 'MESH' or obj.name.startswith("person_"):
+    dressing = bpy.data.collections.get("dressing")
+    for obj in (dressing.all_objects if dressing else []):
+        if obj.type != 'MESH':
             continue
         corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
         xs, ys, zs = [c.x for c in corners], [c.y for c in corners], [c.z for c in corners]
@@ -311,12 +339,16 @@ def build(ctx):
         if fid not in meshes:
             skipped.add(fid)
             continue
-        if isinstance(entry[1], str):   # a climber on a marked ladder, placed there for this shot
-            spot = climb_spot(entry[1])
+        if isinstance(entry[1], str):   # on a marked ladder, or at a table: placed there for this shot
+            try:
+                spot = table_spot(entry[1], cam) if entry[1].startswith("table:") else climb_spot(entry[1])
+            except Exception as error:
+                spot = None
+                print(f"[people] {fid} at {entry[1]}: {error}")
             if spot is None:
-                print(f"[people] {fid}: no ladder {entry[1]} in this scene; not placed")
+                print(f"[people] {fid}: no {entry[1]} in this scene; not placed")
                 continue
-            (x, y, z, heading), more, marked = spot, [], True
+            (x, y, z, heading), more, marked = spot, list(entry[2:3]), True
         else:
             x, y, z, heading, *more = entry[1:]
             marked = False
