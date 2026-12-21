@@ -32,7 +32,10 @@ from .harbour_masonry import Mesher, faces_of
 
 COURSE = D.kit.ashlar.course_height        # 0.62 m
 BAND = 4 * COURSE                           # one setback every four courses
-YAW = math.radians(-32.0)                   # invention: turns the broad face to the harbour mouth
+# invention: one face looks east-north-east to the harbour mouth, and the face to the
+# north-north-west takes the sunrise edge-on, so from the sea west of the tower its white
+# stone shows a lit edge against the dawn
+YAW = math.radians(-15.0)
 
 
 def _figure(name, material, detail):
