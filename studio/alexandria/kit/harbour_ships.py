@@ -260,11 +260,11 @@ def build(ctx, coll, at):
     # ship moored at the quay on Pharos island under the tower
     rowed_galley = galley(detail, 38.0, name="hb_galley_oars", oars=True)
     rowed = boat(detail, 7.0, name="hb_boat_oars", oars=True)
-    work = ((sailing, (374.0, -1677.0), 90.0), (rowed_galley, (200.0, -1621.0), 244.0),
+    work = ((sailing, (374.0, -1677.0), 90.0), (rowed_galley, (117.0, -1488.0), 240.0),
             (sailing, (8.0, -1378.0), 200.0), (kinds[0], (-267.0, -1348.0), -100.0),
             (kinds[1], (-386.0, -1156.0), -96.0), (kinds[0], (-581.0, -1091.0), -104.0),
             (rowed, (571.0, -1805.0), 35.0), (skiff, (457.0, -1778.0), 75.0),
-            (rowed_galley, (-120.0, -1250.0), 170.0), (rowed_galley, (514.0, -1785.0), 249.0))
+            (rowed_galley, (-120.0, -1250.0), 170.0), (rowed_galley, (408.5, -1726.0), 246.0))
     for i, (meshes, (px, py), hd) in enumerate(work):
         _place(f"hb_work_{i}", meshes, coll, (px, py), math.radians(hd), sea)
     count += len(work)
