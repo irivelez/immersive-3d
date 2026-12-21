@@ -6,20 +6,11 @@ import {
 import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
 import type { finishPass } from './finish'
 import { compositeShader, downsampleShader, marchShader, resolveShader, vertexShader } from './shafts-shaders'
+import { tiers, type ShaftsTier } from './shafts-tiers'
 
 type Finish = ReturnType<typeof finishPass>
 type Shared = Record<string, IUniform>
 export type ShaftsOptions = { capture: boolean, mobile: boolean, redraw: () => void }
-
-// Resolution of the air buffer, march budget per cell and per frame, the frames
-// a still view averages, and the weight of each new frame while the camera
-// moves. The phone tier also leaves the air out of the 1/3-size floor mirror,
-// which otherwise marches every reflected fragment through the haze.
-export const tiers = {
-  half: { factor: 2, intervals: 8, steps: 6, frames: 16, moving: .2, mirrorAir: true },
-  quarter: { factor: 4, intervals: 4, steps: 4, frames: 12, moving: .3, mirrorAir: false },
-} as const
-export type ShaftsTier = keyof typeof tiers
 
 declare global {
   interface Window { __shafts?: Record<string, unknown> }
@@ -49,8 +40,10 @@ export function shaftsPass(renderer: WebGLRenderer, shared: Shared, finish: Fini
   if (!name) return null
 
   const tier = tiers[name]
-  // reflection.render draws the mirror before this pass, from the first frame on.
-  air.value = tier.mirrorAir
+  // Surfaces stop marching the air. That includes the 1/3-size floor mirror,
+  // drawn before this pass: its per-fragment march alone costs more than the
+  // whole low-resolution pass, so the reflection loses its haze.
+  air.value = false
   const size = new Vector2()
   const lowSize = new Vector2()
   const depthTexture = new DepthTexture(1, 1, UnsignedIntType)
@@ -129,10 +122,8 @@ export function shaftsPass(renderer: WebGLRenderer, shared: Shared, finish: Fini
     render(scene: Scene, camera: Camera) {
       if (!own) external++
       resize()
-      air.value = false
       renderer.setRenderTarget(colour)
       renderer.render(scene, camera)
-      air.value = tier.mirrorAir
 
       const e = camera.projectionMatrix.elements
       view.inverseProjection.value.copy(camera.projectionMatrixInverse)
