@@ -45,7 +45,8 @@ async function start() {
   const tier = params.get('tier') ?? (capture ? 'full' : 'auto')
   const mobile = matchMedia('(pointer:coarse)').matches
   let loadedBytes = [bake.assets.lut, bake.assets.ambient, bake.assets.visibility, bake.assets.sky]
-    .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength + (bake.assets.density?.bytes ?? 0))
+    .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength + (bake.assets.density?.bytes ?? 0)
+      + (bake.assets.marble?.bytes ?? 0))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const lightingPromise = illumination(bake, params.get('air') !== '0', reflection)
   const [models, lighting, dressing] = await Promise.all([

@@ -6,6 +6,7 @@ export interface Page {
   start: number
   end: number
   atlas?: { size: number, density?: number }
+  marble?: { size: number }
   mesh: string
   light: string
   preview?: string

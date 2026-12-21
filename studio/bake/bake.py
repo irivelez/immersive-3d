@@ -14,6 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
 import air
+import detail
 import dressing
 import surfaces
 import tiles
@@ -44,6 +45,8 @@ def arguments():
     parser.add_argument("--focus", type=int, choices=range(1, D.hall.bays),
                         help="isolate a bay centred on this column pair")
     parser.add_argument("--focus-size", type=int, default=1024)
+    parser.add_argument("--marble-size", type=int, default=0,
+                        help="optional fine luminance atlas for the two lower focal columns")
     parser.add_argument("--page-bays", type=int, help="cut the rest of the hall every N bays")
     parser.add_argument("--detail", type=int, choices=(0, 1, 2), default=1)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -51,6 +54,8 @@ def arguments():
         parser.error("positive integer required for --page-bays")
     if min(args.size, args.focus_size) < 128 or args.samples < 1 or args.margin < 1:
         parser.error("positive samples, padding and size >= 128 required")
+    if args.marble_size and (not args.focus or not 512 <= args.marble_size <= 4096):
+        parser.error("marble detail needs a focus and a size from 512 to 4096")
     args.out.mkdir(exist_ok=True, parents=True)
     return args
 
@@ -164,8 +169,8 @@ def prepare(page, size, margin, library):
     mesh.update()
     mesh.normals_split_custom_set(normals)
     surfaces.attributes(mesh, vertices, faces, tags)
-    # Keep TEXCOORD_1 for the existing loader. The surface data now shares
-    # the lightmap, so TEXCOORD_0 can compress to a constant.
+    # TEXCOORD_1 carries the paired surface and diffuse maps. TEXCOORD_0
+    # stays at zero outside the optional close-range marble patches.
     mesh.uv_layers.new(name="Reserved", do_init=False)
     uv1 = mesh.uv_layers.new(name="Light")
     uv1.uv.foreach_set("vector", np.asarray([uv for chart in coords for uv in chart], dtype=np.float32).ravel())
@@ -179,7 +184,7 @@ def prepare(page, size, margin, library):
     return obj, stats
 
 
-def bake(args, sc, obj, size, suffix, sources=()):
+def bake(args, sc, obj, size, suffix, sources=(), marble=None):
     bpy.ops.object.select_all(action="DESELECT")
     for source in sources:
         source.select_set(True)
@@ -207,10 +212,11 @@ def bake(args, sc, obj, size, suffix, sources=()):
     for source in sources:
         source.select_set(False)
 
-    def read():
-        pixels = np.empty(size * size * 4, dtype=np.float32)
-        image.pixels.foreach_get(pixels)
-        return pixels.reshape(size, size, 4)[:, :, :3].copy()
+    def read(source=image):
+        w, h = source.size
+        pixels = np.empty(w * h * 4, dtype=np.float32)
+        source.pixels.foreach_get(pixels)
+        return pixels.reshape(h, w, 4)[:, :, :3].copy()
 
     rgb = read()
     if not np.isfinite(rgb).all() or rgb.max() <= 0:
@@ -233,6 +239,23 @@ def bake(args, sc, obj, size, suffix, sources=()):
             if result != {'FINISHED'}:
                 raise RuntimeError(f"Material export failed: {result}")
             layers.append(read())
+            if not factors and marble:
+                width = marble["size"]
+                close = bpy.data.images.new("Marble", width, width, alpha=False, float_buffer=True)
+                close.colorspace_settings.name = 'Non-Color'
+                for tree, target in targets:
+                    target.image = close
+                    tree.nodes.active = target
+                bpy.context.view_layer.update()
+                result = bpy.ops.object.bake(type='EMIT', uv_layer="Reserved", margin=marble["margin"],
+                                             margin_type='EXTEND', use_selected_to_active=False,
+                                             target='IMAGE_TEXTURES')
+                if result != {'FINISHED'}:
+                    raise RuntimeError(f"Marble detail export failed: {result}")
+                detail.write(args.out / "marble.bin", read(close))
+                for _, target in targets:
+                    target.image = image
+                bpy.data.images.remove(close)
     for tree, target in targets:
         tree.nodes.remove(target)
     bpy.data.images.remove(image)
@@ -335,7 +358,10 @@ def prepare_pages(args, geometry, library):
         else:
             size = args.size
         obj, stats = prepare(section, size, args.margin, library)
-        receivers.append((obj, dict(start=start, end=end, atlas=stats)))
+        page = dict(start=start, end=end, atlas=stats)
+        if args.marble_size and start < args.focus * hall.bay < end:
+            page["marble"] = detail.assign(obj.data, section, hall, args.focus, args.marble_size, atlas.unwrap)
+        receivers.append((obj, page))
     return receivers
 
 
@@ -373,7 +399,9 @@ def main():
         suffix = f"-{i}" if i else ""
         obj.hide_render = False
         bpy.context.view_layer.update()
-        divisor = bake(args, sc, obj, page["atlas"]["size"], suffix, sources)
+        divisor = bake(args, sc, obj, page["atlas"]["size"], suffix, sources, page.get("marble"))
+        if "marble" in page:
+            files["marble"] = "marble.bin"
         if args.project:
             obj.hide_render = True
         for key in (["mesh", "light", "preview"] if divisor > 1 else ["mesh", "light"]):
@@ -401,7 +429,7 @@ def main():
         "assets": {key: asset(args.out / name) for key, name in files.items()},
     }
     for key, record in manifest["assets"].items():
-        if key.startswith(("light", "preview")):
+        if key.startswith(("light", "preview", "marble", "dressing")):
             record.update(source="studio/alexandria/materials and studio/assets/manifest.json",
                           license="LicenseRef-ProjectOriginal AND CC0-1.0")
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")

@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { inflateSync } from 'node:zlib'
 import { Box3, DataUtils, LoadingManager, Vector3 } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
@@ -33,6 +34,15 @@ function halfFloatPeak(data, stride) {
 }
 
 async function verifyTexture(key, buffer, bake, atlas) {
+  if (key === 'marble') {
+    const patches = bake.pages.filter(page => page.marble)
+    requireValid(patches.length === 1, 'Expected one close-range marble page')
+    const width = patches[0].marble.size
+    requireValid(Number.isInteger(width) && width >= 512 && width <= 4096, 'Bad marble size')
+    const values = inflateSync(new Uint8Array(buffer), { maxOutputLength: width ** 2 })
+    requireValid(values.length === width ** 2 && values.some(v => v), 'Missing marble detail')
+    return { width, height: width, bytes: values.length }
+  }
   if ((key === 'light' || key === 'preview') && bake.encoding) {
     requireValid(tileEncoding(buffer) === bake.encoding, 'Surface map and manifest encoding differ')
     const { data, width, height } = await unpackTile(buffer)

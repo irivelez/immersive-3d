@@ -128,6 +128,44 @@ class AtlasTest(unittest.TestCase):
         self.assertAlmostEqual(signed_area(uv[1]) * 256**2, 1)
         self.assertAlmostEqual(stats["occupancy"], sum(map(signed_area, uv)))
 
+    def test_drum_joints_straddle_texel_boundaries_after_packing(self):
+        from studio.alexandria.config import D
+        from studio.alexandria.kit.orders_geo import drum_joints
+        from studio.bake.atlas import _charts
+        from studio.bake.geometry import clean
+        from studio.bake.test_geometry import ionic
+
+        order = ionic(1)
+        data = (order.v, order.f, [None] * sum(map(len, order.f)), [1] * len(order.f), order.m, ["marble"])
+        vertices, faces, _, weights, *_ = clean(data)
+        c = D.hall.column
+        joints = drum_joints(c.base_height, c.height - c.capital_height, c.drums)
+        [(width, _, belt)] = [chart for chart in _charts(vertices, faces, weights) if chart[1] > 18]
+        for size in (256, 896):
+            uv, stats = unwrap(vertices, faces, weights, size, 2, snap=True)
+            rows = {}
+            for i in belt:
+                self.assertGreater(signed_area(uv[i]), 0.)
+                for v, (u, _) in zip(faces[i], uv[i]):
+                    z = vertices[v][2]
+                    self.assertEqual(rows.setdefault(z, u * size), u * size)
+            self.assertAlmostEqual(rows[min(rows)] - rows[max(rows)], width * stats["density"], delta=.04)
+            self.assertGreater(rows[min(rows)] - rows[joints[0]], stats["density"])
+            for joint in joints:
+                centre = rows[joint]
+                self.assertAlmostEqual(centre, round(centre), delta=.016)
+                self.assertTrue(centre < rows[joint - .00175] < round(centre) + .5)
+                self.assertTrue(centre > rows[joint + .00175] > round(centre) - .5)
+
+    def test_short_column_profiles_gain_samples_only_along_the_generator(self):
+        from studio.bake.atlas import _belt_chart
+        poly = {0: [(0., 0.), (.1, 0.), (.1, .024), (0., .024)]}
+        width, height, strips = _belt_chart(8., .024, poly, 168)
+        self.assertAlmostEqual(width, .060)
+        self.assertAlmostEqual(height, 8.)
+        self.assertAlmostEqual(signed_area(strips[0]), .006)
+        self.assertAlmostEqual(_belt_chart(.7, .024, poly, 28)[0], .024)
+
     def test_meshopt_grid_preserves_seam_and_thin_joints(self):
         vertices, faces = drum()
         args = (vertices, faces, [1] * len(faces), 1792, 2)

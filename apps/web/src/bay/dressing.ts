@@ -1,6 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, DataTexture, Group, InstancedBufferGeometry, InstancedInterleavedBuffer,
-  InstancedMesh, InterleavedBufferAttribute, LinearFilter, Matrix4, Mesh, RedFormat, ShaderMaterial, type IUniform,
+  InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter,
+  Matrix4, Mesh, RedFormat, RepeatWrapping, ShaderMaterial, type IUniform,
 } from 'three'
 import { unpackDressing } from './dressing-codec'
 import type { Footprint } from './slide'
@@ -16,8 +17,16 @@ const varying = `
   #else
     varying vec4 swatch;
   #endif
+  #ifdef OAK
+    varying vec4 wood;
+    varying vec3 localNormal;
+  #endif
 `
 const vertexShader = varying + `
+  #ifdef OAK
+    attribute float oakFace;
+    uniform float oakMetres;
+  #endif
   #ifdef SHELF
     attribute vec4 originTile;
     attribute vec3 along;
@@ -39,6 +48,13 @@ const vertexShader = varying + `
       vec3 scale2 = vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
       outward = normalize(m * (normal / scale2));
       swatch = pigment;
+      #ifdef OAK
+        // A stable cut of the same scan per placement. Work in the model
+        // frame so moving or turning a desk carries its grain with it.
+        vec3 offset = fract(instanceMatrix[3].yxy * vec3(.75488, .56984, .43851));
+        wood = vec4(position / oakMetres + offset, oakFace);
+        localNormal = normal;
+      #endif
     #endif
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
   }
@@ -46,6 +62,29 @@ const vertexShader = varying + `
 
 const fragmentShader = lighting + stone + varying + `
   uniform sampler2D rolls;
+  #ifdef OAK
+    uniform sampler2D oakGrain;
+    float grain() {
+      // Dominant face of the studio's box projection. Derive the footprint
+      // before choosing an axis to avoid wide mips at the turned leg seams.
+      vec3 dx = dFdx(wood.xyz), dy = dFdy(wood.xyz);
+      if (wood.w < .5) return 1.;
+      vec3 a = abs(localNormal);
+      vec3 u, v;
+      if (a.x > a.y && a.x > a.z) {
+        u = vec3(0., sign(localNormal.x), 0.);
+        v = vec3(0., 0., 1.);
+      } else if (a.y > a.z) {
+        u = vec3(-sign(localNormal.y), 0., 0.);
+        v = vec3(0., 0., 1.);
+      } else {
+        u = vec3(0., -sign(localNormal.z), 0.);
+        v = vec3(1., 0., 0.);
+      }
+      mat3x2 project = transpose(mat2x3(u, v));
+      return 2. * textureGrad(oakGrain, project * wood.xyz, project * dx, project * dy).r;
+    }
+  #endif
   void main() {
     if (mirrored && p.z < planeHeight) discard;
     #ifdef SHELF
@@ -55,6 +94,9 @@ const fragmentShader = lighting + stone + varying + `
       float metal = 0., width = .8;
     #else
       vec3 base = swatch.rgb * swatch.rgb;
+      #ifdef OAK
+        base *= grain();
+      #endif
       float metal = step(.999, swatch.a);
       float width = mix(swatch.a, .4, metal);
     #endif
@@ -79,17 +121,29 @@ export async function loadDressing(asset: Asset, shared: Record<string, IUniform
   if (!response.ok) throw new Error('Could not load ' + asset.file)
   const encoded = await response.arrayBuffer()
   if (encoded.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)
-  const { models, cards, width, tile, gutter, sheet, stats } = await unpackDressing(encoded)
+  const { models, cards, width, tile, gutter, sheet, stats, oak } = await unpackDressing(encoded)
   const scene = new Group()
   scene.rotation.x = -Math.PI / 2 // studio +Z becomes browser +Y
   const uniforms = { ...shared, dfgLUT: { value: null } }
   const obstacles: Footprint[] = []
   const transform = new Matrix4()
   const furniture = new ShaderMaterial({ uniforms, vertexShader, fragmentShader })
+  if (oak) {
+    const texture = new DataTexture(oak.data, oak.size, oak.size, RedFormat)
+    texture.minFilter = LinearMipmapLinearFilter
+    texture.magFilter = LinearFilter
+    texture.wrapS = texture.wrapT = RepeatWrapping
+    texture.generateMipmaps = true
+    texture.needsUpdate = true
+    furniture.defines.OAK = 1
+    furniture.uniforms = { ...uniforms, oakGrain: { value: texture }, oakMetres: { value: oak.metres } }
+  }
   for (const { positions, indices, normals, colours, transforms } of models) {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(positions, 3))
-    geometry.setAttribute('normal', new BufferAttribute(normals, 4, true))
+    const directions = new InterleavedBuffer(normals, 4)
+    geometry.setAttribute('normal', new InterleavedBufferAttribute(directions, 3, 0, true))
+    if (oak) geometry.setAttribute('oakFace', new InterleavedBufferAttribute(directions, 1, 3, true))
     geometry.setAttribute('pigment', new BufferAttribute(colours, 4, true))
     geometry.setIndex(new BufferAttribute(indices, 1))
     const mesh = new InstancedMesh(geometry, furniture, transforms.length / 16)

@@ -39,11 +39,22 @@ async function data(asset: Asset) {
 
 export async function illumination(bake: Bake, airEnabled: boolean, reflection: Reflection) {
   const { assets, lut, solar, volume, haze } = bake
-  const [sky, table, shadow, probes, densities] = await Promise.all([
+  const [sky, table, shadow, probes, densities, detail] = await Promise.all([
     new EXRLoader().loadAsync('./bake/' + assets.sky.file),
     data(assets.lut), data(assets.visibility), data(assets.ambient),
     assets.density ? data(assets.density) : null,
+    assets.marble ? data(assets.marble) : null,
   ])
+  let marble: DataTexture | undefined
+  if (detail) {
+    const size = bake.pages?.find(page => page.marble)?.marble?.size
+    const stream = new Blob([detail]).stream().pipeThrough(new DecompressionStream('deflate'))
+    const values = new Uint8Array(await new Response(stream).arrayBuffer())
+    if (!size || size > 4096 || values.length !== size * size) throw new Error('Invalid marble detail')
+    marble = new DataTexture(values, size, size, RedFormat)
+    marble.minFilter = marble.magFilter = LinearFilter
+    marble.needsUpdate = true
+  }
   const agx = new Data3DTexture(new Uint8Array(table), lut.size, lut.size, lut.size)
   const [nx, ny, nz] = volume.gridSize
   const ambient = new Data3DTexture(new Uint16Array(probes), nx, ny, nz * (volume.bands ?? 1))
@@ -110,9 +121,12 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
 
   function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
     return new ShaderMaterial({
-      name, defines: { USE_UV1: 1, ...(floor && { PAVING: 1 }), ...(bake.encoding && { SURFACE_MAP: 1 }) },
-      uniforms: { ...shared, dfgLUT, albedo: { value: colour }, roughness: { value: roughness }, irradiance },
+      name, defines: { USE_UV1: 1, ...(floor && { PAVING: 1 }), ...(bake.encoding && { SURFACE_MAP: 1 }),
+        ...(marble && name === 'AX_marble_white' && { MARBLE: 1 }) },
+      uniforms: { ...shared, dfgLUT, albedo: { value: colour }, roughness: { value: roughness }, irradiance,
+        marble: { value: marble } },
       vertexShader: `
+        varying vec2 detailUV;
         varying vec3 point;
         varying vec3 outward;
         varying vec2 chart;
@@ -123,9 +137,12 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
           outward = mat3(modelMatrix) * normal;
           // glTF UVs start at top left, EXRLoader starts at bottom left.
           chart = vec2(uv1.x, 1. - uv1.y);
+          detailUV = vec2(uv.x, 1. - uv.y);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
       fragmentShader: lighting + stone + `
+        varying vec2 detailUV;
+        uniform sampler2D marble;
         varying vec3 point;
         varying vec3 outward;
         varying vec2 chart;
@@ -141,6 +158,18 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
             vec4 material = texture(irradiance, uv + vec2(0., .5));
             vec3 energy = (exp2(light.rgb * 19.) - 1.) / 4096.;
             vec3 base = material.rgb * material.rgb;
+            #ifdef MARBLE
+              // Preserve the weathered colour's chroma, sampling the same
+              // graph more densely on the two lowest sets of drums.
+              vec2 footprint = fwidth(detailUV) * vec2(textureSize(marble, 0));
+              float fade = 1. - smoothstep(.8, 2., max(footprint.x, footprint.y));
+              fade *= 1. - smoothstep(3., 4., point.y);
+              if (detailUV.x > 0. && fade > 0.) {
+                float value = texture(marble, detailUV).r;
+                float y = dot(base, vec3(.2126, .7152, .0722));
+                base *= mix(1., value * value / max(y, .001), fade);
+              }
+            #endif
             float metal = light.a;
             float width = max(material.a, .04);
           #else
@@ -157,7 +186,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     })
   }
   const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
-    + (densities?.byteLength ?? 2) + 16 * 16 * 4
+    + (densities?.byteLength ?? 2) + (marble?.image.data?.byteLength ?? 0) + 16 * 16 * 4
   const display = { agx: shared.agx, exposure: shared.exposure, lutRange: shared.lutRange }
   return { environment, surface, textureBytes, display, shared }
 }

@@ -2,7 +2,9 @@
 // followed by its object-to-studio transforms and the pile cutouts.
 export async function unpackDressing(encoded: ArrayBuffer) {
   const header = new DataView(encoded)
-  if (header.byteLength < 8 || header.getUint32(0) !== 0x41584431) throw new Error('Unknown dressing map')
+  if (header.byteLength < 8) throw new Error('Unknown dressing map')
+  const version = header.getUint32(0)
+  if (version !== 0x41584431 && version !== 0x41584432) throw new Error('Unknown dressing map')
   const size = header.getUint32(4, true)
   if (size < 20 || size > 16 * 1024 * 1024) throw new Error('Invalid dressing size')
   const bytes = new Uint8Array(size)
@@ -59,7 +61,17 @@ export async function unpackDressing(encoded: ArrayBuffer) {
   }
   geometryBytes += cards.byteLength
   const sheet = new Uint8Array(raw, take(width * width), width * width)
+  let textureBytes = sheet.byteLength
+  let oak
+  if (version === 0x41584432) {
+    const size = count(), metres = view.getFloat32(take(4), true)
+    if (!size || size > 1024 || (size & (size - 1)) || !Number.isFinite(metres) || metres <= 0) {
+      throw new Error('Invalid oak tile')
+    }
+    oak = { size, metres, data: new Uint8Array(raw, take(size * size), size * size) }
+    textureBytes += (4 * size * size - 1) / 3 // full R8 mip chain
+  }
   if (cursor !== size) throw new Error('Unexpected trailing dressing data')
-  const stats = { prototypes, instances, piles, triangles, geometryBytes, textureBytes: sheet.byteLength }
-  return { models, cards, sheet, width, tile, gutter, stats }
+  const stats = { prototypes, instances, piles, triangles, geometryBytes, textureBytes }
+  return { models, cards, sheet, width, tile, gutter, stats, oak }
 }
