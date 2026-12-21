@@ -250,6 +250,26 @@ CAST = {
         "note": "Library servant half-way up a ladder, reaching for the upper cupboards; "
                 "knee-length chiton.",
     },
+    # Bent over the end of a reading table, both hands holding an open roll flat on it. The
+    # table (D.kit.table: 0.74 m high, 0.9 m wide) starts 0.30 m in front of his feet; cast.py
+    # stands him at the end of one of the props team's tables.
+    "bender": {
+        "table": True,
+        "macro": man(57, 0.42, 0.55, 0.5, (0.8, 0.05, 0.15)),
+        "height": 1.70, "skin": SKIN["greek"], "hair": "cap_beard", "hair_tone": HAIR["grey_brown"],
+        "pose": {
+            "pelvis": (0.0, 0.08, -0.03),
+            "rot": [("pelvis", 'X', 12.0), ("spine_01", 'X', 9.0), ("spine_02", 'X', 9.0), ("spine_03", 'X', 6.0),
+                    ("neck_01", 'X', 6.0), ("head", 'X', 16.0)],
+            "ik": {"calf_l": (0.11, 0.03, 0.069), "calf_r": (-0.11, 0.06, 0.069),
+                   "lowerarm_l": (0.19, -0.50, 0.85), "lowerarm_r": (-0.19, -0.49, 0.85)},
+        },
+        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_ochre", "drape": "hips",
+                                                             "below_knee": 0.26})],
+        "props": ["roll_on_table"],
+        "note": "Scholar bent over the end of a reading table, holding an open roll flat; long "
+                "chiton, ochre himation round the hips.",
+    },
     # A Greek woman walking slowly.
     "woman": {
         "macro": {"gender": 0.0, "age": age(30), "muscle": 0.45, "weight": 0.5, "height": 0.45,

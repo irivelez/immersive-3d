@@ -769,6 +769,13 @@ def make_props(fid, arm, spec):
             g = bone_world(arm, "middle_01_r")
             cylinder(bm, Vector((g.x, g.y, 0.0)), Vector((0, 0, 1)), 0.016, 1.86, 10)
             made.append(prop_object(f"{fid}_staff", bm, material("wood_dark")))
+        elif kind == "roll_on_table":  # an open roll held flat on a table 0.74 m high
+            top, yc = 0.74, -0.56
+            for x in (-0.17, 0.17):
+                cylinder(bm, Vector((x, yc - 0.135, top + 0.024)), Vector((0, 1, 0)), 0.024, 0.27, 12)
+            sheet = [bm.verts.new((x, y, top + 0.002)) for y in (yc - 0.12, yc + 0.12) for x in (-0.17, 0.17)]
+            bm.faces.new((sheet[0], sheet[1], sheet[3], sheet[2]))
+            made.append(prop_object(f"{fid}_roll", bm, material("papyrus")))
         elif kind == "roll_closed_l":  # a rolled-up roll across the left palm
             g = bone_world(arm, "middle_01_l")
             along = (bone_world(arm, "hand_l", "tail") - bone_world(arm, "lowerarm_l", "head")).normalized()
@@ -915,8 +922,9 @@ def build_figure(fid, spec, rng):
     fig["hair_tone"] = list(spec.get("hair_tone", (1.0, 1.0, 1.0)))
     fig["height"] = spec["height"]
     fig["note"] = spec.get("note", "")
-    if spec.get("climb"):
-        fig["climb"] = True
+    for key in ("climb", "table"):
+        if spec.get(key):
+            fig[key] = True
     # clean up the working objects
     for obj in parts + helpers + [floor_obj]:
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -969,6 +977,24 @@ def studio_ladder(lift):
     return mesh
 
 
+def studio_table():
+    """The end of a reading table (D.kit.table: 0.74 m high, 0.9 m wide), 0.30 m before the feet."""
+    bm = bmesh.new()
+
+    def box(x0, x1, y0, y1, z0, z1):
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(
+            Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), None, Vector((x1 - x0, y1 - y0, z1 - z0))))
+    box(-0.45, 0.45, -1.5, -0.30, 0.70, 0.74)
+    for x in (-0.40, 0.36):
+        for y in (-0.39, -1.45):
+            box(x, x + 0.045, y, y + 0.045, 0.0, 0.70)
+    mesh = bpy.data.meshes.new("studio_table")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(material("wood_oak"))
+    return mesh
+
+
 def studio_render(fig, path):
     """Three views of one figure: three-quarter front, three-quarter back, profile."""
     scene = bpy.context.scene
@@ -993,7 +1019,7 @@ def studio_render(fig, path):
         log("close render with flat materials:", repr(error))
         studio_mats = {}
     lift = 0.58 if fig.get("climb") else 0.0   # climbers stand two rungs up a studio ladder
-    ladder = studio_ladder(lift) if lift else None
+    ladder = studio_ladder(lift) if lift else (studio_table() if fig.get("table") else None)
     for j, heading in enumerate((-30.0, 150.0, 90.0)):
         inst = bpy.data.objects.new(f"view{j}", fig.data)
         inst.location = ((j - 1) * 1.6, 0, lift)
