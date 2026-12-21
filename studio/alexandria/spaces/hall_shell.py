@@ -477,7 +477,7 @@ def balustrade_panel(length, detail):
             if hi - lo > 0.05:
                 pa = (0.0, ya + (yb - ya) * lo, za + (zb - za) * lo)
                 pb = (0.0, ya + (yb - ya) * hi, za + (zb - za) * hi)
-                part.bar(pa, pb, width, width, (1.0, 0.0, 0.0), "bronze")
+                square_bar(part, pa, pb, width, width, (1.0, 0.0, 0.0), "bronze")
             c += step
     return part.mesh(name)
 
@@ -544,7 +544,7 @@ def stair_mesh(g, detail):
         for xs in (x0, x1 - 0.07):
             p0 = (xs + 0.035, y_start - run * 0.5, z_start - 0.12 + rise * 0.5)
             p1 = (xs + 0.035, y_end + run * 0.6, z_end - 0.12)
-            part.bar(p0, p1, 0.07, 0.34, (1.0, 0.0, 0.0), "cedar")
+            square_bar(part, p0, p1, 0.07, 0.34, (1.0, 0.0, 0.0), "cedar")
 
     # flight 1: floor to the first gallery, climbing towards the end wall
     run1 = (first / 0.2) * STAIR_TREAD
@@ -562,7 +562,7 @@ def stair_mesh(g, detail):
         part.box(b0 - 0.24, b0, y - 0.12, y + 0.12, -0.004, second - 0.16, "wood_dark")
     # rails on the open sides
     rail = 0.95
-    part.bar((b0 + 0.05, land_lo, first + rail), (b0 + 0.05, up_y0, second + rail), 0.07, 0.09,
+    square_bar(part, (b0 + 0.05, land_lo, first + rail), (b0 + 0.05, up_y0, second + rail), 0.07, 0.09,
              (1.0, 0.0, 0.0), "wood_dark")
     for y, z0 in ((land_lo, first), (up_y0, second)):
         part.box(b0, b0 + 0.1, y - 0.05, y + 0.05, z0, z0 + rail + 0.05, "wood_dark")
@@ -660,6 +660,33 @@ def end_outline(g, x0, x1, z0):
         if not clean or abs(p[0] - clean[-1][0]) > 1e-6 or abs(p[1] - clean[-1][1]) > 1e-6:
             clean.append(p)
     return clean
+
+
+def square_bar(part, p0, p1, width, depth, side, material):
+    """A straight bar of rectangular section from p0 to p1, `width` across `side` and `depth`
+    along side x direction. Like masonry's Part.bar, whose boxes come out inside out."""
+    p0, p1, side = Vector(p0), Vector(p1), Vector(side)
+    d = (p1 - p0).normalized()
+    up = side.cross(d).normalized()
+    w, h = side * (width / 2), up * (depth / 2)
+    part.quadbox([p0 - w - h, p0 + w - h, p1 + w - h, p1 - w - h,
+                  p0 - w + h, p0 + w + h, p1 + w + h, p1 - w + h], material)
+
+
+def shaft(part, p0, p1, r0, r1, material, segments):
+    """A capped round shaft from p0 (radius r0) to p1 (radius r1), smooth shaded."""
+    p0, p1 = Vector(p0), Vector(p1)
+    axis = (p1 - p0).normalized()
+    side = axis.orthogonal().normalized()
+    up = axis.cross(side).normalized()
+    a, b = [part.verts([c + (side * math.cos(2 * math.pi * k / segments) +
+                             up * math.sin(2 * math.pi * k / segments)) * r for k in range(segments)])
+            for c, r in ((p0, r0), (p1, r1))]
+    for k in range(segments):
+        j = (k + 1) % segments
+        part.face([a[k], a[j], b[j], b[k]], material, smooth=True)
+    part.face(a[::-1], material)
+    part.face(b, material)
 
 
 def prism_y(part, outline, y0, y1, material):
@@ -840,7 +867,7 @@ def far_opening(ctx, coll, g):
                 da, db = qa - pa, qb - pb
                 n = (da * da + db * db) ** 0.5
                 ext = thin / 2 / n            # run each bar a little into the grid bars
-                grille.bar((pa - da * ext, ym, pb - db * ext), (qa + da * ext, ym, qb + db * ext), thin,
+                square_bar(grille, (pa - da * ext, ym, pb - db * ext), (qa + da * ext, ym, qb + db * ext), thin,
                            (y1 - y0) * 0.6, (-db / n, 0.0, da / n), metal)
     lib.add("far_grille", grille.mesh(), coll)
 
@@ -871,7 +898,7 @@ def shrine(ctx, coll, g):
     part.box(-1.30, 1.30, ya - 0.72, ya + 0.72, deck + 0.25, deck + 1.10, "marble_white")
     part.box(-1.45, 1.45, ya - 0.86, ya + 0.86, deck + 1.10, deck + 1.30, "marble_white")
     for s in (-1, 1):
-        part.bar((s * 1.20, ya - 0.86, deck + 1.50), (s * 1.20, ya + 0.86, deck + 1.50), 0.40, 0.40,
+        square_bar(part, (s * 1.20, ya - 0.86, deck + 1.50), (s * 1.20, ya + 0.86, deck + 1.50), 0.40, 0.40,
                  (1.0, 0.0, 0.0), "marble_white")
 
     # the naiskos: a free-standing canopy on four Ionic columns over the three middle plinths,
@@ -907,7 +934,7 @@ def shrine(ctx, coll, g):
         n = Vector((s * rise, 0.0, span)) / slope                                     # out of the roof
         eave = Vector((s * span, ym, z0)) - t * 0.30 + n * 0.13
         ridge = Vector((0.0, ym, z0 + rise)) + t * 0.12 + n * 0.13
-        part.bar(eave, ridge, 0.26, length, n, "marble_white")                         # roof slabs, raking cornices
+        square_bar(part, eave, ridge, 0.26, length, n, "marble_white")                         # roof slabs, raking cornices
         for y in (y0e - 0.40, y1e + 0.40):                                            # corner acroteria
             part.box(s * span - 0.16, s * span + 0.16, y - 0.12, y + 0.12, z0 + 0.10, z0 + 0.52, "marble_white")
     for y in (y0e - 0.40, y1e + 0.40):                                                # ridge acroteria
@@ -930,7 +957,7 @@ def shrine_column(height, radius, detail):
     part.cylinder((0, 0, 0.14), (0, 0, 0.26), r + 0.13, m, segments=seg)              # torus
     part.cylinder((0, 0, 0.26), (0, 0, 0.34), r + 0.05, m, segments=seg)              # scotia
     part.cylinder((0, 0, 0.34), (0, 0, 0.44), r + 0.10, m, segments=seg)              # torus
-    part.cylinder((0, 0, 0.44), (0, 0, height - 0.40), r, m, segments=seg, radius1=top_r)
+    shaft(part, (0, 0, 0.44), (0, 0, height - 0.40), r, top_r, m, seg)
     part.cylinder((0, 0, height - 0.40), (0, 0, height - 0.28), top_r + 0.07, m, segments=seg)   # echinus
     for s in (-1, 1):
         x = s * (top_r + 0.12)
@@ -971,11 +998,11 @@ def roofs(ctx, coll, g):
         for s in (-1, 1):
             a = (0.0, y, ridge_under + th)
             b = (s * ne, y, nu + th)
-            part.bar(a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
+            square_bar(part, a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
             a = (s * (g.roof_in + 0.4), y, g.roof_top - 0.4 * g.slope_a)
             b = (s * g.eave, y, g.roof_top - (g.eave - g.roof_in) * g.slope_a)
-            part.bar(a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
-    part.bar((0.0, y0, ridge_under + th + 0.05), (0.0, y1, ridge_under + th + 0.05), 0.34, 0.30,
+            square_bar(part, a, b, 0.20, 0.16, (0.0, 1.0, 0.0), "terracotta")
+    square_bar(part, (0.0, y0, ridge_under + th + 0.05), (0.0, y1, ridge_under + th + 0.05), 0.34, 0.30,
              (1.0, 0.0, 0.0), "terracotta")
     lib.add("roofs", part.mesh(), coll)
 
@@ -1013,6 +1040,6 @@ def entrance_front(part, g):
         d = (b - a).normalized()
         n = Vector((s * d.z, 0.0, -s * d.x))                                          # up, off the roof
         off = n * (width / 2 - 0.2)
-        part.bar(a + off, b + off, width, rake, n, "marble_white")
+        square_bar(part, a + off, b + off, width, rake, n, "marble_white")
     apex = nave_roof_under(g, 0.0)                    # a plinth for an acroterion closes the apex
     part.box(-0.45, 0.45, face - rake - 0.08, face, apex - 0.3, apex + 0.75, "marble_white")

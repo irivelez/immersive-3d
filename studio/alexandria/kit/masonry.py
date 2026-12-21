@@ -99,11 +99,10 @@ class Part:
 
     def bar(self, p0, p1, width, depth, side, material):
         """A straight bar of rectangular section from p0 to p1. `side` is a unit vector across
-        the bar for its `width`; depth runs along side x direction (that order keeps the
-        faces pointing outwards)."""
+        the bar for its `width`; depth runs along side x direction."""
         p0, p1, side = Vector(p0), Vector(p1), Vector(side)
         d = (p1 - p0).normalized()
-        up = side.cross(d).normalized()
+        up = d.cross(side).normalized()
         w, h = side * (width / 2), up * (depth / 2)
         corners = [p0 - w - h, p0 + w - h, p1 + w - h, p1 - w - h,
                    p0 - w + h, p0 + w + h, p1 + w + h, p1 - w + h]
@@ -176,17 +175,16 @@ class Part:
                 self.face([r0[j], r1[j], r1[j + 1], r0[j + 1]], material, smooth)
         return rings
 
-    def cylinder(self, p0, p1, radius, material, segments=16, caps=True, smooth=True, radius1=None):
-        """A round bar from p0 to p1 (a roll, bolster, rail or shaft); `radius1`, if given, is
-        the radius at p1 (a tapered shaft)."""
+    def cylinder(self, p0, p1, radius, material, segments=16, caps=True, smooth=True):
+        """A round bar from p0 to p1 (a roll, bolster or rail)."""
         p0, p1 = Vector(p0), Vector(p1)
         axis = (p1 - p0).normalized()
         side = axis.orthogonal().normalized()
         up = axis.cross(side).normalized()
         rings = []
-        for c, rad in ((p0, radius), (p1, radius if radius1 is None else radius1)):
+        for c in (p0, p1):
             rings.append(self.verts([c + (side * math.cos(2 * math.pi * k / segments) +
-                                          up * math.sin(2 * math.pi * k / segments)) * rad
+                                          up * math.sin(2 * math.pi * k / segments)) * radius
                                      for k in range(segments)]))
         a, b = rings
         for k in range(segments):
