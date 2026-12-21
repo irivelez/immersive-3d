@@ -677,9 +677,11 @@ def silt(b, x0, x1, y0, y1, top, rng, step=0.08):
         grid.append(row)
     b.block()
     for j in range(ny):
-        sandy = noise(drift, ys[j] - y0, lattice * 4, None) > 0.62
+        v = (ys[j] + ys[j + 1]) / 2 - y0
         for i in range(nx):
-            b.use("sand" if sandy and 0 < i < nx - 1 else "earth")
+            # ragged drifts: a slow noise along the channel, broken up by the lumps
+            sandy = noise(drift, v, lattice * 4, None) + 0.22 * noise(lump, v, lattice, (i + 0.5) / nx) > 0.66
+            b.use("sand" if sandy else "earth")
             b.face((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
     b.use("earth")
     # close the bed's ends and sides down into the channel
