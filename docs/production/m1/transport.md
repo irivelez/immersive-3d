@@ -158,14 +158,22 @@ one third of each screen dimension. Hide both floor materials, reject sky
 under the walls, and filter the linear HDR result according to roughness and
 view angle. Project the vertical reflection spread from the actual paving
 point to the hall envelope. Widen the horizontal filter for the elevated
-part of the lobe. Use incident probes for the broad tail and for the
-weight of rays missing from the reflected frame. Start air at
-the floor crossing in this pass. Other surfaces use the incident probes at
+part of the lobe. Normalise the visible part of the lobe by its sampled
+coverage. Use incident probes for the wide-angle tail and where no
+reflection ray is available. Start air at the floor crossing in this pass. Other surfaces use the incident probes at
 their reflected direction plus the direct GGX highlight of the studio lamp.
 For each bronze door leaf, project the rough reflection onto the opening,
 accounting for the narrowing lobe at grazing incidence. Integrate the
 sky on either side of the horizon with separate quadrature intervals.
-The renderer's GGX integral splits energy between the dielectric or conductor and its diffuse layer.
+The renderer's GGX integral splits energy between the dielectric or
+conductor and its diffuse layer.
+
+The bronze screen sits behind the far end of the haze box. A second grid
+inside the window recess sits 15 cm in front of the bronze border. Keep its
+six directional measurements separate in a 4 × 7 ambient cube grid. For a
+reflection toward the hall, weight the three visible faces by the squared
+direction components. Rays aimed back into the screen still use broad
+hall light. The model misses some bounce between bars and the reveal.
 
 The camera finish approximates the studio's bright spill and warm halation
 using a quarter-resolution highlight pyramid. Fringe, vignette and fixed
@@ -179,16 +187,21 @@ probe gloss, air and AgX but omits the mirror and optical finish.
 
 At the focus, the two nearest nave reading sets use the same light,
 colour, roughness and metalness bake as the architecture. Their geometry
-leaves the instanced set. The original world bounds keep the tables and
-seats solid during the walk. Other tables, seating, cupboards and lamps share indexed geometry
+leaves the instanced set. The page boundary runs through both tables,
+so assign all their faces to the focal page as a unit. Keep the studio
+triangulation of the curled papyrus and use the face normal at folds where
+the smooth normal points inward. The original world bounds keep the tables
+and seats solid during the walk.
+
+Other tables, seating, cupboards and lamps share indexed geometry
 and instance transforms. The roll ends use local, shelf-aligned cutouts of
 the studio's original variants in a single-channel atlas. This keeps the
 shelf layout without flattening half a million rolls. Their depth disappears
 at oblique angles. Furniture uses studio recipe colours, local incident
 probes and the same solar visibility and air. AXD2 adds a shared 512²
 luminance map from the calibrated oak scan for tables and seats. Project
-it on local axes at the studio scale and filter with mipmaps. The floor collision model covers
-the plinths and low furniture. Figures are outside this export.
+it on local axes at the studio scale and filter with mipmaps. The floor
+collision model covers the plinths and low furniture. Figures are outside this export.
 
 Automatic mode loads the shared data, geometry and one coarse map per page.
 At most two page requests decode in parallel, one on coarse pointers. After

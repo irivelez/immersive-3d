@@ -58,7 +58,8 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
   fraction and rounded up to multiples of 256. Inspect each actual extent,
   density, coverage and padded area under `pages` in the manifest.
 - `--fine-shafts` keeps the more detailed flute cuts on this pair.
-  `--reading` bakes the nearby desk sets. `--grain` adds high-frequency
+  `--reading` bakes both nave desk sets on one page. Choose a station
+  with reading furniture in S5 or omit that option. `--grain` adds high-frequency
   detail from the four studio scans.
 - `--marble-size 2048` adds a close-range luminance layer for both column
   bases and lower drums on the focal page. Omit it to use paired maps only.
