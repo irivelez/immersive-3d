@@ -27,7 +27,7 @@ import random
 
 from .. import lib
 from ..config import D, stations
-from ..kit import orders
+from ..kit import approach_door, orders
 from ..kit.approach_kit import Builder, ashlar, pave
 
 MARBLE = "marble_white"
@@ -35,19 +35,23 @@ ASHLAR = "limestone_ashlar"
 ROUGH = "limestone_rough"
 PAVING = "paving_limestone"
 GRANITE = "granite_red"
+MORTAR = "sand"              # lime and sand pointing in the paving joints (no mortar material yet)
 
 # Section of the raking cornice, (back from the sima's face, up from the soffit) in metres:
 # bed moulding (ovolo), corona with its drip, fillet and a cyma recta sima. Invention after
 # Hellenistic Ionic cornices (Priene, Magnesia; analogy).
-RAKING = [(1.55, 0.0), (0.77, 0.0), (0.70, 0.05), (0.61, 0.14), (0.55, 0.22), (0.51, 0.25), (0.15, 0.25),
-          (0.15, 0.62), (0.21, 0.64), (0.21, 0.68), (0.19, 0.74), (0.13, 0.86), (0.07, 0.98), (0.02, 1.06),
-          (0.0, 1.12), (0.0, 1.15), (1.55, 1.15)]
+# The corona's arrises and the sima's lip carry 15 mm chamfers, so they catch a line of light.
+RAKING = [(1.55, 0.0), (0.77, 0.0), (0.70, 0.05), (0.61, 0.14), (0.55, 0.22), (0.51, 0.25), (0.165, 0.25),
+          (0.15, 0.265), (0.15, 0.605), (0.164, 0.625), (0.21, 0.64), (0.21, 0.68), (0.19, 0.74), (0.13, 0.86),
+          (0.07, 0.98), (0.02, 1.06), (0.0, 1.12), (0.0, 1.135), (0.015, 1.15), (1.55, 1.15)]
 
 
 def build(ctx):
     at = stations()
     coll = lib.collection("approach")
     porch(ctx, coll, at)
+    if "hall" in (getattr(ctx, "groups", None) or ()):
+        approach_door.build(ctx, coll)          # the leaves and the sill hang in the shell's doorway
     podium(ctx, coll, at)
     forecourt(ctx, coll, at)
     walk(ctx, coll, at)
@@ -80,6 +84,36 @@ def reach(mesh, spec, width):
     if not xs:
         return width / 2 + 0.45, spec.architrave + spec.frieze + spec.cornice
     return max(xs), max(zs)
+
+
+def mitred(mesh, name, cuts):
+    """A copy of an orders-kit mesh cut by vertical planes [(point, normal)] in the mesh's own
+    frame, dropping what lies on the normal's side and closing the cut, for mitred corners.
+    The kit's mesh is shared and cached, so it is never cut itself."""
+    import bmesh
+    from mathutils import Vector
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    for co, no in cuts:
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        res = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=Vector(co),
+                                     plane_no=Vector(no).normalized(), clear_outer=True)
+        edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]
+        if edges:
+            filled = bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+            for f in filled["faces"]:
+                f.smooth = False
+            for e in edges:                            # no smoothing across the mitre
+                e.smooth = False
+    out = mesh.copy()
+    out.name = name
+    bm.to_mesh(out)
+    bm.free()
+    try:
+        out.set_sharp_from_angle(angle=math.radians(30.0))   # as the kit shades its entablatures
+    except Exception as error:
+        print(f"[approach] sharp edges not set on {name}: {error}")
+    return out
 
 
 def porch_edge(at):
@@ -126,6 +160,37 @@ def run(b, x0, x1, y0, y1, z0, z1, rng, along="y", length=(1.6, 2.6), bevel=0.01
     return b
 
 
+def kerbs(b, lip, width, y0, y1, top, bottom, rng, detail):
+    """The drain's sides: a line of long dressed kerb stones on each side of the channel, so
+    its edge and the shadow it casts run straight, broken only at the kerbs' own joints.
+    Each stone has one arris to the channel, worn round, and the others barely broken. The
+    joints are pointed with mortar that follows the stones' profile 3 mm in, so they show
+    as a fine line and no light gets through them into the channel."""
+    def profile(r, zt, inset=0.0):
+        if not detail:
+            return [(0.0, bottom), (0.0, zt), (width, zt), (width, bottom)]
+        k = r - inset
+        return [(inset, bottom), (inset, zt - r), (r - 0.707 * k, zt - r + 0.707 * k), (r, zt - inset),
+                (width - 0.004, zt - inset), (width - inset, zt - 0.004 - inset), (width - inset, bottom)]
+
+    j = 0.002 if detail else 0.0
+    for s in (-1, 1):
+        stones = []
+        y = y0
+        while y < y1 - 1e-3:
+            yb = min(y1, y + rng.uniform(1.4, 2.4) * (rng.uniform(0.4, 1.0) if not stones else 1.0))
+            if y1 - yb < 0.7:
+                yb = y1
+            stones.append((y, yb, rng.uniform(0.010, 0.016), top + rng.uniform(-0.0012, 0.0008) if detail else top))
+            y = yb
+        for i, (ya, yb, r, zt) in enumerate(stones):
+            b.use(ASHLAR).block().prism([(s * (lip + u), v) for u, v in profile(r, zt)], "y", ya + j, yb - j)
+            if detail and i + 1 < len(stones):
+                rr, zz = max(r, stones[i + 1][2]), min(zt, stones[i + 1][3])
+                b.use(MORTAR).block().prism([(s * (lip + u), v) for u, v in profile(rr, zz, 0.003)], "y",
+                                            yb - j - 0.0005, yb + j + 0.0005)
+    return b
+
 def gable(b, x0, x1, y0, y1, eave, pitch, thick=0.3):
     """A gabled roof slab running along Y between x0 and x1 (ridge in the middle)."""
     xm = (x0 + x1) / 2
@@ -164,7 +229,9 @@ def porch(ctx, coll, at):
 
     column = orders.column_mesh(col, "ionic", detail)
     for k, x in enumerate(porch_axes()):
-        lib.add(f"porch_column_{k}", column, coll, loc=(x, y0, 0.0))
+        # the two front corners carry Greek angle capitals (ax-orders, #34)
+        mesh = orders.corner_column_mesh(col, detail, 1 if x > 0 else -1) if abs(abs(x) - corner) < 0.01 else column
+        lib.add(f"porch_column_{k}", mesh, coll, loc=(x, y0, 0.0))
     returns = []
     y = y0 + p.return_bay
     while y < wall - 3.0:
@@ -172,14 +239,23 @@ def porch(ctx, coll, at):
         y += p.return_bay
     for s, tag in ((-1, "L"), (1, "R")):
         for i, y in enumerate(returns):
-            lib.add(f"porch_return_{tag}{i}", column, coll, loc=(s * corner, y, 0.0))
+            # their entablature runs along Y, so their volutes face out to the flank
+            lib.add(f"porch_return_{tag}{i}", column, coll, loc=(s * corner, y, 0.0), rot=(0.0, 0.0, math.pi / 2))
 
+    # front and side entablatures meet in mitred corners: each run is drawn past the corner
+    # to the outer edge of the cornice and cut on the diagonal through the corner axis, so
+    # every moulding of the orders kit turns the corner
     w = col.upper_diameter * 1.05
-    front = orders.entablature_mesh(2 * corner + w, ent, width=w, detail=detail)
-    lib.add("porch_entablature_front", front, coll, loc=(-corner - w / 2, y0, top), rot=(0.0, 0.0, -math.pi / 2))
-    side = orders.entablature_mesh(wall - (y0 + w / 2), ent, width=w, detail=detail)
+    probe = orders.entablature_mesh(4.0, ent, width=w, detail=detail)
+    r, _ = reach(probe, ent, w)                  # half depth of the entablature at the cornice
+    front = orders.entablature_mesh(2 * (corner + r), ent, width=w, detail=detail)
+    front = mitred(front, "porch_entablature_front", [((0.0, 2 * corner + r, 0.0), (-1.0, 1.0, 0.0)),
+                                                      ((0.0, r, 0.0), (-1.0, -1.0, 0.0))])
+    lib.add("porch_entablature_front", front, coll, loc=(-corner - r, y0, top), rot=(0.0, 0.0, -math.pi / 2))
+    side = orders.entablature_mesh(wall - (y0 - r), ent, width=w, detail=detail)
     for s, tag in ((-1, "L"), (1, "R")):
-        lib.add(f"porch_entablature_{tag}", side, coll, loc=(s * corner, y0 + w / 2, top))
+        cut = mitred(side, f"porch_entablature_{tag}", [((0.0, r, 0.0), (-s * 1.0, -1.0, 0.0))])
+        lib.add(f"porch_entablature_{tag}", cut, coll, loc=(s * corner, y0 - r, top))
 
     # antae: pilasters on the wall face that receive the side entablatures
     b = Builder("porch_antae", seed=11).use(MARBLE)
@@ -200,11 +276,14 @@ def porch(ctx, coll, at):
     face = y0 - w / 2 + 0.3                      # tympanum, set back behind the frieze
     t = 1.15                                     # raking cornice, vertical depth
     ped = Builder("porch_pediment", seed=12).use(MARBLE)
-    ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, zb + rise - 0.2 * slope)], "y", face, wall)
-    # the straight runs leave the front corners of the cornice open: close them
-    for s in (-1, 1):
-        ped.block().box(s * (corner + w / 2), s * half, y0 - cornice, y0 + w / 2,
-                        top + ent.architrave + ent.frieze + 0.4 * ent.cornice, zb)
+    apex = zb + rise - 0.2 * slope
+    if detail:
+        # the tympanum laid in courses of marble blocks with fine joints: their size tells
+        # the eye how big the pediment is
+        ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, apex)], "y", face + 0.03, wall)
+        tympanum(ped, half - 0.2, zb, apex, slope, face, random.Random(ctx.seed * 7 + 3))
+    else:
+        ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, apex)], "y", face, wall)
 
     def under(x):  # underside of the raking cornice
         return zb + (half - abs(x)) * slope
@@ -268,24 +347,66 @@ def porch(ctx, coll, at):
     # the porch floor: big slabs level with the hall floor
     floor = Builder("porch_floor", seed=15).use("paving_marble")
     pave(floor, -front_half(), front_half(), porch_edge(at) + 1.2, wall, lambda x, y: 0.0, rng,
-         row=(2.0, 2.6), length=(2.6, 3.4), joint=0.005, bevel=0.008 if detail else 0.0,
-         wear=0.0015 if detail else 0.0, depth=0.35)
+         row=(1.4, 1.9), length=(1.8, 2.6), joint=0.006, bevel=0.007 if detail else 0.0,
+         wear=0.0015 if detail else 0.0, depth=0.35, mortar=MORTAR if detail else None)
     lib.add("porch_floor", floor.mesh(), coll)
 
 
+def tympanum(b, base, zb, apex, slope, face, rng, course=1.04, joint=0.006, deep=0.45):
+    """Coursed blocks over a tympanum's face: vertical joints staggered course to course,
+    each block cut to the raking slopes, so the end blocks are wedges and one holds the apex."""
+    def clip(poly, keep):
+        out = []
+        for i, a in enumerate(poly):
+            c = poly[(i + 1) % len(poly)]
+            fa, fc = keep(a), keep(c)
+            if fa >= 0:
+                out.append(a)
+            if (fa >= 0) != (fc >= 0):
+                t = fa / (fa - fc)
+                out.append((a[0] + t * (c[0] - a[0]), a[1] + t * (c[1] - a[1])))
+        return out
+
+    def right(p):
+        return zb + (base - p[0]) * slope - p[1]
+
+    def left(p):
+        return zb + (base + p[0]) * slope - p[1]
+
+    gj = joint / 2
+    n = max(1, round((apex - zb) / course))
+    levels = [zb + (apex - zb) * k / n for k in range(n + 1)]
+    for z0, z1 in zip(levels, levels[1:]):
+        reach = base - (z0 - zb) / slope
+        x = -reach - rng.uniform(0.2, 1.2)
+        while x < reach:
+            xb = x + rng.uniform(1.3, 2.1)
+            rect = [(x + gj, z0 + gj), (xb - gj, z0 + gj), (xb - gj, z1 - gj), (x + gj, z1 - gj)]
+            poly = clip(clip(rect, right), left)
+            if len(poly) >= 3:
+                area = 0.5 * abs(sum(poly[i][0] * poly[i - 1][1] - poly[i - 1][0] * poly[i][1]
+                                     for i in range(len(poly))))
+                if area > 0.02:
+                    b.block().prism(poly, "y", face, face + deep)
+            x = xb
+
+
 def acroteria(b, y, z_mid, places, z_sides):
-    """Palmette acroteria: a fan of lobes on a pair of volute scrolls, cut from a slab."""
-    for (x, scale), z in zip(places, [z_mid] + list(z_sides)):
+    """Palmette acroteria: a fan of lobes on a pair of volute scrolls, cut from a slab. The
+    corner ones are not copies of the central one: fewer, taller lobes, as lateral
+    acroteria often differed from the central one (analogy)."""
+    for k, ((x, scale), z) in enumerate(zip(places, [z_mid] + list(z_sides))):
         pts = []
-        lobes = 9
+        lobes = 9 if k == 0 else 7
+        tall = 1.3 if k == 0 else 1.55
         steps = lobes * 8
         for i in range(steps + 1):
             a = math.pi * i / steps
             phase = (lobes * a / math.pi) % 1.0
             # separate leaves with deep notches between them, the middle ones longest
-            leaf = 0.42 + 0.58 * math.sin(math.pi * phase) ** 0.55
+            leaf = 0.42 + 0.58 * math.sin(math.pi * phase) ** (0.55 if k == 0 else 0.8)
             r = 1.55 * scale * leaf * (0.8 + 0.2 * math.sin(a))
-            pts.append((x + r * math.cos(a), z + 0.35 * scale + r * math.sin(a) * 1.3))
+            pts.append((x + r * math.cos(a), z + 0.35 * scale + r * math.sin(a) * tall))
         pts.append((x - 0.75 * scale, z))
         pts.append((x + 0.75 * scale, z))
         pts = [pts[-1]] + pts[:-2] + [pts[-2]]
@@ -329,8 +450,35 @@ def podium(ctx, coll, at):
             if half - xb < 0.7:
                 xb = half
             dz = rng.uniform(-0.003, 0.0015) if detail else 0.0
-            steps.block().prism([(u, v + dz) for u, v in outline], "x", x + 0.003, xb - 0.003)
+            shape = outline
+            if detail:
+                # feet wear the middle of the flight: its blocks sit a little lower and their
+                # nosings are rounded off far more than those at the ends
+                worn = (1.0 - min(1.0, abs(x + xb) / 2 / half)) ** 2 * rng.uniform(0.6, 1.0)
+                dz -= 0.004 * worn
+                if j == 0:
+                    dz = max(dz, 0.0)        # the stylobate course carries the column plinths
+                r = c + 0.02 * worn
+                shape = [(yb, z), (yf - nose + r, z), (yf - nose + 0.3 * r, z - 0.3 * r), (yf - nose, z - r),
+                         (yf - nose, z - 0.035), (yf, z - 0.05), (yf, z - rise - 0.08), (yb, z - rise - 0.08)]
+            steps.block().prism([(u, v + dz) for u, v in shape], "x", x + 0.003, xb - 0.003)
             x = xb
+    if detail:
+        # grit swept into the inner corner of each tread: blown sand and dirt, thin in the
+        # middle where feet pass and thicker towards the ends of the flight
+        for j in range(1, risers):
+            z = -j * rise
+            yb = edge - j * tread + tread
+            x = -half
+            while x < half - 1e-3:
+                xb = min(half, x + rng.uniform(0.6, 1.8))
+                f = rng.uniform(0.3, 1.0) * (0.25 + 0.75 * (abs(x + xb) / 2 / half) ** 2)
+                if f > 0.12:
+                    steps.use("sand" if rng.random() < 0.45 else "earth").block()
+                    steps.prism([(yb + 0.002, z - 0.009), (yb - 0.06 * f - 0.008, z - 0.009), (yb + 0.002, z + 0.035 * f)],
+                                "x", x, xb)
+                x = xb
+        steps.use(MARBLE)
     lib.add("porch_steps", steps.mesh(), coll)
 
     body = Builder("podium", seed=22)
@@ -347,7 +495,25 @@ def podium(ctx, coll, at):
         ya, yb = at.steps_foot - pl.front, edge + 0.6
         flush = (1, 0, 1, 1) if s < 0 else (0, 1, 1, 1)      # the side against the flight stays flush
         body.use(MARBLE).block().loft(x0, x1, ya, yb, base_profile(g - 0.08, 0.3), mask=flush)
-        body.use(GRANITE).block().cbox(x0, x1, ya, yb, g + 0.66, pl.top - 0.6, 0.03)
+        body.use(GRANITE)
+        if detail:
+            # two courses of big granite blocks with staggered joints and unequally worn arrises
+            za, zm, zt = g + 0.66, (g + 0.66 + pl.top - 0.6) / 2 + rng.uniform(-0.15, 0.15), pl.top - 0.6
+            for k, (z0, z1) in enumerate(((za, zm), (zm, zt))):
+                xs = [x0, x0 + (x1 - x0) * (0.42 if k == 0 else 0.58), x1]
+                y = ya
+                first = True
+                while y < yb - 1e-3:
+                    y1 = min(yb, y + (rng.uniform(1.1, 2.0) if first and k == 1 else rng.uniform(2.0, 2.9)))
+                    first = False
+                    if yb - y1 < 1.0:
+                        y1 = yb
+                    for xa, xb in zip(xs, xs[1:]):
+                        body.block().cbox(xa + 0.003, xb - 0.003, y + 0.003, y1 - 0.003, z0 + 0.003, z1 - 0.003,
+                                          rng.uniform(0.015, 0.045))
+                    y = y1
+        else:
+            body.block().cbox(x0, x1, ya, yb, g + 0.66, pl.top - 0.6, 0.03)
         body.use(MARBLE).block().loft(x0, x1, ya, yb, crown_profile(pl.top - 0.6, 0.33))
         body.block().cbox(x0 - 0.12, x1 + 0.12, ya - 0.12, yb + 0.12, pl.top, pl.top + 0.16, 0.02)
     lib.add("podium", body.mesh(), coll)
@@ -385,12 +551,13 @@ def forecourt(ctx, coll, at):
                 and max(ya, yb) < edge + 0.5)
 
     floor = Builder("forecourt_paving", seed=31).use(PAVING)
-    pave(floor, -gutter, gutter, y_n + 0.6, y_s, height, rng, row=(1.3, 2.2), length=(1.5, 2.8), joint=0.012,
-         bevel=0.028 if detail else 0.0, wear=0.007 if detail else 0.0, skip=hidden)
+    pave(floor, -gutter, gutter, y_n + 0.6, y_s, height, rng, row=(0.8, 1.3), length=(1.0, 1.7), joint=0.009,
+         bevel=0.009 if detail else 0.0, wear=0.006 if detail else 0.0, skip=hidden,
+         mortar=MORTAR if detail else None)
     run(floor, -sty_edge, sty_edge, y_n, y_n + 0.6, g - 0.3, g + 0.025, rng, along="x", length=(2.0, 3.0))
     for s in (-1, 1):
         xa, xb = s * gutter, s * sty_edge
-        run(floor, xa, xb, y_n + 0.6, y_s, g - 0.4, height(gutter, 0) - 0.09, rng, length=(1.2, 1.9))
+        run(floor, xa, xb, y_n + 0.6, y_s, g - 0.4, height(gutter, 0) - 0.05, rng, length=(1.2, 1.9))
     lib.add("forecourt_paving", floor.mesh(), coll)
 
     # the stoas round the court: the right one walled, the sun-side one open on both faces
@@ -399,13 +566,20 @@ def forecourt(ctx, coll, at):
     # columns; the run starts at the hall and the odd end bay falls behind the S2 camera
     n = int((y_s - y_n) / court.bay)
     ys = [y_s - (k + 0.5) * court.bay for k in range(n)]
-    doric = orders.column_mesh(col, "doric", detail)
+    doric = [orders.column_variant_mesh(col, "doric", detail, v) for v in range(1, 7)]
     w = col.upper_diameter * 1.1
-    run_ent = orders.entablature_mesh(y_s - y_n, court.entablature, width=w, style="doric", detail=detail)
-    for tag, x in (("L", -axis), ("R", axis), ("O", -half)):
+    # the kit spaces its triglyphs evenly over a run, so the run over the columns is a whole
+    # number of bays long and a short filler closes the odd end at the north wall
+    run_ent = orders.entablature_mesh(n * court.bay, court.entablature, width=w, style="doric", detail=detail)
+    rest = (y_s - y_n) - n * court.bay
+    filler = (orders.entablature_mesh(rest, court.entablature, width=w, style="doric", detail=detail)
+              if rest > 0.05 else None)
+    for row, (tag, x) in enumerate((("L", -axis), ("R", axis), ("O", -half))):
         for k, y in enumerate(ys):
-            lib.add(f"court_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
+            lib.add(f"court_column_{tag}{k:02d}", doric[orders.variant_of(k, row) - 1], coll, loc=(x, y, z_sty))
         lib.add(f"court_entablature_{tag}", run_ent, coll, loc=(x, y_s, z_sty + col.height), rot=(0.0, 0.0, math.pi))
+        if filler is not None:
+            lib.add(f"court_entablature_{tag}_end", filler, coll, loc=(x, y_n, z_sty + col.height))
 
     e = court.entablature
     cornice, ent_h = reach(run_ent, e, w)
@@ -416,10 +590,9 @@ def forecourt(ctx, coll, at):
         run(st, s * sty_edge, s * (sty_edge + 0.4), y_n, y_s, g - 0.3, g + 0.15, rng)
         run(st, s * (sty_edge + 0.4), s * (axis + 0.95), y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.0))
     st.use(PAVING)
-    pave(st, axis + 0.95, half, y_n, y_s, lambda x, y: z_sty, rng, row=(1.2, 1.8), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
-    pave(st, -half + 0.95, -axis - 0.95, y_n, y_s, lambda x, y: z_sty, rng, row=(1.2, 1.8), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
+    for xa, xb in ((axis + 0.95, half), (-half + 0.95, -axis - 0.95)):
+        pave(st, xa, xb, y_n, y_s, lambda x, y: z_sty, rng, row=(0.8, 1.3), length=(1.0, 1.7), joint=0.008,
+             bevel=0.008 if detail else 0.0, wear=0.003 if detail else 0.0, mortar=MORTAR if detail else None)
     st.use(ASHLAR)
     run(st, -half - 0.95, -half + 0.95, y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.0))
     run(st, -half - 1.35, -half - 0.95, y_n, y_s, g - 0.3, g + 0.15, rng)
@@ -471,23 +644,32 @@ def forecourt(ctx, coll, at):
 def furniture(ctx, coll, at, g, detail):
     """The altar off the axis, a bronze tripod and a few stone benches."""
     b = Builder("forecourt_furniture", seed=33)
+    rng = random.Random(ctx.seed * 29 + 5)
     seg = 20 if detail else 10
     ax_, ay, length, width = 10.5, -47.0, 6.4, 3.0
-    b.use(ASHLAR)
-    b.plain().cbox(ax_ - width / 2 - 0.9, ax_ + width / 2 + 0.9, ay - length / 2 - 0.9, ay + length / 2 + 0.9,
-                   g - 0.12, g + 0.22, 0.02)
-    b.plain().cbox(ax_ - width / 2 - 0.45, ax_ + width / 2 + 0.45, ay - length / 2 - 0.45, ay + length / 2 + 0.45,
-                   g + 0.22, g + 0.44, 0.02)
+    # two steps of laid slabs, the lower one of coarser stone, their arrises worn round
+    for stone, grow, z0, z1 in ((ROUGH, 0.9, g - 0.12, g + 0.22), (ASHLAR, 0.45, g + 0.22, g + 0.44)):
+        b.use(stone)
+        pave(b, ax_ - width / 2 - grow, ax_ + width / 2 + grow, ay - length / 2 - grow, ay + length / 2 + grow,
+             lambda x, y, z1=z1: z1, rng, row=(0.9, 1.5), length=(1.0, 1.7), joint=0.008,
+             bevel=0.025 if detail else 0.0, depth=z1 - z0, wear=0.006 if detail else 0.0, repair=0.0)
     b.use(MARBLE)
     rect = (ax_ - width / 2, ax_ + width / 2, ay - length / 2, ay + length / 2)
     b.block().loft(*rect, base_profile(g + 0.44, 0.16))
-    b.block().cbox(*rect, g + 0.44 + 0.74, g + 1.6, 0.015)
+    # the die in three blocks with chipped, unequally worn arrises
+    cuts = [rect[2], rect[2] + 2.2, rect[2] + 4.3, rect[3]]
+    for ya, yb in zip(cuts, cuts[1:]):
+        b.block().cbox(rect[0], rect[1], ya + 0.003, yb - 0.003, g + 0.44 + 0.74, g + 1.6, rng.uniform(0.012, 0.04))
     b.block().loft(*rect, crown_profile(g + 1.6, 0.2))
     b.block().cbox(rect[0] - 0.1, rect[1] + 0.1, rect[2] - 0.1, rect[3] + 0.1, g + 2.2, g + 2.28, 0.01)
+    # the bolsters, their ends carved as volute rosettes: an eye, a channel and a ridge
+    el = -width / 2 - 0.1
+    left = [(0.001, el - 0.035), (0.07, el - 0.035), (0.09, el), (0.15, el), (0.17, el - 0.03), (0.23, el - 0.03),
+            (0.25, el), (0.3, el)]
+    right = [(r, -z) for r, z in reversed(left)]
     for sy in (-1, 1):
-        b.block().lathe([(0.001, -width / 2 - 0.1), (0.3, -width / 2 - 0.1), (0.33, -width / 2 + 0.12),
-                         (0.27, 0.0), (0.33, width / 2 - 0.12), (0.3, width / 2 + 0.1), (0.001, width / 2 + 0.1)],
-                        seg, centre=(ax_, ay + sy * (length / 2 - 0.34), g + 2.28 + 0.3), axis="x")
+        b.block().lathe(left + [(0.33, -width / 2 + 0.12), (0.27, 0.0), (0.33, width / 2 - 0.12)] + right,
+                        seg + 8, centre=(ax_, ay + sy * (length / 2 - 0.34), g + 2.28 + 0.3), axis="x")
 
     # a bronze tripod on a stepped base, beside the altar
     tx, ty = 15.5, -40.5
@@ -496,7 +678,7 @@ def furniture(ctx, coll, at, g, detail):
     b.block().cbox(tx - 0.62, tx + 0.62, ty - 0.62, ty + 0.62, g + 0.99, g + 1.25, 0.01)
     b.block().loft(tx - 0.62, tx + 0.62, ty - 0.62, ty + 0.62, crown_profile(g + 1.25, 0.14))
     z = g + 1.85
-    b.use("bronze")
+    b.use("bronze_patina")
     b.block().lathe([(0.001, 1.9), (0.3, 1.93), (0.55, 2.08), (0.68, 2.3), (0.7, 2.5), (0.66, 2.62),
                      (0.72, 2.66), (0.7, 2.69), (0.62, 2.62), (0.001, 2.2)], seg + 4, centre=(tx, ty, z))
     for i in range(3):
@@ -544,6 +726,49 @@ def exedra(b, cx, cy, g, detail, radius=4.2):
     for s in (-1, 1):                                    # scrolled ends
         b.block().cbox(cx - 0.35, cx + 0.35, cy + s * (radius + 0.05) - 0.3, cy + s * (radius + 0.05) + 0.3,
                        g + 0.2, g + 1.05, 0.03)
+
+
+def silt(b, x0, x1, y0, y1, top, rng, step=0.08):
+    """Sediment in a channel: a lumpy bed of damp earth, a little lower in the middle,
+    smooth-shaded so it takes the light as one surface."""
+    nx = 6
+    ny = max(1, int((y1 - y0) / step))
+    lattice = 0.35
+    cells = int((y1 - y0) / lattice) + 2
+    lump = [[rng.uniform(-1.0, 1.0) for _ in range(4)] for _ in range(cells)]
+
+    def noise(table, v, spacing, across):
+        k = min(int(v / spacing), len(table) - 2)
+        t = v / spacing - k
+        a = across * 3
+        j = min(int(a), 2)
+        u = a - j
+        row0 = table[k][j] * (1 - u) + table[k][j + 1] * u
+        row1 = table[k + 1][j] * (1 - u) + table[k + 1][j + 1] * u
+        return row0 * (1 - t) + row1 * t
+
+    xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
+    ys = [y0 + (y1 - y0) * j / ny for j in range(ny + 1)]
+    grid = []
+    for y in ys:
+        row = []
+        for i, x in enumerate(xs):
+            across = i / nx
+            trough = 0.008 * (1.0 - (2 * across - 1) ** 2)
+            z = top - trough + 0.006 * noise(lump, y - y0, lattice, across) + rng.uniform(-0.0015, 0.0015)
+            row.append(b.verts([(x, y, z)])[0])
+        grid.append(row)
+    b.block().use("earth")
+    for j in range(ny):
+        for i in range(nx):
+            b.face((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]), smooth=True)
+    # close the bed's ends and sides down into the channel
+    for i in range(nx):
+        for row, z in ((grid[0], ys[0]), (grid[-1], ys[-1])):
+            a, c = row[i], row[i + 1]
+            low = b.verts([(a.co.x, z, top - 0.04), (c.co.x, z, top - 0.04)])
+            b.face((a, c, low[1], low[0]))
+    return b
 
 
 def rod(b, p0, p1, r, sides=6):
@@ -602,30 +827,38 @@ def walk(ctx, coll, at):
     w = col.upper_diameter * 1.1
     rng = random.Random(ctx.seed * 17 + 9)
 
-    doric = orders.column_mesh(col, "doric", detail)
+    doric = [orders.column_variant_mesh(col, "doric", detail, v) for v in range(1, 7)]
     n = round(W.length / W.bay)
     ys = [y_n + (k + 0.5) * W.bay for k in range(n)]
     run_ent = orders.entablature_mesh(W.length, e, width=w, style="doric", detail=detail)
     cornice, ent_h = reach(run_ent, e, w)
     eave = z_sty + col.height + ent_h
-    for tag, x in (("L", -ax), ("R", ax), ("O", -east)):
+    for row, (tag, x) in enumerate((("L", -ax), ("R", ax), ("O", -east))):
         for k, y in enumerate(ys):
-            lib.add(f"walk_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
+            lib.add(f"walk_column_{tag}{k:02d}", doric[orders.variant_of(k, row) - 1], coll, loc=(x, y, z_sty))
         lib.add(f"walk_entablature_{tag}", run_ent, coll, loc=(x, y_n, z_sty + col.height))
 
     # paving: the open middle falls to a central drain; the stoas are a step up
     floor = Builder("walk_paving", seed=51).use(PAVING)
     lip = 0.22
+    kw = 0.34                                      # the kerb stones that line the drain
     kerb = ax - 1.3
 
     def fall(x, y):
         return g - W.cross_fall * (kerb - abs(x))
 
     for s in (-1, 1):
-        x0, x1 = sorted((s * lip, s * kerb))
-        pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.9, 1.5), length=(1.1, 2.0), joint=0.012,
-             bevel=0.03 if detail else 0.0, wear=0.008 if detail else 0.0)
-    run(floor, -lip, lip, y_n, y_s, g - 0.4, fall(lip, 0) - 0.075, rng, length=(1.0, 1.6))
+        x0, x1 = sorted((s * (lip + kw), s * kerb))
+        pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.65, 1.05), length=(0.8, 1.45), joint=0.009,
+             bevel=0.009 if detail else 0.0, wear=0.006 if detail else 0.0, mortar=MORTAR if detail else None)
+    # the drain: a shallow channel between two lines of long kerb stones, silted up with damp
+    # earth, so it reads as a used gutter, not a trench
+    bed = fall(lip, 0) - 0.045
+    run(floor, -lip, lip, y_n, y_s, g - 0.4, bed, rng, length=(1.0, 1.6))
+    kerbs(floor, lip, kw, y_n, y_s, fall(lip + kw, 0), g - 0.4, rng, detail)
+    if detail:
+        silt(floor, -lip - 0.01, lip + 0.01, y_n, y_s, bed + 0.024, rng, 0.08 if detail > 1 else 0.2)
+    floor.use(PAVING)
     floor.use(ASHLAR)
     for s in (-1, 1):
         run(floor, s * kerb, s * (kerb + 0.35), y_n, y_s, g - 0.3, g + 0.15, rng)
@@ -633,10 +866,9 @@ def walk(ctx, coll, at):
     run(floor, -east - 0.95, -east + 0.95, y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.1))
     run(floor, -east - 1.3, -east - 0.95, y_n, y_s, g - 0.3, g + 0.15, rng)
     floor.use(PAVING)
-    pave(floor, ax + 0.95, outer, y_n, y_s, lambda x, y: z_sty, rng, row=(1.0, 1.6), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
-    pave(floor, -east + 0.95, -ax - 0.95, y_n, y_s, lambda x, y: z_sty, rng, row=(1.0, 1.6), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
+    for xa, xb in ((ax + 0.95, outer), (-east + 0.95, -ax - 0.95)):
+        pave(floor, xa, xb, y_n, y_s, lambda x, y: z_sty, rng, row=(0.8, 1.3), length=(1.0, 1.7), joint=0.008,
+             bevel=0.008 if detail else 0.0, wear=0.003 if detail else 0.0, mortar=MORTAR if detail else None)
     lib.add("walk_paving", floor.mesh(), coll)
 
     # the far stoa's back wall, with doors into the rooms of the Mouseion and a bench run
@@ -754,14 +986,17 @@ def beyond(ctx, coll, at):
                         b.block().box(at_ - 0.04, at_ + 0.04, c - wide / 2, c + wide / 2, sill, sill + tall)
 
     def block(x0, x1, y0, y1, h, roof="flat"):
-        stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", ASHLAR, ROUGH))
+        # stuccoed and painted, as Alexandrian houses were; bare stone masses read unfinished
+        stone = "stucco_white"
         b.use(stone).plain().box(x0, x1, y0, y1, g - 0.5, g + h)
         if detail:
             openings(x0, x1, y0, y1, h, stone)
             b.use(stone)
+            b.block().loft(x0, x1, y0, y1, crown_profile(g + h - 0.6, 0.42))
         if roof == "flat":
-            b.block().box(x0 - 0.3, x1 + 0.3, y0 - 0.3, y1 + 0.3, g + h - 0.45, g + h)
-            if detail:
+            if not detail:
+                b.block().box(x0 - 0.3, x1 + 0.3, y0 - 0.3, y1 + 0.3, g + h - 0.45, g + h)
+            else:
                 for xa, xb, ya, yb in ((x0, x1, y0, y0 + 0.35), (x0, x1, y1 - 0.35, y1),
                                        (x0, x0 + 0.35, y0, y1), (x1 - 0.35, x1, y0, y1)):
                     b.block().box(xa, xb, ya, yb, g + h, g + h + 1.0)
@@ -769,6 +1004,9 @@ def beyond(ctx, coll, at):
             b.use("terracotta")
             if roof == "gable_y":
                 gable(b, x0 - 0.5, x1 + 0.5, y0 - 0.5, y1 + 0.5, g + h, 17.0, thick=0.4)
+                b.use(stone)
+                for ya in (y0, y1 - 0.3):       # close the gable ends under the roof
+                    gable_end(b, x0, x1, ya, ya + 0.3, g + h, 17.0)
             else:
                 ym = (y0 + y1) / 2
                 rise = (y1 - y0) / 2 * math.tan(math.radians(17.0))
@@ -821,9 +1059,11 @@ PALMS = ((36.5, -48.0), (40.2, -47.4), (34.3, -18.2), (49.5, -33.0), (53.0, -45.
 def palms(ctx, coll, at):
     from ..kit.approach_palms import palm_mesh
     rng = random.Random(ctx.seed * 23 + 2)
-    variants = [palm_mesh(f"approach_palm_{i}", 101 + i, ctx.detail, h) for i, h in enumerate((13.5, 16.0, 18.5))]
+    # trunks of 9 to 14 m: date palms of that height are common, and the 19.7 m columns
+    # then stand well above them, which tells the eye how big the porch is
+    variants = [palm_mesh(f"approach_palm_{i}", 101 + i, ctx.detail, h) for i, h in enumerate((9.5, 11.5, 13.5))]
     for k, (x, y) in enumerate(PALMS):
-        scale = rng.uniform(0.88, 1.12)
+        scale = rng.uniform(0.92, 1.06)
         lib.add(f"palm_{k:02d}", variants[k % len(variants)], coll, loc=(x, y, at.ground - 0.05),
                 rot=(0.0, 0.0, rng.uniform(0.0, 2 * math.pi)), scale=(scale, scale, scale))
 

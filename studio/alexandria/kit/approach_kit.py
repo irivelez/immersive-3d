@@ -122,20 +122,25 @@ class Builder:
 
     def slab(self, x0, x1, y0, y1, tops, depth=0.3, b=0.0):
         """A paving slab: corner top heights `tops` for (x0,y0) (x1,y0) (x1,y1) (x0,y1),
-        top edges chamfered by `b`. The hidden bottom face is left out."""
+        top edges chamfered by `b`, or by four chamfers for the y0, x1, y1 and x0 edges, so
+        each arris can be worn or chipped on its own. The hidden bottom face is left out."""
         corners = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
         inward = ((1, 1), (-1, 1), (-1, -1), (1, -1))
+        edges = tuple(b) if isinstance(b, (tuple, list)) else (b, b, b, b)
         low = min(tops) - depth
         bottom = self.verts([(x, y, low) for x, y in corners])
-        if b > 0:
-            ring = self.verts([(x, y, t - b) for (x, y), t in zip(corners, tops)])
-            top = self.verts([(x + sx * b, y + sy * b, t) for (x, y), (sx, sy), t in zip(corners, inward, tops)])
+        if max(edges) > 0:
+            bx = (edges[3], edges[1], edges[1], edges[3])         # the x-side edge at each corner
+            by = (edges[0], edges[0], edges[2], edges[2])         # and the y-side edge
+            ring = self.verts([(x, y, t - (ex + ey) / 2) for (x, y), t, ex, ey in zip(corners, tops, bx, by)])
+            top = self.verts([(x + sx * ex, y + sy * ey, t)
+                              for (x, y), (sx, sy), t, ex, ey in zip(corners, inward, tops, bx, by)])
         else:
             ring = top = self.verts([(x, y, t) for (x, y), t in zip(corners, tops)])
         for i in range(4):
             j = (i + 1) % 4
             self.face((bottom[i], bottom[j], ring[j], ring[i]))
-            if b > 0:
+            if max(edges) > 0:
                 self.face((ring[i], ring[j], top[j], top[i]))
         self.face(top)
         return self
@@ -245,12 +250,16 @@ class Builder:
 
 
 def pave(b, x0, x1, y0, y1, height, rng, row=(1.2, 2.1), length=(1.3, 2.5), joint=0.008,
-         bevel=0.012, depth=0.3, wear=0.004, skip=None, crack=0.07, repair=0.025, repair_with="limestone_rough"):
+         bevel=0.012, depth=0.3, wear=0.004, skip=None, crack=0.07, repair=0.025, repair_with="limestone_rough",
+         mortar=None, recess=0.004):
     """Lay courses of slabs across Y (each course a row along X) over a rectangle.
 
     `height(x, y)` is the finished surface, so a drainage fall is just a function.
     Each slab sits a few millimetres proud or sunk and a little out of plane, as laid
-    stone does after centuries of feet.
+    stone does after centuries of feet. Each arris gets its own chamfer about `bevel`,
+    and about one in eight is worn or chipped to twice that. With `mortar` (a material)
+    the joints are filled to `recess` below the lowest arris of each slab, so they read as
+    pointed joints rather than open trenches.
     """
     g = joint / 2
     y = y0
@@ -270,18 +279,34 @@ def pave(b, x0, x1, y0, y1, height, rng, row=(1.2, 2.1), length=(1.3, 2.5), join
                 lift = rng.uniform(-wear, wear * 0.5)
                 corners = ((x + g, y + g), (xb - g, y + g), (xb - g, yb - g), (x + g, yb - g))
                 tops = [height(cx, cy) + lift + rng.uniform(-wear, wear) * 0.6 for cx, cy in corners]
+                edges = (tuple(bevel * (rng.uniform(1.6, 2.6) if rng.random() < 0.12 else rng.uniform(0.55, 1.0))
+                               for _ in range(4)) if bevel > 0 else 0.0)
+                if mortar:
+                    # the half-joint round this slab, each side pointed to just below its own arris
+                    keep = b.index
+                    b.use(mortar).block()
+                    e = edges if bevel > 0 else (0.0, 0.0, 0.0, 0.0)
+                    cell = ((x, y), (xb, y), (xb, yb), (x, yb))
+                    for i, (ia, ib) in enumerate(((0, 1), (1, 2), (2, 3), (3, 0))):
+                        (ax_, ay_), (bx_, by_) = cell[ia], cell[ib]
+                        nx, ny = (0.0, g) if i == 0 else (-g, 0.0) if i == 1 else (0.0, -g) if i == 2 else (g, 0.0)
+                        za, zb = tops[ia] - e[i] - recess, tops[ib] - e[i] - recess
+                        b.face(b.verts([(ax_, ay_, za), (bx_, by_, zb), (bx_ + nx, by_ + ny, zb),
+                                        (ax_ + nx, ay_ + ny, za)]))
+                    b.index = keep
                 roll = rng.random() if wear > 0 else 1.0
                 if roll < repair:
                     keep = b.index
                     b.use(repair_with)
-                    b.block().slab(x + g, xb - g, y + g, yb - g, [t - wear * 0.8 for t in tops], depth, bevel * 0.6)
+                    b.block().slab(x + g, xb - g, y + g, yb - g, [t - wear * 0.8 for t in tops], depth,
+                                   tuple(e * 0.6 for e in edges) if bevel > 0 else 0.0)
                     b.index = keep
                 elif roll < repair + crack and xb - x > 0.9:
                     # a slab broken across, the two halves settled unevenly
                     u0, u1 = rng.uniform(0.3, 0.7), rng.uniform(0.3, 0.7)
                     c0, c1 = x + (xb - x) * u0, x + (xb - x) * u1
-                    gc = 0.004
-                    sink = rng.uniform(0.004, 0.014)
+                    gc = 0.0015
+                    sink = rng.uniform(0.003, 0.010)
                     left = ((x + g, y + g), (c0 - gc, y + g), (c1 - gc, yb - g), (x + g, yb - g))
                     right = ((c0 + gc, y + g), (xb - g, y + g), (xb - g, yb - g), (c1 + gc, yb - g))
                     tl = [height(px, py) + lift + rng.uniform(-wear, wear) * 0.6 for px, py in left]
@@ -289,7 +314,7 @@ def pave(b, x0, x1, y0, y1, height, rng, row=(1.2, 2.1), length=(1.3, 2.5), join
                     b.block().slab_quad(left, tl, depth, bevel)
                     b.slab_quad(right, tr, depth, bevel)
                 else:
-                    b.block().slab(x + g, xb - g, y + g, yb - g, tops, depth, bevel)
+                    b.block().slab(x + g, xb - g, y + g, yb - g, tops, depth, edges)
             x = xb
         y = yb
     return b
