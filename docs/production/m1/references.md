@@ -31,9 +31,9 @@ What to match:
 
 Photos:
 
-1. **Best:** [Temple of Apollo, Didyma - Columns 02](https://commons.wikimedia.org/wiki/File:Temple_of_Apollo,_Didyma_-_Columns_02.jpg). Bernard Gagnon, 31 May 2014, CC BY-SA 3.0, 2919 × 4576. Shows the two of Didyma's standing columns that still carry their entablature. Flutes, drum joints and Ionic capitals are crisp, with sunlit and shaded faces under a clear sky. The marble is weathered and streaked. Seen from about 10 to 15 m, looking up.
+1. **Best:** [Temple of Apollo, Didyma - Columns 02](https://commons.wikimedia.org/wiki/File:Temple_of_Apollo,_Didyma_-_Columns_02.jpg). Bernard Gagnon, 31 May 2014, CC BY-SA 3.0, 2919 × 4576. Shows the pair of Didyma's standing columns that still carries its entablature. Flutes, drum joints and Ionic capitals are crisp, with sunlit and shaded faces under a clear sky. The marble is weathered and streaked. Seen from about 10 to 15 m, looking up.
 2. [Didyma Apollo Temple Two columns with entablature in 2007 4397](https://commons.wikimedia.org/wiki/File:Didyma_Apollo_Temple_Two_columns_with_entablature_in_2007_4397.jpg). Dosseman, 12 March 2007, CC BY-SA 4.0, 2848 × 4288. Shows the same columns at full height, from base to entablature, under an overcast sky. Use it for proportion and for drum joints in soft light. Taken from outside the site fence, about 50 m away.
-3. [Columns around Jefferson Memorial in Washington DC](https://commons.wikimedia.org/wiki/File:Columns_around_Jefferson_Memorial_in_Washington_DC.jpg). Christopher Hollis, public domain, 1536 × 2048. Shows a fluted Ionic colonnade of white marble in good condition, in shade, against a bright sky and a sunlit floor. This is the honed finish ours should have, at a smaller size. It is below 1600 px wide. Seen from 2 to 15 m.
+3. [Columns around Jefferson Memorial in Washington DC](https://commons.wikimedia.org/wiki/File:Columns_around_Jefferson_Memorial_in_Washington_DC.jpg). Christopher Hollis, public domain, 1536 × 2048. Shows a fluted Ionic colonnade of white marble in good condition, in shade, against a bright sky and a sunlit floor. This is the smooth, unweathered finish ours should have, at a smaller size. It is below 1600 px wide. Seen from 2 to 15 m.
 
 ## 2. Limestone ashlar walls
 
