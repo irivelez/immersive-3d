@@ -7,8 +7,10 @@ written to the user preferences, so other jobs on the pod are not affected.
 
 MPFB2 code is GPL-3.0; the MakeHuman base mesh, targets and rigs it ships are CC0.
 """
+import fcntl
 import importlib
 import json
+import os
 import pathlib
 import shutil
 import sys
@@ -29,9 +31,11 @@ def log(*words):
 
 def fetch(url, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(f"{dest.name}.{os.getpid()}.part")
     request = urllib.request.Request(url, headers={"User-Agent": "Blender/5.2 studio-figures"})
-    with urllib.request.urlopen(request, timeout=120) as response, open(dest, "wb") as handle:
+    with urllib.request.urlopen(request, timeout=120) as response, open(part, "wb") as handle:
         shutil.copyfileobj(response, handle)
+    os.replace(part, dest)          # whole or not at all, for the other jobs on the pod
     return dest
 
 
@@ -66,7 +70,7 @@ def archive():
 
 def unpack(zip_path, target):
     """Unpack the extension so that target/__init__.py exists."""
-    tmp = target.parent / (target.name + ".tmp")
+    tmp = target.parent / f"{target.name}.tmp{os.getpid()}"
     shutil.rmtree(tmp, ignore_errors=True)
     with zipfile.ZipFile(zip_path) as handle:
         handle.extractall(tmp)
@@ -88,10 +92,14 @@ def enable():
         return sys.modules[MODULE]
     repo = pathlib.Path(bpy.utils.user_resource('EXTENSIONS', path="user_default", create=True))
     target = repo / "mpfb"
-    if not (target / "__init__.py").exists():
-        zip_path, source = archive()
-        log("unpacking", zip_path.name, "from", source, "into", target)
-        unpack(zip_path, target)
+    # one job at a time unpacks: two bakes started together on a fresh pod used to clobber
+    # each other's half-unpacked add-on
+    with open(repo / ".mpfb.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not (target / "__init__.py").exists() or not (target / "services").is_dir():
+            zip_path, source = archive()
+            log("unpacking", zip_path.name, "from", source, "into", target)
+            unpack(zip_path, target)
     importlib.invalidate_caches()
     import addon_utils
     try:

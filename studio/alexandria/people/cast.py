@@ -18,6 +18,10 @@ reader at a table is placed as (figure, "table:NR:45"[, recolour]): at the end n
 camera of the props team's nave-edge table on the right (NR) or left (NL) nearest y 45.
 Other figures step aside (along the aisle, or away from the nave) from any of the props
 team's furniture that would stand in their footprint, so they never stand in a table.
+
+Crowds (CROWDS, per shot) add people cheaply: seeded, so a shot renders the same every time;
+every instance shares its figure's mesh. See the note above HALL_CROWD. `--set
+people_crowd=0` leaves them out.
 """
 import hashlib
 import math
@@ -330,7 +334,7 @@ def in_frame(p, shot, margin=0.02):
     return abs(sx) < 0.5 + margin and abs(sy) < 0.28125 + margin
 
 
-def seat_spots(count, seed, shot, near, taken):
+def seat_spots(count, seed, shot, near, taken, ground=None):
     """(x, y, z, heading) on that many of the props team's stools, facing their tables."""
     cam = Vector(shot.camera.pos)
     spots = []
@@ -356,6 +360,8 @@ def seat_spots(count, seed, shot, near, taken):
             continue
         if any((s.x - x) ** 2 + (s.y - y) ** 2 < 0.8 ** 2 for x, y, _ in taken):
             continue
+        if ground and not ground.visible(cam, s.x, s.y, s.z, heights=(1.2, 0.85)):
+            continue
         face = to_axis.normalized()
         spots.append((s.x, s.y, s.z, math.degrees(math.atan2(face.x, face.y))))
     random.Random(seed).shuffle(spots)
@@ -367,12 +373,13 @@ class Ground:
     hall and the props team's dressing): rays straight down find the paving's real height
     (the court and the walk have falls) and anything standing on it in the footprint (a
     table, a step, an altar); the nearest surface at shin, waist and head height finds walls,
-    column shafts and palm trunks, and whether the spot is inside one."""
+    column shafts and palm trunks, and whether the spot is inside one. A ray from the camera
+    tells whether a person there would be seen at all (not behind a column or a wall)."""
     CELL = 2.0
 
     def __init__(self, names=("harbour", "approach", "hall_shell", "hall_nave", "dressing")):
         self.dg = bpy.context.evaluated_depsgraph_get()
-        self.grid, self.big, self.trees = {}, [], {}
+        self.grid, self.big, self.trees, self.meshes = {}, [], {}, {}
         seen = set()
         for name in names:
             coll = bpy.data.collections.get(name)
@@ -402,14 +409,61 @@ class Ground:
                     yield tree
 
     def tree(self, obj):
+        """(BVH tree in the object's own space, world-to-object, object-to-world, normal matrix)."""
         if obj.name not in self.trees:
             try:
+                key = "object " + obj.name if obj.modifiers else obj.data.name   # shared meshes share a tree
+                if key not in self.meshes:
+                    self.meshes[key] = BVHTree.FromObject(obj, self.dg)
                 mw = obj.matrix_world.copy()
-                self.trees[obj.name] = (BVHTree.FromObject(obj, self.dg), mw.inverted(), mw,
-                                        mw.to_3x3().inverted().transposed())
+                self.trees[obj.name] = (self.meshes[key], mw.inverted(), mw, mw.to_3x3().inverted().transposed())
             except Exception:
                 self.trees[obj.name] = None
         return self.trees[obj.name]
+
+    def seen(self, cam, p):
+        """True if nothing of the scene's geometry stands between the camera and 0.3 m short of p."""
+        d = p - cam
+        length = d.length
+        if length < 0.5:
+            return True
+        end = cam + d * ((length - 0.3) / length)
+        seg = end - cam
+        cells = set()
+        steps = int(length) + 1
+        for i in range(steps + 1):
+            q = cam + seg * (i / steps)
+            cells.add((math.floor(q.x / self.CELL), math.floor(q.y / self.CELL)))
+        tested = set()
+        for cell in [None] + list(cells):
+            for x0, y0, x1, y1, lo, hi, obj in (self.big if cell is None else self.grid.get(cell, [])):
+                if obj.name in tested:
+                    continue
+                tested.add(obj.name)
+                t0, t1 = 0.0, 1.0           # the segment against the object's box first
+                for o, dd, a, b in ((cam.x, seg.x, x0, x1), (cam.y, seg.y, y0, y1), (cam.z, seg.z, lo, hi)):
+                    if abs(dd) < 1e-9:
+                        if o < a or o > b:
+                            t0 = 2.0
+                    else:
+                        ta, tb = sorted(((a - o) / dd, (b - o) / dd))
+                        t0, t1 = max(t0, ta), min(t1, tb)
+                    if t0 > t1:
+                        break
+                if t0 > t1:
+                    continue
+                tree = self.tree(obj)
+                if not tree:
+                    continue
+                bvh, inv, _, _ = tree
+                a, b = inv @ cam, inv @ end
+                ab = b - a
+                if ab.length > 1e-6 and bvh.ray_cast(a, ab.normalized(), ab.length)[0] is not None:
+                    return False
+        return True
+
+    def visible(self, cam, x, y, z, heights=(1.55, 1.1, 0.5)):
+        return any(self.seen(cam, Vector((x, y, z + h))) for h in heights)
 
     def top(self, x, y, z0, z1):
         """The highest surface between z0 and z1 straight below (x, y), or None."""
@@ -472,7 +526,10 @@ def crowd_spots(spec, shot, near, ground, taken):
             return None
         if any((x - tx) ** 2 + (y - ty) ** 2 < 1.1 ** 2 and abs(level - tz) < 1.0 for tx, ty, tz in taken):
             return None
-        return ground.stand(x, y, level)
+        z = ground.stand(x, y, level)
+        if z is None or not ground.visible(cam, x, y, z):
+            return None
+        return z
 
     def dressed():
         skin, hair = rng.choice(CROWD_PEOPLE)
@@ -659,7 +716,8 @@ def build(ctx):
                     continue
                 sx, sy = seats.get("sitter", (0.0, 0.0))
                 rng = random.Random(spec["seed"])
-                for x, y, z, heading in seat_spots(spec["seats"], spec["seed"], ctx.shot, crowd_near, taken):
+                for x, y, z, heading in seat_spots(spec["seats"], spec["seed"], ctx.shot, crowd_near, taken,
+                                                   ground):
                     t = math.radians(180.0 - heading)   # the stool's centre is at (sx, sy) in the figure
                     ox, oy = sx * math.cos(t) - sy * math.sin(t), sx * math.sin(t) + sy * math.cos(t)
                     skin, hair = rng.choice(CROWD_PEOPLE)
