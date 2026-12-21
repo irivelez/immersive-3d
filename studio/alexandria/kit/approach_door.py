@@ -12,7 +12,8 @@ Evidence, analogy and invention:
     middle worn hollow and its arrises rounded by feet (invention after worn temple sills).
 
 Frame: the hall frame. The leaves hang just inside the wall's inner face (y = 0), on
-pivot axes 0.15 m inside the reveal linings, and stand 0.12 m taller than the opening,
+pivot axes 0.10 m inside the reveal linings (x = +/-2.97, y = 0.30), so the round stiles
+tuck behind the jambs, and stand 0.12 m taller than the opening,
 behind the shell's inner frame. The left leaf is shut. The right leaf stands open 70
 degrees into the hall, leaving a 2 m slot on the axis.
 """
@@ -34,7 +35,7 @@ def build(ctx, coll):
     hall = D.hall
     w = hall.entrance.door_width / 2 - 0.03          # inside the reveal linings
     h = hall.entrance.door_height
-    pivot_x, pivot_y = w - T, 0.30
+    pivot_x, pivot_y = w - T + 0.05, 0.30         # the round stiles tuck 2 cm behind the jambs
     foot = 0.016                                     # top of the socket plates
     height = h + 0.12 - foot
     detail = ctx.detail

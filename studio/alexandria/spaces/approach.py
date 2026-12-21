@@ -40,9 +40,10 @@ MORTAR = "sand"              # lime and sand pointing in the paving joints (no m
 # Section of the raking cornice, (back from the sima's face, up from the soffit) in metres:
 # bed moulding (ovolo), corona with its drip, fillet and a cyma recta sima. Invention after
 # Hellenistic Ionic cornices (Priene, Magnesia; analogy).
-RAKING = [(1.55, 0.0), (0.77, 0.0), (0.70, 0.05), (0.61, 0.14), (0.55, 0.22), (0.51, 0.25), (0.15, 0.25),
-          (0.15, 0.62), (0.21, 0.64), (0.21, 0.68), (0.19, 0.74), (0.13, 0.86), (0.07, 0.98), (0.02, 1.06),
-          (0.0, 1.12), (0.0, 1.15), (1.55, 1.15)]
+# The corona's arrises and the sima's lip carry 15 mm chamfers, so they catch a line of light.
+RAKING = [(1.55, 0.0), (0.77, 0.0), (0.70, 0.05), (0.61, 0.14), (0.55, 0.22), (0.51, 0.25), (0.165, 0.25),
+          (0.15, 0.265), (0.15, 0.605), (0.164, 0.625), (0.21, 0.64), (0.21, 0.68), (0.19, 0.74), (0.13, 0.86),
+          (0.07, 0.98), (0.02, 1.06), (0.0, 1.12), (0.0, 1.135), (0.015, 1.15), (1.55, 1.15)]
 
 
 def build(ctx):
@@ -241,7 +242,14 @@ def porch(ctx, coll, at):
     face = y0 - w / 2 + 0.3                      # tympanum, set back behind the frieze
     t = 1.15                                     # raking cornice, vertical depth
     ped = Builder("porch_pediment", seed=12).use(MARBLE)
-    ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, zb + rise - 0.2 * slope)], "y", face, wall)
+    apex = zb + rise - 0.2 * slope
+    if detail:
+        # the tympanum laid in courses of marble blocks with fine joints: their size tells
+        # the eye how big the pediment is
+        ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, apex)], "y", face + 0.03, wall)
+        tympanum(ped, half - 0.2, zb, apex, slope, face, random.Random(ctx.seed * 7 + 3))
+    else:
+        ped.block().prism([(-half + 0.2, zb), (half - 0.2, zb), (0.0, apex)], "y", face, wall)
 
     def under(x):  # underside of the raking cornice
         return zb + (half - abs(x)) * slope
@@ -308,6 +316,45 @@ def porch(ctx, coll, at):
          row=(1.4, 1.9), length=(1.8, 2.6), joint=0.006, bevel=0.007 if detail else 0.0,
          wear=0.0015 if detail else 0.0, depth=0.35, mortar=MORTAR if detail else None)
     lib.add("porch_floor", floor.mesh(), coll)
+
+
+def tympanum(b, base, zb, apex, slope, face, rng, course=1.04, joint=0.006, deep=0.45):
+    """Coursed blocks over a tympanum's face: vertical joints staggered course to course,
+    each block cut to the raking slopes, so the end blocks are wedges and one holds the apex."""
+    def clip(poly, keep):
+        out = []
+        for i, a in enumerate(poly):
+            c = poly[(i + 1) % len(poly)]
+            fa, fc = keep(a), keep(c)
+            if fa >= 0:
+                out.append(a)
+            if (fa >= 0) != (fc >= 0):
+                t = fa / (fa - fc)
+                out.append((a[0] + t * (c[0] - a[0]), a[1] + t * (c[1] - a[1])))
+        return out
+
+    def right(p):
+        return zb + (base - p[0]) * slope - p[1]
+
+    def left(p):
+        return zb + (base + p[0]) * slope - p[1]
+
+    gj = joint / 2
+    n = max(1, round((apex - zb) / course))
+    levels = [zb + (apex - zb) * k / n for k in range(n + 1)]
+    for z0, z1 in zip(levels, levels[1:]):
+        reach = base - (z0 - zb) / slope
+        x = -reach - rng.uniform(0.2, 1.2)
+        while x < reach:
+            xb = x + rng.uniform(1.3, 2.1)
+            rect = [(x + gj, z0 + gj), (xb - gj, z0 + gj), (xb - gj, z1 - gj), (x + gj, z1 - gj)]
+            poly = clip(clip(rect, right), left)
+            if len(poly) >= 3:
+                area = 0.5 * abs(sum(poly[i][0] * poly[i - 1][1] - poly[i - 1][0] * poly[i][1]
+                                     for i in range(len(poly))))
+                if area > 0.02:
+                    b.block().prism(poly, "y", face, face + deep)
+            x = xb
 
 
 def acroteria(b, y, z_mid, places, z_sides):
@@ -515,17 +562,22 @@ def forecourt(ctx, coll, at):
 def furniture(ctx, coll, at, g, detail):
     """The altar off the axis, a bronze tripod and a few stone benches."""
     b = Builder("forecourt_furniture", seed=33)
+    rng = random.Random(ctx.seed * 29 + 5)
     seg = 20 if detail else 10
     ax_, ay, length, width = 10.5, -47.0, 6.4, 3.0
-    b.use(ASHLAR)
-    b.plain().cbox(ax_ - width / 2 - 0.9, ax_ + width / 2 + 0.9, ay - length / 2 - 0.9, ay + length / 2 + 0.9,
-                   g - 0.12, g + 0.22, 0.02)
-    b.plain().cbox(ax_ - width / 2 - 0.45, ax_ + width / 2 + 0.45, ay - length / 2 - 0.45, ay + length / 2 + 0.45,
-                   g + 0.22, g + 0.44, 0.02)
+    # two steps of laid slabs, the lower one of coarser stone, their arrises worn round
+    for stone, grow, z0, z1 in ((ROUGH, 0.9, g - 0.12, g + 0.22), (ASHLAR, 0.45, g + 0.22, g + 0.44)):
+        b.use(stone)
+        pave(b, ax_ - width / 2 - grow, ax_ + width / 2 + grow, ay - length / 2 - grow, ay + length / 2 + grow,
+             lambda x, y, z1=z1: z1, rng, row=(0.9, 1.5), length=(1.0, 1.7), joint=0.008,
+             bevel=0.025 if detail else 0.0, depth=z1 - z0, wear=0.006 if detail else 0.0, repair=0.0)
     b.use(MARBLE)
     rect = (ax_ - width / 2, ax_ + width / 2, ay - length / 2, ay + length / 2)
     b.block().loft(*rect, base_profile(g + 0.44, 0.16))
-    b.block().cbox(*rect, g + 0.44 + 0.74, g + 1.6, 0.015)
+    # the die in three blocks with chipped, unequally worn arrises
+    cuts = [rect[2], rect[2] + 2.2, rect[2] + 4.3, rect[3]]
+    for ya, yb in zip(cuts, cuts[1:]):
+        b.block().cbox(rect[0], rect[1], ya + 0.003, yb - 0.003, g + 0.44 + 0.74, g + 1.6, rng.uniform(0.012, 0.04))
     b.block().loft(*rect, crown_profile(g + 1.6, 0.2))
     b.block().cbox(rect[0] - 0.1, rect[1] + 0.1, rect[2] - 0.1, rect[3] + 0.1, g + 2.2, g + 2.28, 0.01)
     for sy in (-1, 1):
@@ -540,7 +592,7 @@ def furniture(ctx, coll, at, g, detail):
     b.block().cbox(tx - 0.62, tx + 0.62, ty - 0.62, ty + 0.62, g + 0.99, g + 1.25, 0.01)
     b.block().loft(tx - 0.62, tx + 0.62, ty - 0.62, ty + 0.62, crown_profile(g + 1.25, 0.14))
     z = g + 1.85
-    b.use("bronze")
+    b.use("bronze_patina")
     b.block().lathe([(0.001, 1.9), (0.3, 1.93), (0.55, 2.08), (0.68, 2.3), (0.7, 2.5), (0.66, 2.62),
                      (0.72, 2.66), (0.7, 2.69), (0.62, 2.62), (0.001, 2.2)], seg + 4, centre=(tx, ty, z))
     for i in range(3):
@@ -669,17 +721,26 @@ def walk(ctx, coll, at):
         x0, x1 = sorted((s * lip, s * kerb))
         pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.65, 1.05), length=(0.8, 1.45), joint=0.009,
              bevel=0.009 if detail else 0.0, wear=0.006 if detail else 0.0, mortar=MORTAR if detail else None)
-    # the drain: a shallow channel silted with sand, so it reads as a gutter, not a trench
+    # the drain: a shallow channel silted up with damp earth and drifts of sand, so it
+    # reads as a used gutter, not a trench
     bed = fall(lip, 0) - 0.045
     run(floor, -lip, lip, y_n, y_s, g - 0.4, bed, rng, length=(1.0, 1.6))
     if detail:
-        floor.use("sand")
         y = y_n
-        za = (bed + rng.uniform(0.008, 0.026), bed + rng.uniform(0.008, 0.026))
+        za = (bed + rng.uniform(0.010, 0.026), bed + rng.uniform(0.010, 0.026))
         while y < y_s - 1e-3:
             y1 = min(y_s, y + rng.uniform(0.5, 1.4))
-            zb = (bed + rng.uniform(0.008, 0.026), bed + rng.uniform(0.008, 0.026))
-            floor.block().slab(-lip + 0.02, lip - 0.02, y, y1, [za[0], za[1], zb[1], zb[0]], 0.03, 0.0)
+            zb = (bed + rng.uniform(0.010, 0.026), bed + rng.uniform(0.010, 0.026))
+            floor.use("earth").block().slab(-lip + 0.02, lip - 0.02, y, y1, [za[0], za[1], zb[1], zb[0]], 0.03,
+                                            0.0)
+            if rng.random() < 0.4:
+                xa = rng.uniform(-lip + 0.03, 0.0)
+                xb = min(lip - 0.03, xa + rng.uniform(0.12, 0.3))
+                ya = rng.uniform(y, (y + y1) / 2)
+                yb = min(y1, ya + rng.uniform(0.2, 0.7))
+                top = max(za + zb) + 0.004
+                floor.use("sand").block().slab(xa, xb, ya, yb, [top + rng.uniform(0.0, 0.006) for _ in range(4)],
+                                               0.03, 0.004)
             y, za = y1, zb
         floor.use(PAVING)
     floor.use(ASHLAR)
@@ -809,14 +870,17 @@ def beyond(ctx, coll, at):
                         b.block().box(at_ - 0.04, at_ + 0.04, c - wide / 2, c + wide / 2, sill, sill + tall)
 
     def block(x0, x1, y0, y1, h, roof="flat"):
-        stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", ASHLAR, ROUGH))
+        # stuccoed and painted, as Alexandrian houses were; bare stone masses read unfinished
+        stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", "stucco_ochre"))
         b.use(stone).plain().box(x0, x1, y0, y1, g - 0.5, g + h)
         if detail:
             openings(x0, x1, y0, y1, h, stone)
             b.use(stone)
+            b.block().loft(x0, x1, y0, y1, crown_profile(g + h - 0.6, 0.42))
         if roof == "flat":
-            b.block().box(x0 - 0.3, x1 + 0.3, y0 - 0.3, y1 + 0.3, g + h - 0.45, g + h)
-            if detail:
+            if not detail:
+                b.block().box(x0 - 0.3, x1 + 0.3, y0 - 0.3, y1 + 0.3, g + h - 0.45, g + h)
+            else:
                 for xa, xb, ya, yb in ((x0, x1, y0, y0 + 0.35), (x0, x1, y1 - 0.35, y1),
                                        (x0, x0 + 0.35, y0, y1), (x1 - 0.35, x1, y0, y1)):
                     b.block().box(xa, xb, ya, yb, g + h, g + h + 1.0)
@@ -824,6 +888,9 @@ def beyond(ctx, coll, at):
             b.use("terracotta")
             if roof == "gable_y":
                 gable(b, x0 - 0.5, x1 + 0.5, y0 - 0.5, y1 + 0.5, g + h, 17.0, thick=0.4)
+                b.use(stone)
+                for ya in (y0, y1 - 0.3):       # close the gable ends under the roof
+                    gable_end(b, x0, x1, ya, ya + 0.3, g + h, 17.0)
             else:
                 ym = (y0 + y1) / 2
                 rise = (y1 - y0) / 2 * math.tan(math.radians(17.0))
@@ -876,9 +943,11 @@ PALMS = ((36.5, -48.0), (40.2, -47.4), (34.3, -18.2), (49.5, -33.0), (53.0, -45.
 def palms(ctx, coll, at):
     from ..kit.approach_palms import palm_mesh
     rng = random.Random(ctx.seed * 23 + 2)
-    variants = [palm_mesh(f"approach_palm_{i}", 101 + i, ctx.detail, h) for i, h in enumerate((13.5, 16.0, 18.5))]
+    # trunks of 9 to 14 m: date palms of that height are common, and the 19.7 m columns
+    # then stand well above them, which tells the eye how big the porch is
+    variants = [palm_mesh(f"approach_palm_{i}", 101 + i, ctx.detail, h) for i, h in enumerate((9.5, 11.5, 13.5))]
     for k, (x, y) in enumerate(PALMS):
-        scale = rng.uniform(0.88, 1.12)
+        scale = rng.uniform(0.92, 1.06)
         lib.add(f"palm_{k:02d}", variants[k % len(variants)], coll, loc=(x, y, at.ground - 0.05),
                 rot=(0.0, 0.0, rng.uniform(0.0, 2 * math.pi)), scale=(scale, scale, scale))
 
