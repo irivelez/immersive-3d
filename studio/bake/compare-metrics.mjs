@@ -36,7 +36,7 @@ export function checkMatched(bake, reference, pose, actual) {
       throw new Error('Mismatched bake and Cycles reference for ' + field)
     }
   }
-  if (!isDeepStrictEqual(bake.camera, reference.views.s5.camera) ||
+  if (!isDeepStrictEqual(bake.camera, reference.camera ?? reference.views.s5?.camera) ||
       !isDeepStrictEqual(actual.camera, reference.views[pose].camera)) {
     throw new Error(pose + ': browser and reference cameras differ')
   }

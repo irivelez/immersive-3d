@@ -2,8 +2,51 @@
 from contextlib import contextmanager
 
 
+def _shaft_faces(order, base_height):
+    """Find the studio's complete fluted grid and its independent top cap.
+
+    The first shaft row overlaps the torus. Only that grid crosses the top
+    of the base. Geo.grid emits consecutive quads, then Geo.poly duplicates
+    its final ring. Refuse a changed kit rather than cutting through a drum.
+    """
+    start = next(i for i, face in enumerate(order.f)
+                 if min(order.v[v][2] for v in face) < base_height < max(order.v[v][2] for v in face))
+    end = next(i for i in range(start, len(order.f)) if len(order.f[i]) != 4)
+    cap = order.f[end]
+    if (len(cap) < 8 or (end - start) % len(cap) or
+            order.v[cap[0] - len(cap):cap[0]] != [order.v[v] for v in cap]):
+        raise ValueError("Expected a complete Ionic shaft and its matching cap")
+    return start, end + 1
+
+
+def focal_column(kit, spec):
+    """Use the studio's six-step flute stops and 1.5 mm arrises at eye level.
+
+    The review base and capital already contain many sub-texel mouldings.
+    Retain them unchanged, including their separate material assignments.
+    """
+    def column(detail):
+        return kit.ionic_column(spec.height, spec.lower_diameter, spec.upper_diameter, spec.flutes,
+                                spec.drums, spec.base_height, spec.capital_height, spec.plinth_side, detail)
+
+    review, fine = column(1), column(2)
+    first, last = _shaft_faces(review, spec.base_height)
+    start, end = _shaft_faces(fine, spec.base_height)
+    result = kit.Geo()
+    for order, a, b in ((review, 0, first), (fine, start, end), (review, last, len(review.f))):
+        # These are independent components. Preserve source indices within
+        # each part, including coincident vertices on intentional hard edges.
+        faces = order.f[a:b]
+        lo = min(min(f) for f in faces)
+        hi = max(max(f) for f in faces) + 1
+        offset = result.add_verts(order.v[lo:hi]) - lo
+        for face, slot in zip(faces, order.m[a:b]):
+            result.face((v + offset for v in face), slot)
+    return result
+
+
 @contextmanager
-def adapt(hall, focus, detail):
+def adapt(hall, focus, detail, fine_shafts=False):
     """Use the studio's own lower-detail kit beyond the two review cameras.
 
     Run *after* the shot meter. Restore every source on exit, including when
@@ -28,13 +71,21 @@ def adapt(hall, focus, detail):
     if focus:
         stations.add(focus)
     saved = {}
+    fine = None
     try:
+        if focus and fine_shafts and detail == 1:
+            geometry = focal_column(orders.geo, hall.column)
+            fine = orders._mesh("AX_bake_focal_column", geometry, list(column.materials))
+            print(f"[bay] focal Ionic order {geometry.triangles()} triangles", flush=True)
         for obj in nave.objects:
             if not obj.name.startswith("column_"):
                 continue
             station = round(obj.location.y / hall.bay)
             following = focus and station == focus + 1 and obj.location.x > 0
-            if station not in stations and not following:
+            if fine is not None and station == focus:
+                saved[obj] = obj.data
+                obj.data = fine
+            elif station not in stations and not following:
                 saved[obj] = obj.data
                 obj.data = column
         for obj in shell.objects:
@@ -45,11 +96,13 @@ def adapt(hall, focus, detail):
                 saved[obj] = obj.data
                 obj.data = panel
         layers.update()
-        print(f"[bay] {len(saved)} distant instances use the studio draft meshes", flush=True)
+        print(f"[bay] {len(saved)} instances use alternate studio meshes", flush=True)
         yield
     finally:
         for obj, original in saved.items():
             obj.data = original
+        if fine is not None and not fine.users:
+            bpy.data.meshes.remove(fine)
         layers.update()
 
 

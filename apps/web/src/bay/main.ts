@@ -2,6 +2,7 @@ import {
   Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import shots from '../../../../studio/shots/shots.json' with { type: 'json' }
+import details from '../../../../studio/bake/details.json' with { type: 'json' }
 import mid from '../../../../studio/bake/mid.json' with { type: 'json' }
 import { frame, type Lens } from './camera'
 import { finishPass } from './finish'
@@ -39,7 +40,8 @@ async function start() {
   const camera = new PerspectiveCamera(50, 1, .05, 500)
   // Move only the camera. The matched Cycles views share the S5 scene and meter.
   const view = params.get('view')
-  const lens: Lens = view === 'mid' ? mid : view === 'up' ? shots.S6_looking_up.camera : bake.camera
+  const lenses: Record<string, Lens> = { mid, up: shots.S6_looking_up.camera, ...details }
+  const lens = view && Object.hasOwn(lenses, view) ? lenses[view]! : bake.camera
   camera.position.copy(world(lens.pos))
   camera.lookAt(world(lens.look_at))
   const pages = bake.pages ?? [{ start: 0, end: bake.volume.maximum[1], mesh: 'mesh', light: 'light' }]

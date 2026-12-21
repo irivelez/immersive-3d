@@ -153,7 +153,8 @@ async function run(browser, base, pose) {
     if (pose === 's5') url.searchParams.delete('view')
     else url.searchParams.set('view', pose)
   }
-  const title = { s5: 'S5 entrance', mid: 'Bay 15', up: 'Clerestory' }[pose] ?? 'Diagnostic'
+  const title = { s5: 'S5 entrance', mid: 'Bay 15', up: 'Clerestory',
+    ashlar: 'Limestone', paving: 'Paving', grille: 'Bronze grille' }[pose] ?? 'Diagnostic'
   const reference = await readFile(pair ? join(source, view.file) : source)
   const hashes = { cycles: sha256(reference) }
   if (pair && hashes.cycles !== view.sha256) throw new Error('Cycles review file does not match views.json')
@@ -208,8 +209,11 @@ try {
   url.searchParams.set('capture', '1')
   browser = await launch()
   await mkdir(output, { recursive: true })
-  const poses = pair ? ['s5', 'mid'] : [url.searchParams.get('view') ?? 's5']
-  if (pair?.views.up) poses.push('up')
+  const poses = pair ? Object.keys(pair.views) : [url.searchParams.get('view') ?? 's5']
+  if (pair && !(['s5', 'mid'].every(name => poses.includes(name)) ||
+                ['ashlar', 'paving', 'grille'].every(name => poses.includes(name)))) {
+    throw new Error('The matched set must include both primary views or all three material details')
+  }
   for (const pose of poses) {
     await run(browser, url, pose)
   }
