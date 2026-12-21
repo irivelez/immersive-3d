@@ -246,11 +246,15 @@ def build(ctx, coll, at):
     cx, cy, cz = (float(v) for v in cam.pos)
     lx, ly, _ = (float(v) for v in cam.look_at)
     yaw = math.atan2(lx - cx, ly - cy)
-    hfov = 2.0 * math.atan(18.0 / float(cam.focal))
-    half = min(hfov / 2.0 + math.radians(28.0), math.radians(150.0))
     density = DENSITY[max(0, min(2, int(ctx.detail)))]
-
-    theta = _angles(yaw, half, density["front"], density["back"])
+    if cam.get("projection") == "equirect" or cam.get("focal") is None:
+        # a panorama sees all round: a still's segments, front and back, spread evenly round it
+        theta = np.linspace(yaw - math.pi, yaw + math.pi, density["front"] + density["back"],
+                            endpoint=False)
+    else:
+        hfov = 2.0 * math.atan(18.0 / float(cam.focal))
+        half = min(hfov / 2.0 + math.radians(28.0), math.radians(150.0))
+        theta = _angles(yaw, half, density["front"], density["back"])
     radii = _radii(2.0, 26000.0, density["growth"], density["step"])
     rr, tt = np.meshgrid(radii, theta, indexing="ij")
     x = cx + rr * np.sin(tt)
