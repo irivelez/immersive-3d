@@ -165,6 +165,9 @@ export function installMeter(options: MeterOptions) {
         capabilities: delivery.capabilities } : null,
       viewport: [innerWidth, innerHeight, devicePixelRatio], gpu, composed: first,
       signals: Object.fromEntries(Object.entries(signals).map(([k, v]) => [k, round(v!)])),
+      // delivery:tier lands when the probe ends, so it shows what probing cost before the entry ran.
+      marks: performance.getEntriesByType('mark').filter(e => /^(delivery|alex):/.test(e.name))
+        .map(e => ({ name: e.name, ms: round(e.startTime) })),
       frames: walk && {
         windowMs: round((walk.end ?? now()) - walk.start), drawnFrames: drew.filter(Boolean).length,
         fps: elapsed ? round(intervals.length / elapsed * 1000) : null,
