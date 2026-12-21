@@ -807,14 +807,13 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
             # proposed for S8 (#32) looks at the right one in bay 11, at (5.55, 62.1, 0.74).
             kept = (side, b) in ((1, 7), (-1, 11), (1, 11))
             if b % 2 == 1 and (rng.random() < 0.85 or kept):
-                if kept:
-                    x = side * (NAVE_CLEAR + 1.55 + rng.uniform(-0.03, 0.05))
-                    edge = Vector((x, yc + rng.uniform(-0.15, 0.15), 0.0))
-                    yaw = math.pi / 2 + rng.uniform(-0.03, 0.03)
-                else:
-                    x = side * (NAVE_CLEAR + 1.6 + rng.uniform(-0.03, 0.12))     # seats stay out of the clear 8 m
-                    edge = Vector((x, yc + rng.uniform(-0.6, 0.6), 0.0))
-                    yaw = math.pi / 2 + (rng.uniform(-0.1, 0.1) if rng.random() < 0.35 else rng.uniform(-0.03, 0.03))
+                jx, jy = rng.uniform(-0.03, 0.12), rng.uniform(-0.6, 0.6)
+                skew = rng.uniform(-0.1, 0.1) if rng.random() < 0.35 else rng.uniform(-0.03, 0.03)
+                if kept:        # close to where they stood; the same draws, so the rest stays put
+                    jx, jy, skew = jx * 0.3, jy * 0.25, skew * 0.3
+                # seats stay out of the clear 8 m
+                edge = Vector((side * (NAVE_CLEAR + (1.55 if kept else 1.6) + jx), yc + jy, 0.0))
+                yaw = math.pi / 2 + skew
                 objects += _table_set(coll, kit, rng, f"N{'LR'[side > 0]}{b:02d}", edge, yaw)
                 tables += 1
     # rolls dropped on the floor: in the right aisle beyond the S7 ladder, in the left aisle,
