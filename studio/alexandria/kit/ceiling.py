@@ -39,8 +39,8 @@ def coffer(wx, wy, depth, rib, detail):
     detail 2 a gilt rosette hangs in the middle.
 
     Each moulding (a rib side, a step side) is its own piece of cedar with its own tone, the
-    panel is four or five planks with real seams running along X, and from detail 1 the
-    arrises carry 15 mm chamfers. Build a second coffer with wx and wy swapped and turn it a
+    panel is four or five planks running along X whose 20 mm chamfers make seams that still
+    read from the floor 36 m below, and from detail 1 the arrises carry 15 mm chamfers. Build a second coffer with wx and wy swapped and turn it a
     quarter for panels whose planks run the other way."""
     name = f"AX_coffer_{wx:.2f}x{wy:.2f}_{depth:.2f}_d{detail}"
     mesh = _cached(name)
@@ -72,8 +72,9 @@ def coffer(wx, wy, depth, rib, detail):
         if i in concave:
             piece += 1
         pieces.append(piece)
+    seam = 0.02 if detail else 0.0
     if detail:                                           # up to the backs of the plank chamfers
-        points.append((points[-1][0], depth + 0.006))
+        points.append((points[-1][0], depth + seam))
         pieces.append(piece)
     rings = [part.verts([(-sx, -sy, z), (sx, -sy, z), (sx, sy, z), (-sx, sy, z)])
              for sx, sy, z in ((hx - r - inset, hy - r - inset, z) for inset, z in points)]
@@ -86,10 +87,11 @@ def coffer(wx, wy, depth, rib, detail):
     px, py = hx - r - points[-1][0], hy - r - points[-1][0]
     down = frame((0.0, 0.0, depth), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0))   # normal -z, chamfers recede up
     planks = max(3, round(2 * py / 0.36)) if detail else 1
+    tones = (0.05, 0.55, 0.30, 0.80, 0.45, 0.95)        # neighbours far apart: tone steps plank to plank
     for i in range(planks):
-        part.current_rand = masonry.jitter(i, 17, 5) * 0.98 + 0.01
+        part.current_rand = tones[i % len(tones)]
         b0, b1 = -py + 2 * py * i / planks, -py + 2 * py * (i + 1) / planks
-        part.tile(down, -px, px, -b1, -b0, 0.006 if detail else 0.0, "cedar")
+        part.tile(down, -px, px, -b1, -b0, seam, "cedar")
     part.current_rand = 0.0
     if detail >= 2:
         rosette(part, depth, min(0.42, min(hx, hy) - r - 0.36))
