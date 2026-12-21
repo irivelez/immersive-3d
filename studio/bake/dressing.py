@@ -137,7 +137,12 @@ def _shelves(scatters):
     for i, image in enumerate(variants):
         x, y = i % tiles * TILE, i // tiles * TILE
         sheet[y:y + TILE, x:x + TILE] = image
-    return sheet, np.asarray(cards, '<f4').reshape(-1, 10)
+    frames = np.asarray(cards, '<f4').reshape(-1, 10)
+    # Submillimetre transport precision. Discard only the low, uncorrelated
+    # bits that make 65,000 slightly rotated roll ends expensive to deflate.
+    frames[:, :3] = np.rint(frames[:, :3] * 4096) / 4096
+    frames[:, 4:] = np.rint(frames[:, 4:] * 32768) / 32768
+    return sheet, frames
 
 
 def pack(out, models, sheet, cards):
