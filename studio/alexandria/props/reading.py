@@ -801,13 +801,20 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
                 wx = side * (hall.nave_width / 2 + hall.aisle_width - 0.55)
                 objects += _basket(coll, kit, rng, f"wbasket_{'LR'[side > 0]}{b:02d}",
                                    (wx, yc + rng.uniform(-1.5, 1.5), 0.0))
-            # nave edge: a table in most odd bays, along the nave, not quite in file. The
-            # figures team seats readers at the ones nearest y 45 on the right and y 64 on the
-            # left (bays 7 and 11): those always stand.
-            if b % 2 == 1 and (rng.random() < 0.85 or (side, b) in ((1, 7), (-1, 11))):
-                x = side * (NAVE_CLEAR + 1.6 + rng.uniform(-0.03, 0.12))     # seats stay out of the clear 8 m
-                edge = Vector((x, yc + rng.uniform(-0.6, 0.6), 0.0))
-                yaw = math.pi / 2 + (rng.uniform(-0.1, 0.1) if rng.random() < 0.35 else rng.uniform(-0.03, 0.03))
+            # nave edge: a table in most odd bays, along the nave, not quite in file. Three stay
+            # as they stood, at (5.55, bay centre): the figures team seats readers at the ones
+            # nearest y 45 on the right and y 64 on the left (bays 7 and 11), and the camera
+            # proposed for S8 (#32) looks at the right one in bay 11, at (5.55, 62.1, 0.74).
+            kept = (side, b) in ((1, 7), (-1, 11), (1, 11))
+            if b % 2 == 1 and (rng.random() < 0.85 or kept):
+                if kept:
+                    x = side * (NAVE_CLEAR + 1.55 + rng.uniform(-0.03, 0.05))
+                    edge = Vector((x, yc + rng.uniform(-0.15, 0.15), 0.0))
+                    yaw = math.pi / 2 + rng.uniform(-0.03, 0.03)
+                else:
+                    x = side * (NAVE_CLEAR + 1.6 + rng.uniform(-0.03, 0.12))     # seats stay out of the clear 8 m
+                    edge = Vector((x, yc + rng.uniform(-0.6, 0.6), 0.0))
+                    yaw = math.pi / 2 + (rng.uniform(-0.1, 0.1) if rng.random() < 0.35 else rng.uniform(-0.03, 0.03))
                 objects += _table_set(coll, kit, rng, f"N{'LR'[side > 0]}{b:02d}", edge, yaw)
                 tables += 1
     # rolls dropped on the floor: in the right aisle beyond the S7 ladder, in the left aisle,
