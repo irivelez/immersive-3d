@@ -26,10 +26,11 @@ L0 = D.kit.roll.length
 RIM = 0.82          # the end face from this share of the radius outwards is the darker rim
 
 # Material slots shared by every roll mesh. Bone knobs are matte ivory (parchment); the
-# title tags are parchment, aged papyrus or parchment stained red or ochre (the library's
-# matte wool_red and wool_ochre stand in for the dyed skin).
+# title tags are parchment, aged papyrus or parchment stained red or ochre. The library has no
+# dyed parchment yet: red leather and ochre stucco stand in for it, both matte and without the
+# wools' sheen, which turned red tags pink and ochre ones cream.
 SLOTS = ("papyrus", "papyrus_aged", "leather_red", "linen", "parchment", "wood_dark", "parchment", "ink",
-         "wool_red", "wool_ochre")
+         "leather_red", "stucco_ochre")
 END, BODY_NEW, LEATHER, LINEN, TAG, KNOB_WOOD, KNOB_BONE, BLACK, TAG_RED, TAG_OCHRE = range(10)
 
 
