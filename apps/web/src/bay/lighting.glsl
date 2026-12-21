@@ -9,6 +9,7 @@ uniform float probeDepth;
 uniform vec3 lutRange;
 uniform vec3 sun;
 uniform vec3 solarIrradiance;
+uniform vec3 shaftTint;
 uniform float discRadius;
 uniform vec3 minimum;
 uniform vec3 maximum;
@@ -37,10 +38,14 @@ vec3 display(vec3 radiance) {
   return texture(agx, (unit * (lutRange.z - 1.) + .5) / lutRange.z).rgb;
 }
 
-vec3 background(vec3 viewRay) {
+vec3 daylight(vec3 viewRay) {
   vec2 uv = vec2(.5 + atan(viewRay.x, viewRay.y) / (2. * pi),
                  .5 + asin(clamp(viewRay.z, -1., 1.)) / pi);
-  vec3 colour = texture(sky, uv).rgb;
+  return textureLod(sky, uv, 0.).rgb;
+}
+
+vec3 background(vec3 viewRay) {
+  vec3 colour = daylight(viewRay);
   if (dot(viewRay, sun) > cos(discRadius)) {
     colour += solarIrradiance / (pi * sin(discRadius) * sin(discRadius));
   }
@@ -74,16 +79,54 @@ vec3 incident(vec3 uvw, vec3 direction, bool scatter) {
   return max(vec3(0.), vec3(dot(red, kernel), dot(green, kernel), dot(blue, kernel)));
 }
 
+// Give each pixel of a 2×2 neighbourhood its own quarter of a march
+// step. Randomise each block's phase so regular grille spacing never
+// produces a second, screen-aligned lattice in the mist.
+float marchOffset() {
+  uvec2 pixel = uvec2(gl_FragCoord.xy);
+  uvec2 block = pixel >> 1u;
+  uint bits = block.x + 65537u * block.y;
+  bits = (bits ^ (bits >> 16u)) * 0x7feb352du;
+  bits = (bits ^ (bits >> 15u)) * 0x846ca68bu;
+  bits ^= bits >> 16u;
+  uint lane = (pixel.x & 1u) * 2u + ((pixel.y ^ pixel.x) & 1u);
+  return fract(.25 * float(lane) + float(bits) * (1. / 4294967296.));
+}
+
+// Filter visibility, never the heights. Interpolating a floor hit with an
+// overhead grille would invent an opaque surface halfway up the light shaft.
+float solarCoverage(vec2 uv, float z) {
+  vec2 size = vec2(textureSize(shadowHeight, 0));
+  vec2 ij = uv * size - .5;
+  vec2 p = (floor(ij) + .5) / size;
+  vec2 d = 1. / size;
+  vec4 h = vec4(textureLod(shadowHeight, p, 0.).r,
+                textureLod(shadowHeight, p + vec2(d.x, 0.), 0.).r,
+                textureLod(shadowHeight, p + vec2(0., d.y), 0.).r,
+                textureLod(shadowHeight, p + d, 0.).r);
+  vec4 visible = vec4(lessThan(h, vec4(z)));
+  vec2 f = fract(ij);
+  return mix(mix(visible.x, visible.y, f.x), mix(visible.z, visible.w, f.x), f.y);
+}
+
+// The main HDR target stores direct in-scattering in its unused alpha.
+// Retain the small chromatic residual in RGB so reassembly before filtering
+// gives the exact integral. The mirror still needs alpha for coverage.
+vec4 sensorPixel(vec3 radiance, float shaft) {
+  if (linearOutput && !mirrored) return vec4(display(radiance - shaftTint * shaft), shaft);
+  return vec4(display(radiance), 1.);
+}
+
 // Clip the march to the studio's haze box even when the ray ends on sky.
-vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
-  if (!airEnabled) return surface;
+vec4 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
+  if (!airEnabled) return sensorPixel(surface, 0.);
   vec3 inv = 1. / mix(ray, vec3(1e-7), lessThan(abs(ray), vec3(1e-7)));
   vec3 t0 = (minimum - origin) * inv, t1 = (maximum - origin) * inv;
   vec3 entry = min(t0, t1), leave = max(t0, t1);
   float a = max(0., max(max(entry.x, entry.y), entry.z));
   float b = min(distanceToSurface, min(min(leave.x, leave.y), leave.z));
   float path = b - a;
-  if (path <= .0001) return surface;
+  if (path <= .0001) return sensorPixel(surface, 0.);
   vec3 start = origin + ray * a;
 
   // Single scattering. Parallel rays shear onto the same floor coordinate
@@ -92,7 +135,7 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   float segment = path / float(intervals);
   int steps = int(clamp(ceil(segment * 2.), 1., 12.));
   float stride = segment / float(steps);
-  float shift = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  float shift = marchOffset();
   float cosine = dot(ray, sun);
   float phase = (1. - g*g) / (4. * pi * pow(1. + g*g - 2.*g*cosine, 1.5));
   vec2 slope = sun.xy / sun.z;
@@ -103,6 +146,7 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   vec3 firstExit = (boundary - start) / lightRay;
   vec3 exitSlope = ray / lightRay;
   vec3 result = vec3(0.);
+  vec3 shaft = vec3(0.);
   vec3 trans = vec3(1.);
   vec3 scale = 1. / (maximum - minimum);
   for (int i = 0; i < intervals; ++i) {
@@ -123,18 +167,18 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
       float dt = (float(j) + shift) * stride;
       float t = offset + dt;
       float z = start.z + t * ray.z;
-      float blocker = textureLod(shadowHeight, sheet + delta * t, 0.).r;
-      if (z > blocker) {
+      float visibility = solarCoverage(sheet + delta * t, z);
+      if (visibility > 0.) {
         vec3 toExit = firstExit - exitSlope * t;
         float fromSun = min(min(toExit.x, toExit.y), toExit.z);
         vec3 midpoint = start + ray * t + sun * (.5 * fromSun);
         float density = textureLod(hazeDensity, (midpoint - minimum) * scale, 0.).r;
-        energy += exp(-local * dt - extinction * (fromSun * density));
+        energy += visibility * exp(-local * dt - extinction * (fromSun * density));
       }
     }
-    result += trans * energy * local * (stride * phase) * solarIrradiance;
+    shaft += trans * energy * local * (stride * phase) * solarIrradiance;
     trans *= segmentT;
     shift = fract(shift + .618033989);
   }
-  return result + trans * surface;
+  return sensorPixel(result + shaft + trans * surface, shaft.g);
 }

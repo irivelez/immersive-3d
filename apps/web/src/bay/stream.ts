@@ -6,6 +6,7 @@ export interface Page {
   start: number
   end: number
   atlas?: { size: number, density?: number }
+  marble?: { size: number }
   mesh: string
   light: string
   preview?: string
@@ -33,14 +34,28 @@ export async function loadPages<T>(pages: Page[], mobile: boolean, load: (page: 
   return result
 }
 
-export async function decode(asset: Asset) {
-  // A page evicted from GPU memory can be reused from the HTTP cache.
-  // Vary the URL with the digest so rebaking a named file invalidates it.
+async function fetchMap(asset: Asset) {
   const url = './bake/' + asset.file + '?v=' + asset.sha256
   const response = await fetch(url, { cache: 'force-cache', signal: AbortSignal.timeout(90_000) })
   if (!response.ok) throw new Error('Could not load ' + asset.file)
-  const encoded = await response.arrayBuffer()
-  if (encoded.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)
+  return response.arrayBuffer()
+}
+
+// Each walk has one serial loader and a fixed refinement allowance. Keep
+// only those compressed maps, even after their textures leave GPU memory.
+// The decoder worker takes ownership of its input, so give it a copy.
+export async function mapForWorker(asset: Asset, cache?: Map<Asset, ArrayBuffer>, read = fetchMap) {
+  let encoded = cache?.get(asset)
+  if (!encoded) {
+    encoded = await read(asset)
+    if (encoded.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)
+    cache?.set(asset, encoded)
+  }
+  return cache ? encoded.slice(0) : encoded
+}
+
+export async function decode(asset: Asset, cache?: Map<Asset, ArrayBuffer>) {
+  const encoded = await mapForWorker(asset, cache)
   const worker = new Worker(new URL('./decode.worker.ts', import.meta.url), { type: 'module' })
   try {
     return await new Promise<DataTexture>((resolve, reject) => {
@@ -88,6 +103,7 @@ export function refinements(assets: Record<string, Asset>, pages: Page[], mobile
 export function stream(assets: Record<string, Asset>, pages: Resident[], redraw: () => void, mobile: boolean,
                        load = decode, onIdle?: () => void, startup = 0) {
   const allowed = refinements(assets, pages.map(item => item.page), mobile, startup)
+  const cache = new Map<Asset, ArrayBuffer>()
   const bay = dimensions.hall.bay
   let busy = false
   let desired = new Set<Resident>()
@@ -130,7 +146,7 @@ export function stream(assets: Record<string, Asset>, pages: Resident[], redraw:
       return
     }
     busy = true
-    load(assets[next.page.light]!).then(texture => {
+    load(assets[next.page.light]!, cache).then(texture => {
       if (!desired.has(next)) texture.dispose()
       else {
         next.uniform.value = texture

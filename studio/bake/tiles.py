@@ -7,7 +7,27 @@ import numpy as np
 ENCODING = "AXT2"
 
 
-def encode(path, light, colour, factors):
+def _preview_codes(planes):
+    """Spend the preview bits on luminance, preserving full spatial resolution.
+
+    Round signed chroma relative to the original green, then reconstruct
+    against the rounded one. This keeps neutral surfaces exactly neutral,
+    even in dark shafts. Retain black and white endpoints in each channel.
+    """
+    def rounded(values, step):
+        return np.minimum(255., step * np.rint(values.astype(np.float32) / step))
+
+    for i, green, chroma in ((0, 1, 2), (4, 2, 4)):
+        original = planes[i + 1].astype(np.float32)
+        base = rounded(original, green)
+        for j in (i, i + 2):
+            delta = rounded(planes[j] - original, chroma)
+            planes[j] = np.clip(base + delta, 0, 255)
+        planes[i + 1] = base
+        planes[i + 3] = rounded(planes[i + 3], 8)
+
+
+def encode(path, light, colour, factors, *, preview=False):
     """Two stacked RGBA8 planes. The colour transform precedes lossless deflate.
 
     Log irradiance holds the blue shadows and the sunlit paving at once. Square
@@ -29,6 +49,13 @@ def encode(path, light, colour, factors):
         store(4 + i, np.sqrt(np.maximum(0., colour[:, :, i])))
     store(3, factors[:, :, 1])
     store(7, factors[:, :, 0])
+    if preview:
+        _preview_codes(planes)
+    _write_codes(path, planes)
+
+
+def _write_codes(path, planes):
+    w = planes.shape[2]
     planes[0::4] -= planes[1::4]
     planes[2::4] -= planes[1::4]
     planes[:, :, 1:] -= planes[:, :, :-1]
@@ -47,5 +74,5 @@ def write(out, suffix, light, colour, factors, margin):
         s = size // divisor
         def small(a):
             return a.reshape(s, divisor, s, divisor, 3).mean(axis=(1, 3))
-        encode(out / f"preview{suffix}.bin", small(light), small(colour), small(factors))
+        encode(out / f"preview{suffix}.bin", small(light), small(colour), small(factors), preview=True)
     return divisor

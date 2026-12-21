@@ -2,6 +2,7 @@ import {
   Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer,
 } from 'three'
 import shots from '../../../../studio/shots/shots.json' with { type: 'json' }
+import details from '../../../../studio/bake/details.json' with { type: 'json' }
 import mid from '../../../../studio/bake/mid.json' with { type: 'json' }
 import { frame, type Lens } from './camera'
 import { finishPass } from './finish'
@@ -13,6 +14,7 @@ import { shaftsPass } from './shafts'
 import { decode, loadPages, stream, type Resident } from './stream'
 import { loadDressing } from './dressing'
 import { attachWalk } from './walk'
+import { readAsset } from './asset'
 
 declare global {
   interface Window { __bay?: Record<string, unknown> }
@@ -28,7 +30,7 @@ async function start() {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })
   if (!gl) throw new Error('This study needs WebGL 2. Enable hardware acceleration and reload.')
   const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true })
-  const response = await fetch('./bake/bay.json')
+  const response = await fetch('./bake/bay.json', { cache: 'no-cache' })
   if (!response.ok) throw new Error('The hall bake is missing. Set BAY_ASSETS to the folder containing bay.json.')
   const manifest = await response.arrayBuffer()
   const bake: Bake = JSON.parse(new TextDecoder().decode(manifest))
@@ -39,14 +41,16 @@ async function start() {
   const camera = new PerspectiveCamera(50, 1, .05, 500)
   // Move only the camera. The matched Cycles views share the S5 scene and meter.
   const view = params.get('view')
-  const lens: Lens = view === 'mid' ? mid : view === 'up' ? shots.S6_looking_up.camera : bake.camera
+  const lenses: Record<string, Lens> = { mid, up: shots.S6_looking_up.camera, ...details }
+  const lens = view && Object.hasOwn(lenses, view) ? lenses[view]! : bake.camera
   camera.position.copy(world(lens.pos))
   camera.lookAt(world(lens.look_at))
   const pages = bake.pages ?? [{ start: 0, end: bake.volume.maximum[1], mesh: 'mesh', light: 'light' }]
   const tier = params.get('tier') ?? (capture ? 'full' : 'auto')
   const mobile = matchMedia('(pointer:coarse)').matches
   let loadedBytes = [bake.assets.lut, bake.assets.ambient, bake.assets.visibility, bake.assets.sky]
-    .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength + (bake.assets.density?.bytes ?? 0))
+    .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength + (bake.assets.density?.bytes ?? 0)
+      + (bake.assets.marble?.bytes ?? 0) + (bake.assets.grain?.bytes ?? 0))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const lightingPromise = illumination(bake, params.get('air') !== '0', reflection)
   const [models, lighting, dressing] = await Promise.all([
@@ -55,7 +59,7 @@ async function start() {
       const map = bake.assets[tier !== 'full' && page.preview ? page.preview : page.light]!
       loadedBytes += mesh.bytes + map.bytes
       const [model, coarse] = await Promise.all([
-        loader.loadAsync('./bake/' + mesh.file), decode(map),
+        readAsset(mesh).then(data => loader.parseAsync(data, './bake/')), decode(map),
       ])
       return { scene: model.scene, page, coarse, uniform: { value: coarse } }
     }),
@@ -94,8 +98,10 @@ async function start() {
     scene.add(model.scene)
   }
   const residents: Resident[] = models
+  let firstDrawMs: number | undefined
   function draw() {
     reflection.render(scene, camera, shafts ?? finish)
+    firstDrawMs ??= performance.now()
     const detailed = residents.filter(item => item.uniform.value !== item.coarse)
     const lightBytes = residents.reduce((sum, item) => sum + item.coarse.image.data!.byteLength +
       (item.uniform.value === item.coarse ? 0 : item.uniform.value.image.data!.byteLength), 0)
@@ -103,7 +109,7 @@ async function start() {
       camera: lens, exposure: bake.exposure, finishBytes: finish?.bytes ?? 0,
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes + (dressing?.textureBytes ?? 0),
-      firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
+      firstDrawMs, firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
       residentAssetBytes: detailed.reduce((sum, item) => sum + bake.assets[item.page.light]!.bytes, loadedBytes),
       refined: detailed.length, ready: tier !== 'auto',
     }
@@ -124,7 +130,7 @@ async function start() {
   status.hidden = true
   if (!capture) {
     document.getElementById('stick')!.hidden = false
-    const step = attachWalk(camera, canvas, dressing?.obstacles)
+    const step = attachWalk(camera, canvas, [...(dressing?.obstacles ?? []), ...(bake.reading?.obstacles ?? [])])
     window.addEventListener('resize', resize)
     canvas.addEventListener('webglcontextrestored', resize)
     let previous = performance.now()

@@ -1,10 +1,12 @@
 """Geometry checks run with plain Python and the studio's actual kit."""
 import math
+import struct
 import unittest
 
 from studio.alexandria.config import D
+from studio.alexandria.kit import orders_geo
 from studio.alexandria.kit.orders_geo import ionic_column
-from studio.bake.geometry import clean
+from studio.bake.geometry import _shaft_faces, clean, focal_column
 
 
 def ionic(detail):
@@ -14,6 +16,82 @@ def ionic(detail):
 
 
 class GeometryTest(unittest.TestCase):
+    def test_fine_shaft_keeps_review_base_and_capital_at_float32_precision(self):
+        from studio.bake.atlas import _topology, unwrap
+
+        hall = D.hall
+        spec = hall.column
+        hybrid = focal_column(orders_geo, spec)
+        start, end = _shaft_faces(hybrid, spec.base_height)
+        review = ionic(1)
+        first, last = _shaft_faces(review, spec.base_height)
+        fine = ionic(2)
+        a, b = _shaft_faces(fine, spec.base_height)
+        self.assertLess(hybrid.triangles() - review.triangles(), 22_000)
+        self.assertGreater(hybrid.triangles(), review.triangles())
+        self.assertEqual(len(hybrid.f), first + (b - a) + len(review.f) - last)
+        changed = set()
+        for source, low, high, offset in ((review, 0, first, 0), (fine, a, b, start),
+                                          (review, last, len(review.f), end)):
+            for index in range(low, high):
+                j = index - low + offset
+                self.assertEqual(source.m[index], hybrid.m[j])
+                for k, l in zip(source.f[index], hybrid.f[j], strict=True):
+                    if source.v[k] != hybrid.v[l]:
+                        self.assertIs(source, fine)
+                        x, y, z = source.v[k]
+                        u, v, w = hybrid.v[l]
+                        self.assertEqual(z, w)
+                        self.assertAlmostEqual(math.hypot(x, y), math.hypot(u, v), places=12)
+                        changed.add(round(z, 6))
+        self.assertEqual(changed, {round(spec.base_height + .19 * spec.lower_diameter / 2, 6),
+                                   round(spec.height - spec.capital_height - .03, 6)})
+
+        def f32(x):
+            return struct.unpack('f', struct.pack('f', x))[0]
+
+        # Put the column at the actual mid-hall distance from the origin,
+        # rotate its local X axis to face along the nave, then quantize.
+        for side in (-1, 1):
+            cx, cy = side * hall.nave_width / 2, hall.bay * 15
+            xyz = [(f32(cx - side*y), f32(cy + side*x), f32(z)) for x, y, z in hybrid.v]
+            loops = [None] * sum(map(len, hybrid.f))
+            points, faces, _, weights, *_ = clean((xyz, hybrid.f, loops, [1] * len(hybrid.f),
+                                                    hybrid.m, ["marble"]))
+            normals, _ = _topology(points, faces)
+            coords, _ = unwrap(points, faces, weights, 768, 2, snap=True)
+            # Both diagonals must agree with the quad's Newell normal as well
+            # as pointing outward. The original twisted stops only passed the latter.
+            rim = hybrid.f[end - 1]
+            for i in range(start, end - 1 + len(rim)):
+                p = [points[k] for k in faces[i]]
+                uv = [(f32(x), f32(y)) for x, y in coords[i]]
+                a, b, c = normals[i]
+                if i >= end - 1:
+                    j = i - (end - 1)
+                    self.assertEqual(faces[i][1:], (rim[j-1], rim[j]))
+                    self.assertGreater(c, .999)
+                for j in range(len(p)):
+                    (x, y, z), (u, v, w), (s, t, h) = p[j-2], p[j-1], p[j]
+                    nx = (v-y)*(h-z) - (w-z)*(t-y)
+                    ny = (w-z)*(s-x) - (u-x)*(h-z)
+                    nz = (u-x)*(t-y) - (v-y)*(s-x)
+                    self.assertGreater(nx*a + ny*b + nz*c, 0.)
+                    if i < end - 1:
+                        self.assertGreater(nx * (x+u+s-3*cx) + ny * (y+v+t-3*cy), 0.)
+                    (x, y), (u, v), (s, t) = uv[j-2], uv[j-1], uv[j]
+                    self.assertGreater((u-x)*(t-y) - (v-y)*(s-x), 0.)
+
+    def test_dense_cap_fan_only_applies_to_level_circles(self):
+        def cap(n, aspect=1., lift=0.):
+            points = [(math.cos(i * math.tau / n), aspect * math.sin(i * math.tau / n),
+                       lift if i == 0 else 0.) for i in range(n)]
+            return points, [tuple(range(n))], [(0, 0, 1)] * n, [1], [0], ["marble"]
+
+        for source in (cap(256), cap(288, aspect=.95), cap(288, lift=.001)):
+            self.assertIs(clean(source), source)
+        self.assertEqual(len(clean(cap(288))[1]), 288)
+
     def test_remove_pole_edges_keep_the_surviving_corner_normal(self):
         vertices = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 1, 0)]
         faces = [(0, 1, 2, 3), (1, 3, 0), (2, 0, 1, 3)]

@@ -22,12 +22,14 @@ Use the returned job name for REF below. The first command builds S5 with
 dressing once, meters it, renders the entrance, then moves only the camera
 to [bay 15](../../../studio/bake/mid.json) and optionally to the S6 pose.
 It records lens, height, exposure, white balance, look, finish settings and
-reference image hashes in `views.json`. A plain S6 review would build and
+reference image hashes in `views.json`. A fingerprint covers the studio code, material
+calibration, scan manifest, shots, dimensions and Blender pin. Both sides of
+a new comparison must have the same fingerprint and texture resolution. A plain S6 review would build and
 meter a different scene. To regenerate photographs from an existing bake,
 add `--bake /workspace/BAKE` to the reference command.
 
 ```sh
-.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 1792 --size 3584 --page-bays 8 --margin 2 --samples 128; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 1792 --marble-size 1536 --size 3584 --page-bays 8 --margin 2 --samples 256; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
 ```
 
 The large files stay under `/workspace/BAKE`, where BAKE is the job name.
@@ -35,7 +37,11 @@ The manifest, report, camera metrics and JPEGs come back to
 `studio/out/farm/BAKE/`. The returned folder alone is insufficient for a walk.
 To fetch the complete bake while the same pod is available, use a separate
 job that copies only manifest files and `bay.json` into its output folder.
-On a fresh pod regenerate the bake. A camera or studio change invalidates
+To repack a previous bake without rendering, run
+`python3 studio/bake/pack.py /workspace/BAKE /workspace/NEW_DIRECTORY` on
+the farm. The destination must be new. The command verifies the source
+digests and only copies files named in the manifest. New bakes already do
+this packing. On a fresh pod regenerate the bake. A camera or studio change invalidates
 prior matches. For faster development use `--only hall` on **both** commands,
 `--samples 48` on the reference and `--samples 16` on the bake. A short run
 has visible sampling noise, especially on the fluted shafts and mouldings.
@@ -45,12 +51,29 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
   Other pages have square widths scaled by the square root of their length
   fraction and rounded up to multiples of 256. Inspect each actual extent,
   density, coverage and padded area under `pages` in the manifest.
+- `--marble-size 1536` adds a close-range luminance layer for both column
+  bases and lower drums on the focal page. Omit it to use paired maps only.
 - `--raw` skips the HDR denoiser. `--project` projects the source geometry
   onto the receivers through a 4 mm cage. This is a diagnostic and can miss
   distant columns replaced by the studio's cheaper geometry.
 - The bake reads review textures at 2k. Check the resolved scan IDs and
   sizes in `scans`, linked to the [CC0 records](../../../studio/assets/manifest.json).
   Keep the baked maps, scans, full-resolution PNGs and server logs out of Git.
+
+## Inspect three other surfaces
+
+To test the entrance masonry, polished bands and bronze lattice separately,
+make the following companion set from the same S5 meter. All cameras are
+at 1.60 m. The grille uses a long lens to see individual bars. Their
+[locations and lenses](../../../studio/bake/details.json) are shared with the
+viewer. Set REF to the new companion job for this comparison only.
+
+```sh
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/compare-views.py -- --out "$OUT" --bake /workspace/BAKE --details --samples 192'
+```
+
+Use `?view=ashlar`, `?view=paving` and `?view=grille` for manual inspection.
+These additional scores are separate from the two principal eye-level views.
 
 ## Compare a shader change without rebaking
 
@@ -59,7 +82,11 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
 .bridge/farm run 'BAY_ASSETS=/workspace/BAKE bash studio/bake/compare-farm.sh --check'
 ```
 
-Omit the query for direct-to-full captures. Omit `BAY_REVIEW_ONLY=1` for
+Omit the query for direct-to-full captures. Put `BAY_TOUCH=1` before
+`bash` with the automatic tier to exercise the coarse pointer plan at the
+same pixel dimensions. The runner checks the actual media query in Chromium.
+It reports time to submit the first draw and time until refinement settles
+in this software renderer. Neither measures a physical device's frame rate. Omit `BAY_REVIEW_ONLY=1` for
 lossless PNGs and exact differences. The script builds the production entry
 once, runs portable Chromium 158 and SwiftShader, and rejects failed requests,
 camera or exposure mismatches, wrong image sizes and browser errors. Each
@@ -95,12 +122,20 @@ the requested refinements have settled. Check `failed` as well.
 ```sh
 node studio/bake/compare.mjs auto "$PWD/studio/out/farm/REF" studio/out/comparison
 node --test studio/bake/compare.test.mjs
-python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id
+python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id studio.bake.test_projection studio.bake.test_tiles studio.bake.test_detail studio.bake.test_dressing studio.bake.test_pack
 npm run check
 npm exec -- vite build --config apps/web/vite.bay.config.mjs
 ```
 
 The comparison accepts a server URL ending in `bay.html` in place of `auto`.
+Run `python3 -m compileall -q studio/bake` before starting a farm job to
+catch syntax errors even in modules that import Blender. To compare texture
+axis handling against the native renderer, run the following farm check.
+
+```sh
+.bridge/farm run '"$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/check-projection.py'
+```
+
 With BAY_ASSETS set, the checks include a live WebGL walk, decoder delivery,
 reflection and page refinement. The static build emits `studio/out/web-bay`.
 Without a manifest it emits a shell with a missing-bake message. Serve the

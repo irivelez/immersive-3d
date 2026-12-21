@@ -3,6 +3,64 @@ uniform sampler2D dfgLUT;
 uniform float roughness;
 uniform vec3 halfCell;
 
+#ifdef BRONZE
+// The first angular moment cannot resolve the open sky in the reflected
+// ray of a door leaf. Integrate a separable GGX slope distribution across
+// the open door. The far lattice occludes itself, so it keeps probe gloss.
+uniform vec4 entrance;
+
+// The signed GGX slope CDF is x/sqrt(1+x²), ranging from -1 to 1.
+// Sample uniformly in probability rather than in wall coordinates.
+float slopeQuantile(float q) {
+  return q * inversesqrt(max(1. - q*q, 1e-7));
+}
+
+vec3 skyIntegral(vec3 centre, float spread, float lo, float hi) {
+  if (hi <= lo) return vec3(0.);
+  // Three-point Gauss-Legendre integral over a clipped marginal.
+  float q = .5 * (hi + lo);
+  float r = .387298335 * (hi - lo);
+  vec3 stepZ = vec3(0., 0., spread);
+  vec3 a = daylight(normalize(centre + stepZ * slopeQuantile(q - r)));
+  vec3 b = daylight(normalize(centre + stepZ * slopeQuantile(q)));
+  vec3 c = daylight(normalize(centre + stepZ * slopeQuantile(q + r)));
+  return (5.*(a+c) + 8.*b) * ((hi - lo) / 18.);
+}
+
+vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) {
+  if (direction.y >= -.001 || p.y > entrance.y * 2.) return field;
+  vec4 hole = entrance;
+  float distanceToWall = (hole.x - p.y) / direction.y;
+  if (distanceToWall <= 0.) return field;
+  vec2 hit = p.xz + distanceToWall * direction.xz;
+  vec2 lowEdge = vec2(-hole.y, hole.z);
+  vec2 highEdge = vec2(hole.y, hole.w);
+  // Project small perturbations of the reflecting normal onto the wall.
+  // For a slope du, dR = 2 ((V.du) n + (V.n) du). At grazing angles a
+  // door's reflected lobe narrows vertically and spreads across its width.
+  vec2 slope = direction.xz / direction.y;
+  vec2 qn = n.xz - slope * n.y;
+  float nv = max(dot(n, direction), 0.);
+  vec2 spread = max(vec2(.001), 2. * width * width * distanceToWall *
+                    sqrt(qn*qn + nv*nv * (1. + slope*slope)));
+  vec4 edge = (vec4(lowEdge, highEdge) - hit.xyxy) / spread.xyxy;
+  vec4 cdf = edge * inversesqrt(1. + edge * edge);
+  vec2 coverage = cdf.zw - cdf.xy;
+  if (min(coverage.x, coverage.y) < 1e-5) return field;
+  // Preserve the bright horizon even when the lobe straddles the abrupt
+  // falloff into the lower hemisphere. Integrate each side separately.
+  float x = hit.x + spread.x * slopeQuantile(.5 * (cdf.x + cdf.z));
+  vec3 centre = vec3(x, hole.x, hit.y) - p;
+  float z = -centre.z / spread.y;
+  float horizon = clamp(z * inversesqrt(1. + z*z), cdf.y, cdf.w);
+  vec3 skyMean = (skyIntegral(centre, spread.y, cdf.y, horizon)
+                + skyIntegral(centre, spread.y, horizon, cdf.w)) / coverage.y;
+  vec3 ray = normalize(vec3(x, hole.x, clamp(hit.y, hole.z, hole.w)) - p);
+  float fraction = .25 * coverage.x * coverage.y * smoothstep(0., .15, dot(n, ray));
+  return mix(field, skyMean * exp(-extinction * distanceToWall), fraction);
+}
+#endif
+
 #ifdef PAVING
 uniform sampler2D reflected;
 uniform vec2 viewport;
@@ -24,17 +82,22 @@ vec4 honed(float cosine, float width, vec3 p, vec3 direction) {
   vec3 hit = (end - p) / ray;
   float beyond = max(0., min(min(hit.x, hit.y), hit.z));
   float radius = mirrorFocal * spread * beyond / (beyond + distance(p, studio(cameraPosition)));
-  float lod = log2(max(1., radius * (0.28 + 1.5 * cosine)));
+  // Off-axis rays sample steeper, wider parts of the GGX lobe. Its
+  // horizontal width depends on both elevation angles, even when the
+  // visible floor patch itself is near grazing.
+  float lod = log2(max(1., mirrorFocal * spread * (2. * spread + 1.5 * cosine)));
   float scale = radius / float(textureSize(reflected, 0).y);
   vec4 sum = vec4(0.);
+  float total = 0.;
   for (int i = -6; i <= 6; ++i) {
     float x = float(i) * .45;
     vec2 coord = uv + vec2(0., x * scale);
-    if (coord.y < 0. || coord.y > 1.) continue;
     float weight = 1. / pow(1. + .5 * x * x, 1.5);
+    total += weight;
+    if (coord.y < 0. || coord.y > 1.) continue;
     sum += weight * textureLod(reflected, coord, lod);
   }
-  return sum;
+  return sum / total;
 }
 #endif
 
@@ -74,10 +137,17 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
   vec3 fresnel = f0 * dfg.x + dfg.y;
   vec3 uvw = (p - minimum) / (maximum - minimum) + halfCell * n;
   vec3 glossy = incident(uvw, reflect(ray, n) * (1. - width * width), false);
+  #ifdef BRONZE
+    glossy = openingReflection(glossy, p, n, reflect(ray, n), width);
+  #endif
   #ifdef PAVING
     if (reflectionEnabled && abs(p.z - planeHeight) < .02 && n.z > .99) {
       vec4 sampleSum = honed(cosine, width, p, reflect(ray, n));
-      if (sampleSum.a > .001) glossy = sampleSum.rgb / sampleSum.a;
+      // At two GGX slope widths the integrated distribution has 80% of
+      // its mass. Use the local probe for the unresolved wide-angle tail.
+      // The mirror also loses rays beyond the screen and below the wall.
+      // Its premultiplied alpha records how much of the lobe it can see.
+      glossy = glossy * (1. - .8 * sampleSum.a) + .8 * sampleSum.rgb;
     }
   #endif
   vec3 lit = diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;

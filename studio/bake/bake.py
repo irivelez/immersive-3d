@@ -14,7 +14,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
 import air
+import detail
 import dressing
+import grain
 import surfaces
 import tiles
 from geometry import adapt, clean
@@ -22,6 +24,7 @@ from source_id import object_random
 from compact import gltf_precision
 from revision import studio_revision
 from partition import split
+from pack import pack
 from sun import write_sky
 from colour import write_look
 from denoise import denoise
@@ -44,6 +47,14 @@ def arguments():
     parser.add_argument("--focus", type=int, choices=range(1, D.hall.bays),
                         help="isolate a bay centred on this column pair")
     parser.add_argument("--focus-size", type=int, default=1024)
+    parser.add_argument("--grain", action="store_true",
+                        help="add the shared 512² studio mineral and wood detail texture")
+    parser.add_argument("--reading", action="store_true",
+                        help="bake both nearby reading tables, seats, open and stacked rolls")
+    parser.add_argument("--fine-shafts", action="store_true",
+                        help="use the studio's fine bevels and flute stops on the focal pair")
+    parser.add_argument("--marble-size", type=int, default=0,
+                        help="optional fine luminance atlas for the two lower focal columns")
     parser.add_argument("--page-bays", type=int, help="cut the rest of the hall every N bays")
     parser.add_argument("--detail", type=int, choices=(0, 1, 2), default=1)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -51,6 +62,12 @@ def arguments():
         parser.error("positive integer required for --page-bays")
     if min(args.size, args.focus_size) < 128 or args.samples < 1 or args.margin < 1:
         parser.error("positive samples, padding and size >= 128 required")
+    if args.reading and (not args.focus or args.only):
+        parser.error("reading furniture needs a dressed scene and a focus")
+    if args.fine_shafts and (not args.focus or args.detail != 1):
+        parser.error("fine shafts require a focus and the review kit")
+    if args.marble_size and (not args.focus or not 512 <= args.marble_size <= 4096):
+        parser.error("marble detail needs a focus and a size from 512 to 4096")
     args.out.mkdir(exist_ok=True, parents=True)
     return args
 
@@ -100,7 +117,7 @@ def density(points, normal, continuous):
     return 1.
 
 
-def geometry():
+def geometry(furniture=()):
     """Flatten evaluated architectural instances for independent GI chart addresses.
 
     Leave non-architecture in the Cycles scene as occluders and indirect sources.
@@ -110,6 +127,7 @@ def geometry():
     slots, sources, tags = {}, set(), []
     collections = [bpy.data.collections.get(key) for key in ("hall_shell", "hall_nave")]
     owners = {obj for coll in collections if coll for obj in coll.all_objects}
+    owners.update(furniture)
     depsgraph = bpy.context.evaluated_depsgraph_get()
     for inst in depsgraph.object_instances:
         obj = inst.object
@@ -140,8 +158,9 @@ def geometry():
             indices.append(slots.setdefault(material, len(slots)))
             normals.extend(tuple((normal_matrix @ corner_normals[i].vector).normalized())
                            for i in list(poly.loop_indices)[::order])
-            weights.append(density([vertices[i] for i in face], (normal_matrix @ poly.normal).normalized(),
-                                   poly.use_smooth))
+            # Bring the small, nearby reading surfaces above the chart floor.
+            weights.append(3. if source in furniture else density(
+                [vertices[i] for i in face], (normal_matrix @ poly.normal).normalized(), poly.use_smooth))
         sources.add(source)
     if not faces:
         raise ValueError("No architecture found. Check the hall modules' collection names.")
@@ -164,8 +183,8 @@ def prepare(page, size, margin, library):
     mesh.update()
     mesh.normals_split_custom_set(normals)
     surfaces.attributes(mesh, vertices, faces, tags)
-    # Keep TEXCOORD_1 for the existing loader. The surface data now shares
-    # the lightmap, so TEXCOORD_0 can compress to a constant.
+    # TEXCOORD_1 carries the paired surface and diffuse maps. TEXCOORD_0
+    # stays at zero outside the optional close-range marble patches.
     mesh.uv_layers.new(name="Reserved", do_init=False)
     uv1 = mesh.uv_layers.new(name="Light")
     uv1.uv.foreach_set("vector", np.asarray([uv for chart in coords for uv in chart], dtype=np.float32).ravel())
@@ -179,7 +198,7 @@ def prepare(page, size, margin, library):
     return obj, stats
 
 
-def bake(args, sc, obj, size, suffix, sources=()):
+def bake(args, sc, obj, size, suffix, sources=(), marble=None):
     bpy.ops.object.select_all(action="DESELECT")
     for source in sources:
         source.select_set(True)
@@ -207,10 +226,11 @@ def bake(args, sc, obj, size, suffix, sources=()):
     for source in sources:
         source.select_set(False)
 
-    def read():
-        pixels = np.empty(size * size * 4, dtype=np.float32)
-        image.pixels.foreach_get(pixels)
-        return pixels.reshape(size, size, 4)[:, :, :3].copy()
+    def read(source=image):
+        w, h = source.size
+        pixels = np.empty(w * h * 4, dtype=np.float32)
+        source.pixels.foreach_get(pixels)
+        return pixels.reshape(h, w, 4)[:, :, :3].copy()
 
     rgb = read()
     if not np.isfinite(rgb).all() or rgb.max() <= 0:
@@ -233,6 +253,23 @@ def bake(args, sc, obj, size, suffix, sources=()):
             if result != {'FINISHED'}:
                 raise RuntimeError(f"Material export failed: {result}")
             layers.append(read())
+            if not factors and marble:
+                width = marble["size"]
+                close = bpy.data.images.new("Marble", width, width, alpha=False, float_buffer=True)
+                close.colorspace_settings.name = 'Non-Color'
+                for tree, target in targets:
+                    target.image = close
+                    tree.nodes.active = target
+                bpy.context.view_layer.update()
+                result = bpy.ops.object.bake(type='EMIT', uv_layer="Reserved", margin=marble["margin"],
+                                             margin_type='EXTEND', use_selected_to_active=False,
+                                             target='IMAGE_TEXTURES')
+                if result != {'FINISHED'}:
+                    raise RuntimeError(f"Marble detail export failed: {result}")
+                detail.write(args.out / "marble.bin", read(close))
+                for _, target in targets:
+                    target.image = image
+                bpy.data.images.remove(close)
     for tree, target in targets:
         tree.nodes.remove(target)
     bpy.data.images.remove(image)
@@ -335,7 +372,10 @@ def prepare_pages(args, geometry, library):
         else:
             size = args.size
         obj, stats = prepare(section, size, args.margin, library)
-        receivers.append((obj, dict(start=start, end=end, atlas=stats)))
+        page = dict(start=start, end=end, atlas=stats)
+        if args.marble_size and start < args.focus * hall.bay < end:
+            page["marble"] = detail.assign(obj.data, section, hall, args.focus, args.marble_size, atlas.unwrap)
+        receivers.append((obj, page))
     return receivers
 
 
@@ -346,8 +386,11 @@ def main():
     sun = light.sun_of(shot)
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
     lut = write_look(sc, args.out)
-    with adapt(D.hall, args.focus, args.detail):
-        architecture, sources = geometry()
+    furniture, obstacles = dressing.focal(args.focus if args.reading else None)
+    with adapt(D.hall, args.focus, args.detail, fine_shafts=args.fine_shafts):
+        architecture, sources = geometry(furniture)
+    if not furniture <= sources:
+        raise ValueError("Some reading objects are missing from the receivers")
     architecture = clean(architecture)
     scans = surfaces.provenance(architecture[5])
     if not args.project:
@@ -366,14 +409,16 @@ def main():
             obj.hide_render = True
     files = {"lut": "agx.bin", "sky": "sky.exr", "ambient": "ambient.bin",
              "density": "density.bin", "visibility": "visibility.bin"}
-    props = dressing.write(args.out)
+    props = dressing.write(args.out, furniture)
     if props:
         files["dressing"] = "dressing.bin"
     for i, (obj, page) in enumerate(receivers):
         suffix = f"-{i}" if i else ""
         obj.hide_render = False
         bpy.context.view_layer.update()
-        divisor = bake(args, sc, obj, page["atlas"]["size"], suffix, sources)
+        divisor = bake(args, sc, obj, page["atlas"]["size"], suffix, sources, page.get("marble"))
+        if "marble" in page:
+            files["marble"] = "marble.bin"
         if args.project:
             obj.hide_render = True
         for key in (["mesh", "light", "preview"] if divisor > 1 else ["mesh", "light"]):
@@ -396,14 +441,18 @@ def main():
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,
         "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .35),
                  "colour": shot.get("haze_colour", [.93, .90, .85])},
-        "detail": args.detail, "samples": args.samples, "denoised": not args.raw,
+        "detail": args.detail, "fineShafts": args.fine_shafts, "samples": args.samples, "denoised": not args.raw,
         "pages": [page for _, page in receivers],
+        "reading": {"objects": len(furniture), "obstacles": obstacles},
         "assets": {key: asset(args.out / name) for key, name in files.items()},
     }
     for key, record in manifest["assets"].items():
-        if key.startswith(("light", "preview")):
+        if key.startswith(("light", "preview", "marble", "dressing")):
             record.update(source="studio/alexandria/materials and studio/assets/manifest.json",
                           license="LicenseRef-ProjectOriginal AND CC0-1.0")
+    if args.grain:
+        grain.pack(args.out, manifest)
+    pack(args.out, manifest)
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"[bay] {len(receivers)} pages, {time.monotonic() - started:.1f}s")
 

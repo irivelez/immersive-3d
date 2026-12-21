@@ -1,4 +1,27 @@
 uniform sampler2D bright;
+uniform highp sampler2D sceneDepth;
+uniform float depthOrigin;
+
+// Resolve only shaft energy. Nearby samples at a similar path length have
+// independent grille visibility estimates. Depth discontinuities at desks
+// and columns must not pull distant shafts onto the foreground.
+float resolveShaft(vec2 uv, vec2 size) {
+  float centre = depthOrigin - texture(sceneDepth, uv).r;
+  float sum = 0., total = 0.;
+  for (int y = -2; y <= 2; ++y) {
+    for (int x = -2; x <= 2; ++x) {
+      vec2 offset = vec2(x, y);
+      vec2 p = uv + offset / size;
+      float other = depthOrigin - texture(sceneDepth, p).r;
+      float delta = (centre - other) / max(centre, other);
+      float weight = exp2(-.32 * dot(offset, offset) - 256. * delta * delta);
+      sum += texture(sensor, p).a * weight;
+      total += weight;
+    }
+  }
+  return sum / total;
+}
+
 uniform float glow;
 uniform float halation;
 uniform float fringe;
@@ -40,6 +63,7 @@ void main() {
   vec3 rgb = filtered(uv, d);
   rgb.r = filtered(.5 + centred / (1. + fringe), d).r;
   rgb.b = filtered(.5 + centred / (1. - fringe), d).b;
+  rgb = max(vec3(0.), rgb + shaftTint * resolveShaft(uv, size));
   vec3 nearGlow = spill(uv, .004 * size.x / 4.);
   vec3 farGlow = spill(uv, .03 * size.x / 4.) * vec3(1., .62, .42);
   rgb += glow * (mix(nearGlow, farGlow, halation) - highlights(rgb));

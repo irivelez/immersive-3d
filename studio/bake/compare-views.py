@@ -27,10 +27,14 @@ def arguments():
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--bake", type=pathlib.Path)
     parser.add_argument("--only", choices=["hall"], help="architecture-only diagnostic")
+    parser.add_argument("--details", action="store_true",
+                        help="instead capture the entrance masonry, paving bands and far bronze grille")
     parser.add_argument("--up", action="store_true", help="also capture the clerestory using the S6 lens")
     parser.add_argument("--detail", type=int, choices=[0, 1, 2], default=PRESETS.review.detail)
     parser.add_argument("--samples", type=int, default=PRESETS.review.samples)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    if args.details and args.up:
+        parser.error("Use --details separately from the main view set")
     if args.samples <= 0:
         parser.error("Expected a positive sample count")
     args.out.mkdir(exist_ok=True, parents=True)
@@ -64,9 +68,11 @@ def main():
         "clearHeight": D.hall.ceiling.clear_height, "look": sc.view_settings.look,
         "whiteBalance": shot.get("white_balance"), "finish": settings,
         "detail": args.detail, "samples": args.samples, "only": args.only, "textureK": materials.texture_k(),
-        "views": {},
+        "camera": shot.camera, "views": {},
     }
     views = [("s5", shot.camera), ("mid", load_json(HERE / "mid.json"))]
+    if args.details:
+        views = list(load_json(HERE / "details.json").items())
     if args.up:
         views.append(("up", SHOTS.S6_looking_up.camera))
     for name, lens in views:

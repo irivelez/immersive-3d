@@ -61,7 +61,7 @@ mkdir -p "$temp/project/studio/bake"
 cp -R apps package.json package-lock.json tsconfig.json "$temp/project/"
 cp studio/dimensions.json "$temp/project/studio/"
 cp -R studio/shots "$temp/project/studio/"
-cp studio/bake/compare*.mjs studio/bake/verify.mjs studio/bake/mid.json "$temp/project/studio/bake/"
+cp studio/bake/compare*.mjs studio/bake/verify.mjs studio/bake/mid.json studio/bake/details.json "$temp/project/studio/bake/"
 if [[ "$1" == --check ]]; then
   cp -R tests scripts docs playwright.config.ts "$temp/project/"
 fi

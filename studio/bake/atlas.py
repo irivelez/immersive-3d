@@ -135,15 +135,58 @@ def _next_row(row, faces, neighbours, used):
     return next_row
 
 
+class _Shaft(dict):
+    """A chart that needs row placement once its final texel pitch is known."""
+
+    def __init__(self, polys, axis):
+        super().__init__(polys)
+        self.axis = axis
+
+    def place_rows(self, loops, size):
+        # Rotation turns an ascending generator into a descending U axis.
+        axis = self.axis
+        rows = sorted({pt[axis] for i in self for pt in loops[i]}, reverse=axis == 0)
+        if len(rows) < 5:
+            return
+        # Keep the chart footprint. Move 30% of its height to the first
+        # two drums, where the visitor sees the veins and flute stops up close.
+        first, last = rows[0], rows[-1]
+        pitch = last - first
+        positions = []
+        for row in rows:
+            t = (row - first) / pitch
+            positions.append((first + pitch * (.7 * t + .3 * min(1., 7. * t))) * size)
+
+        # A millimetre V-joint can coincide with a texel centre and smear
+        # its darkness across centimetres of marble. Straddle the boundary
+        # between two samples. Move the entire V rigidly, including its lips.
+        for j in range(2, len(rows) - 2):
+            a, centre, b = positions[j-1:j+2]
+            if max(abs(a - centre), abs(b - centre)) > .45:
+                continue
+            if min(abs(a - positions[j-2]), abs(positions[j+2] - b)) <= 1.:
+                continue
+            shift = round(centre) - centre
+            positions[j-1:j+2] = [a + shift, centre + shift, b + shift]
+        mapping = {row: value / size for row, value in zip(rows, positions)}
+        for i in self:
+            loops[i] = [(mapping[u], v) if axis == 0 else (u, mapping[v]) for u, v in loops[i]]
+
+
 def _belt_chart(width, height, polys, segments):
     # The nave shafts have 24 flutes and much slower change along the axis.
     # Spend ~six texels per flute even at 7 px/m. Apply the same transform
-    # to all drum rows, including their fine grooves. Keep the bases, bronze
-    # bosses and short console rolls in ordinary metre-scaled coordinates.
+    # to all drum rows, including their fine grooves.
     if segments >= 64 and height > max(8., 1.6 * width):
         sx, sy = 2.6, .45
-        return _oriented(width * sx, height * sy,
-                         {i: [(x*sx, y*sy) for x, y in p] for i, p in polys.items()})
+        w, h, chart = _oriented(width * sx, height * sy,
+                                {i: [(x*sx, y*sy) for x, y in p] for i, p in polys.items()})
+        return w, h, _Shaft(chart, 0 if width * sx > height * sy else 1)
+    # A flute stop or a moulding can be only 24 mm across, yet run eight
+    # metres around a column. Spend extra samples along the profile only.
+    if segments >= 24 and width > 5. and height < .6:
+        return _oriented(width, height * 2.5,
+                         {i: [(x, y * 2.5) for x, y in p] for i, p in polys.items()})
     return _oriented(width, height, polys)
 
 
@@ -411,6 +454,8 @@ def unwrap(vertices, faces, weights, size, margin, *, snap=False):
         x0, y0 = x + (w - width * sx) / 2, y + (h - height * sy) / 2
         for i, poly in polys.items():
             loops[i] = [((x0 + u * sx) / size, (y0 + v * sy) / size) for u, v in poly]
+        if isinstance(polys, _Shaft):
+            polys.place_rows(loops, size)
         if snap:
             _snap_chart(loops, polys, grid)
         if _anchor(loops, polys, (x, y, w, h), size, margin):

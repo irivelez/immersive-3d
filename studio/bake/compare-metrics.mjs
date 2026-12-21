@@ -11,6 +11,15 @@ export const regions = {
     farFloor: [890, 814, 1000, 838],
     nearFloor: [460, 965, 1180, 1050],
   },
+  ashlar: {
+    wall: [686, 148, 990, 882],
+    door: [1260, 162, 1680, 927],
+  },
+  grille: { lattice: [49, 31, 1080, 735] },
+  paving: {
+    basalt: [910, 642, 1087, 757],
+    slab: [550, 310, 859, 447],
+  },
   mid: {
     upperNave: [200, 50, 485, 260],
     rightColumn: [1480, 145, 1780, 640],
@@ -22,6 +31,9 @@ export const regions = {
     farPaving: [204, 729, 342, 753],
     nearPaving: [86, 926, 260, 1048],
     beam: [330, 512, 435, 689],
+    desk: [589, 882, 788, 973],
+    fluteStops: [1375, 761, 1850, 889],
+    marbleBase: [1318, 899, 1841, 1040],
   },
 }
 
@@ -36,7 +48,7 @@ export function checkMatched(bake, reference, pose, actual) {
       throw new Error('Mismatched bake and Cycles reference for ' + field)
     }
   }
-  if (!isDeepStrictEqual(bake.camera, reference.views.s5.camera) ||
+  if (!isDeepStrictEqual(bake.camera, reference.camera ?? reference.views.s5?.camera) ||
       !isDeepStrictEqual(actual.camera, reference.views[pose].camera)) {
     throw new Error(pose + ': browser and reference cameras differ')
   }

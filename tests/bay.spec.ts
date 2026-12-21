@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { build, createServer } from 'vite'
 import { DataTexture } from 'three'
-import { distanceTo, loadPages, refinements, stream, type Resident } from '../apps/web/src/bay/stream'
+import { distanceTo, loadPages, mapForWorker, refinements, stream, type Resident } from '../apps/web/src/bay/stream'
 import type { Asset } from '../apps/web/src/bay/lighting'
 
 const configFile = 'apps/web/vite.bay.config.mjs'
@@ -107,18 +107,29 @@ test('a full walk cannot silently download desktop detail on a phone', async () 
   const plan = pages.map(p => p.page)
   expect([...refinements(maps, plan, true, firstFrame)]).toEqual(['2', '0'])
   expect(refinements(maps, plan, false, firstFrame).size).toBe(4)
-  const loaded = new Set<string>()
-  const refresh = stream(maps, pages, () => {}, true, async asset => {
-    loaded.add(asset.file)
+  const loaded: string[] = [], decoded: number[] = []
+  let retained = 0, transferred = firstFrame
+  const refresh = stream(maps, pages, () => {}, true, async (asset, cache) => {
+    const encoded = await mapForWorker(asset, cache, async request => {
+      // No HTTP cache. Count every body, including repeated downloads.
+      loaded.push(request.file)
+      transferred += request.bytes
+      return new ArrayBuffer(request.bytes)
+    })
+    const worker = structuredClone(encoded, { transfer: [encoded] })
+    decoded.push(worker.byteLength)
+    retained = [...cache!.values()].reduce((sum, bytes) => sum + bytes.byteLength, 0)
     return new DataTexture()
   }, undefined, firstFrame)
   for (const y of [0, 10, 20, 30, 162, 30, 20, 10, 0]) {
     refresh(y)
     await settle()
   }
-  expect([...loaded]).toEqual(['0', '2'])
+  expect(loaded).toEqual(['0', '2'])
+  expect(decoded).toEqual(Array(4).fill(10_000_000))
+  expect(retained).toBe(20_000_000)
   expect(pages[0]!.uniform.value === pages[0]!.coarse).toBe(false)
-  expect(firstFrame + loaded.size * 10_000_000).toBeLessThan(60_000_000)
+  expect(transferred).toBe(58_900_000)
 })
 
 // With an actual bake, also exercise worker delivery, on-demand drawing,

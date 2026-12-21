@@ -119,12 +119,13 @@ vec4 shafts(vec3 origin, vec3 ray, float reach, float jitter, float spin) {
       vec3 lean = tanSun * r * (cos(angle) * across + sin(angle) * upward);
       float lever = max(0., occluder - z) / sun.z;
       vec2 at = sheet + delta * t + lever * (lean.xy - lean.z * slope) / span;
-      if (z > textureLod(shadowHeight, at, 0.).r) {
+      float visibility = solarCoverage(at, z);
+      if (visibility > 0.) {
         vec3 toExit = firstExit - exitSlope * t;
         float fromSun = min(min(toExit.x, toExit.y), toExit.z);
         vec3 midpoint = start + ray * t + sun * (.5 * fromSun);
         float density = textureLod(hazeDensity, (midpoint - minimum) * scale, 0.).r;
-        energy += exp(-local * dt - extinction * (fromSun * density));
+        energy += visibility * exp(-local * dt - extinction * (fromSun * density));
       }
     }
     result += trans * energy * local * (stride * phase) * solarIrradiance;
@@ -224,6 +225,8 @@ void main() {
   }
   vec4 path = total > 1e-4 ? sum / total : fallback;
   radiance = min(radiance * exp(-extinction * path.a) + path.rgb, vec3(65504.));
-  gl_FragColor = vec4(toScreen ? display(radiance) : radiance, 1.);
+  // The finish adds shaftTint × alpha back as filtered direct in-scattering.
+  // This pass has already resolved all of the air into RGB.
+  gl_FragColor = toScreen ? vec4(display(radiance), 1.) : vec4(radiance, 0.);
 }
 `
