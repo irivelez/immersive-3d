@@ -49,6 +49,13 @@ const panorama = png(1024, 512, (lon, lat) => {
   return lat > 0 ? [150 + stripe, 175 + stripe, 205] : [120 + stripe, 96 + stripe, 74]
 })
 
+const IDS = ['P01_deck', 'P02_quay', 'P03_walk', 'P04_forecourt', 'P05_porch', 'P06_inside', 'P07_nave', 'P08_stacks',
+  'P09_gallery', 'P10_shrine']
+/** panos/index.json as apps/web/scripts/tour-panos.mjs writes it. */
+const manifest = (levels:Record<string, number[]>) =>
+  ({ points:Object.fromEntries(Object.entries(levels).map(([id, widths]) => [id, { levels:widths }])) })
+const everything = manifest(Object.fromEntries(IDS.map(id => [id, [512, 2048, 4096]])))
+
 test.beforeAll(async () => {
   const result = await build({ configFile:'apps/web/vite.tour.mjs', publicDir:false, logLevel:'error',
     build:{ write:false } })
@@ -76,6 +83,7 @@ test('the tour loads, looks around, and walks to the next point and back', async
   const requested:string[] = []
   await page.route('**/*', route => {
     const url = route.request().url()
+    if (url.endsWith('/panos/index.json')) return route.fulfill({ json:everything })
     if (/\/panos\/P\d\d_[a-z]+-(512|2048|4096)\.jpg$/.test(url)) {
       requested.push(url.split('/').pop()!)
       return route.fulfill({ body:panorama, contentType:'image/png' })
@@ -91,8 +99,7 @@ test('the tour loads, looks around, and walks to the next point and back', async
 
   // Ten points; it opens on the first, small image first, then the sharp one.
   const points = await call<{ id:string, yaw0:number }[]>('t.points')
-  expect(points.map(p => p.id)).toEqual(['P01_deck', 'P02_quay', 'P03_walk', 'P04_forecourt', 'P05_porch', 'P06_inside',
-    'P07_nave', 'P08_stacks', 'P09_gallery', 'P10_shrine'])
+  expect(points.map(p => p.id)).toEqual(IDS)
   expect((await state()).id).toBe('P01_deck')
   expect(requested[0]).toBe('P01_deck-512.jpg')
   await expect.poll(async () => (await state()).level, { timeout:30_000 }).toBe(4096)
@@ -157,6 +164,7 @@ test('the tour loads, looks around, and walks to the next point and back', async
   expect(messages).toEqual([])
 })
 
+// Without panos/index.json (as under `npm run dev:tour`) the page expects every point.
 test('with reduced motion a move is a short crossfade without a push, and the view does not coast', async ({ page }) => {
   test.setTimeout(90_000)
   await page.emulateMedia({ reducedMotion:'reduce' })
@@ -189,5 +197,37 @@ test('with reduced motion a move is a short crossfade without a push, and the vi
   expect(after.lastMove.push).toBe(false)
   expect(after.lastMove.duration).toBeLessThan(500)
   expect(after.yaw).toBeCloseTo(released, 6)
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('a build with panoramas for only some points links those and says how many', async ({ page }) => {
+  test.setTimeout(90_000)
+  const some = manifest({ ...Object.fromEntries(IDS.filter(id => !/P0[678]/.test(id)).map(id => [id, [512, 2048, 4096]])),
+    P06_inside:[512, 2048] })
+  const requested:string[] = []
+  await page.route('**/*', route => {
+    const url = route.request().url()
+    if (url.endsWith('/panos/index.json')) return route.fulfill({ json:some })
+    const image = /\/panos\/(P\d\d_[a-z]+-\d+)\.jpg$/.exec(url)
+    if (image) {
+      requested.push(image[1]!)
+      return route.fulfill({ body:panorama, contentType:'image/png' })
+    }
+    return route.fulfill(files.get(url) ?? { status:404 })
+  })
+  await page.goto(`${entry}#P06_inside`)
+  await expect(page.locator('body')).toHaveAttribute('data-ready', '', { timeout:60_000 })
+  await expect(page.locator('#line'))
+    .toHaveText('Rendered in Cycles · look around at eight points · free walking comes with the real-time build')
+  const call = <R>(body:string) => page.evaluate(`(t => ${body})(window.tour)`) as Promise<R>
+  expect((await call<{ id:string }[]>('t.points')).map(p => p.id)).toEqual(IDS.filter(id => !/P0[78]/.test(id)))
+  expect((await call<State>('t.state()')).id).toBe('P06_inside')
+  await expect(page.getByRole('button', { name:'Walk to the upper gallery' })).toBeAttached()
+  await expect(page.getByRole('button', { name:'Back to the porch' })).toBeAttached()
+
+  // this build has the inside of the door at 2048 only, so the page stops there
+  await expect.poll(async () => (await call<State>('t.state()')).level, { timeout:30_000 }).toBe(2048)
+  await page.waitForTimeout(1500)
+  expect(requested.filter(r => /^P0[78]|P06_inside-4096/.test(r))).toEqual([])
   expect(await page.pageErrors()).toEqual([])
 })

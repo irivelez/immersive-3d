@@ -6,7 +6,7 @@ import './tour.css'
 import type { Texture } from 'three'
 import { Images } from './images'
 import { Look } from './look'
-import { type Hotspot, type Level, type Point, POINTS } from './points'
+import { type Hotspot, type Level, type Point, route } from './points'
 import { type Layer, PanoramaView } from './view'
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!
@@ -14,6 +14,7 @@ const spots = document.querySelector<HTMLDivElement>('#spots')!
 const status = document.querySelector<HTMLParagraphElement>('#status')!
 const notice = document.querySelector<HTMLParagraphElement>('#notice')!
 const gyroButton = document.querySelector<HTMLButtonElement>('#gyro')!
+const count = document.querySelector<HTMLSpanElement>('#count')!
 
 const wrap = (a:number) => Math.atan2(Math.sin(a), Math.cos(a))
 const smooth = (t:number) => t * t * (3 - 2 * t)
@@ -36,13 +37,30 @@ interface Move {
 
 interface Blend { point:Point, from:Texture, start:number, duration:number }
 
+/** panos/index.json, written by apps/web/scripts/tour-panos.mjs: the points this build has
+ *  panoramas for and their widths. Without it the page expects every point at every width. */
+interface Manifest { points:Record<string, { levels:number[] }> }
+
+async function manifest():Promise<Manifest | null> {
+  try {
+    const response = await fetch('panos/index.json', { cache:'no-cache' })
+    if (!response.ok) return null
+    const data = await response.json() as Partial<Manifest>
+    return data.points && typeof data.points === 'object' ? data as Manifest : null
+  } catch {
+    return null
+  }
+}
+
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+
 function fail(message:string) {
   notice.textContent = message
   notice.hidden = false
   document.body.dataset.failed = ''
 }
 
-function start() {
+async function start() {
   let view:PanoramaView
   try {
     view = new PanoramaView(canvas)
@@ -63,9 +81,19 @@ function start() {
   const sharpest:Level = small || connection?.saveData || view.maxTexture < 4096 ? 2048 : 4096
   const ladder:Level[] = sharpest === 4096 ? [512, 2048, 4096] : [512, 2048]
 
-  const images = new Images(view, POINTS)
-  const fromHash = POINTS.findIndex(p => `#${p.id}` === location.hash)
-  let current = POINTS[Math.max(0, fromHash)]!
+  const listed = await manifest()
+  const points = route(listed ? new Set(Object.keys(listed.points)) : undefined)
+  if (!points.length) {
+    fail('The panoramas are missing from this build (panos/index.json lists none).')
+    return
+  }
+  count.textContent = `${WORDS[points.length] ?? points.length} point${points.length === 1 ? '' : 's'}`
+  /** The widths to load for a point, smallest first. */
+  const levelsOf = (point:Point) => ladder.filter(l => !listed || listed.points[point.id]?.levels.includes(l))
+
+  const images = new Images(view, points)
+  const fromHash = points.findIndex(p => `#${p.id}` === location.hash)
+  let current = points[Math.max(0, fromHash)]!
   let move:Move | null = null
   let blend:Blend | null = null
   let turn:{ yaw0:number, yaw1:number, pitch0:number, pitch1:number, start:number, duration:number } | null = null
@@ -87,7 +115,7 @@ function start() {
     spots.replaceChildren()
     buttons.clear()
     for (const spot of point.hotspots) {
-      const target = POINTS[spot.target]!
+      const target = points[spot.target]!
       const button = document.createElement('button')
       button.type = 'button'
       button.className = 'spot'
@@ -127,22 +155,25 @@ function start() {
 
   // -- moving between points ----------------------------------------------------------------
   function announce(point:Point) {
-    status.textContent = `${point.title}. Point ${point.index + 1} of ${POINTS.length}.`
+    status.textContent = `${point.title}. Point ${point.index + 1} of ${points.length}.`
     canvas.setAttribute('aria-label', `Panorama: ${point.title}. Drag or use the arrow keys to look around.`)
     history.replaceState(null, '', `#${point.id}`)
   }
 
   function neighbours(point:Point) {
-    return [POINTS[point.index + 1], POINTS[point.index - 1]].filter((p):p is Point => !!p)
+    return [points[point.index + 1], points[point.index - 1]].filter((p):p is Point => !!p)
   }
 
   async function sharpen(point:Point) {
-    await images.ladder(point, ladder)
+    await images.ladder(point, levelsOf(point))
     if (point !== current) return
-    // then what the visitor may want next: the neighbours, small first, then sharp
+    // then what the visitor may want next: the neighbours, small first, then sharper
     for (const next of neighbours(point)) await images.load(next, 512)
-    for (const next of neighbours(point)) await images.load(next, 2048)
-    for (const other of POINTS) await images.load(other, 512)
+    for (const next of neighbours(point)) {
+      const level = levelsOf(next)[1]
+      if (level) await images.load(next, level)
+    }
+    for (const other of points) await images.load(other, 512)
   }
 
   let going = false
@@ -275,11 +306,11 @@ function start() {
   // For tests and for a person at the console.
   Object.assign(window, {
     tour:{
-      points:POINTS.map(p => ({ id:p.id, yaw0:p.yaw0 })),
+      points:points.map(p => ({ id:p.id, yaw0:p.yaw0 })),
       state:() => ({ id:current.id, index:current.index, yaw:look.yaw, pitch:look.pitch, zoom:look.zoom,
         level:images.best(current)?.level ?? 0, moving:!!move || going, reduced:look.reduced, failures:images.failures,
         lastMove }),
-      go:(index:number) => { const target = POINTS[index]; if (target) void go(target, current.hotspots.find(h => h.target === index)) },
+      go:(index:number) => { const target = points[index]; if (target) void go(target, current.hotspots.find(h => h.target === index)) },
       look:(yaw:number, pitch:number) => look.set(yaw, pitch),
       /** Draw now and read the picture back: mean and spread of luminance, or one pixel's
        *  colour at a fraction of the width and height (0, 0 is the top left). */
@@ -290,4 +321,4 @@ function start() {
   })
 }
 
-start()
+void start()

@@ -1,5 +1,6 @@
-// The ten points of the tour, read from the same file the studio renders them from
-// (studio/shots/tour.json), so the page and the panoramas cannot disagree.
+// The points of the tour, read from the same file the studio renders them from
+// (studio/shots/tour.json), so the page and the panoramas cannot disagree. A build may
+// carry panoramas for only some of them; route() links those in order.
 //
 // Hall frame (studio/README.md): metres, Z up, +Y down the nave, +X the visitor's right.
 // A yaw is measured in the ground plane from +Y towards +X (turning right is positive);
@@ -31,9 +32,8 @@ export interface Hotspot {
   heading:number
 }
 
-export interface Point {
+interface Place {
   id:string
-  index:number
   title:string
   label:string
   eye:Vec3
@@ -41,6 +41,11 @@ export interface Point {
   yaw0:number
   /** Where the page first looks when the tour opens here, in the panorama's frame. */
   start:{ yaw:number, pitch:number }
+}
+
+export interface Point extends Place {
+  /** Place on the route, from 0. */
+  index:number
   hotspots:Hotspot[]
 }
 
@@ -76,17 +81,29 @@ function hotspot(from:Point, to:Point, reach = 11):Hotspot {
     heading:whole.yaw }
 }
 
-function parse(text:string):Point[] {
+function parse(text:string):Place[] {
   const shots = JSON.parse(text) as Record<string, ShotEntry | string>
-  const points:Point[] = []
+  const places:Place[] = []
   for (const [id, entry] of Object.entries(shots)) {
     if (id.startsWith('_') || typeof entry === 'string' || entry.camera.projection !== 'equirect') continue
     const { pos, look_at } = entry.camera
     const yaw0 = yawOf(look_at[0] - pos[0], look_at[1] - pos[1])
     const look = direction(pos, entry.view?.look_at ?? [look_at[0], look_at[1], pos[2]])
-    points.push({ id, index:points.length, title:entry.title, label:entry.label ?? entry.title, eye:pos, yaw0,
-      start:{ yaw:wrap(look.yaw - yaw0), pitch:look.pitch }, hotspots:[] })
+    places.push({ id, title:entry.title, label:entry.label ?? entry.title, eye:pos, yaw0,
+      start:{ yaw:wrap(look.yaw - yaw0), pitch:look.pitch } })
   }
+  return places
+}
+
+const PLACES = parse(raw)
+
+/** Every point the studio renders, in route order. */
+export const IDS = PLACES.map(p => p.id)
+
+/** The route through the points in `ids` (all of them when it is left out), in order, each
+ *  with rings to the next and the previous. */
+export function route(ids?:ReadonlySet<string>):Point[] {
+  const points:Point[] = PLACES.filter(p => !ids || ids.has(p.id)).map((p, index) => ({ ...p, index, hotspots:[] }))
   for (const point of points) {
     const before = points[point.index - 1], after = points[point.index + 1]
     if (after) point.hotspots.push(hotspot(point, after))
@@ -94,8 +111,6 @@ function parse(text:string):Point[] {
   }
   return points
 }
-
-export const POINTS = parse(raw)
 
 /** Panorama widths on disk: POINT-512.jpg, POINT-2048.jpg, POINT-4096.jpg. */
 export const LEVELS = [512, 2048, 4096] as const
