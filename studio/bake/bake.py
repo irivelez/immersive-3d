@@ -425,6 +425,7 @@ def main():
             page[key] = key + suffix
             files[key + suffix] = f"hall{suffix}.glb" if key == "mesh" else f"{key}{suffix}.bin"
     air.ambient(sc, volume, args.out, shot.haze)
+    volume["reveal"] = air.reveal(sc)
     proxies = {}
     for i, (obj, page) in enumerate(receivers):
         obj.hide_render = False
