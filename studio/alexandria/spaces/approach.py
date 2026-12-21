@@ -160,6 +160,37 @@ def run(b, x0, x1, y0, y1, z0, z1, rng, along="y", length=(1.6, 2.6), bevel=0.01
     return b
 
 
+def kerbs(b, lip, width, y0, y1, top, bottom, rng, detail):
+    """The drain's sides: a line of long dressed kerb stones on each side of the channel, so
+    its edge and the shadow it casts run straight, broken only at the kerbs' own joints.
+    Each stone has one arris to the channel, worn round, and the others barely broken. The
+    joints are pointed with mortar that follows the stones' profile 3 mm in, so they show
+    as a fine line and no light gets through them into the channel."""
+    def profile(r, zt, inset=0.0):
+        if not detail:
+            return [(0.0, bottom), (0.0, zt), (width, zt), (width, bottom)]
+        k = r - inset
+        return [(inset, bottom), (inset, zt - r), (r - 0.707 * k, zt - r + 0.707 * k), (r, zt - inset),
+                (width - 0.004, zt - inset), (width - inset, zt - 0.004 - inset), (width - inset, bottom)]
+
+    j = 0.002 if detail else 0.0
+    for s in (-1, 1):
+        stones = []
+        y = y0
+        while y < y1 - 1e-3:
+            yb = min(y1, y + rng.uniform(1.4, 2.4) * (rng.uniform(0.4, 1.0) if not stones else 1.0))
+            if y1 - yb < 0.7:
+                yb = y1
+            stones.append((y, yb, rng.uniform(0.010, 0.016), top + rng.uniform(-0.0012, 0.0008) if detail else top))
+            y = yb
+        for i, (ya, yb, r, zt) in enumerate(stones):
+            b.use(ASHLAR).block().prism([(s * (lip + u), v) for u, v in profile(r, zt)], "y", ya + j, yb - j)
+            if detail and i + 1 < len(stones):
+                rr, zz = max(r, stones[i + 1][2]), min(zt, stones[i + 1][3])
+                b.use(MORTAR).block().prism([(s * (lip + u), v) for u, v in profile(rr, zz, 0.003)], "y",
+                                            yb - j - 0.0005, yb + j + 0.0005)
+    return b
+
 def gable(b, x0, x1, y0, y1, eave, pitch, thick=0.3):
     """A gabled roof slab running along Y between x0 and x1 (ridge in the middle)."""
     xm = (x0 + x1) / 2
@@ -699,19 +730,16 @@ def exedra(b, cx, cy, g, detail, radius=4.2):
 
 def silt(b, x0, x1, y0, y1, top, rng, step=0.08):
     """Sediment in a channel: a lumpy bed of damp earth, a little lower in the middle,
-    with low drifts of blown sand, most of them against one side, where a slow noise rises."""
+    smooth-shaded so it takes the light as one surface."""
     nx = 6
     ny = max(1, int((y1 - y0) / step))
     lattice = 0.35
     cells = int((y1 - y0) / lattice) + 2
     lump = [[rng.uniform(-1.0, 1.0) for _ in range(4)] for _ in range(cells)]
-    drift = [rng.random() for _ in range(cells // 4 + 2)]
 
     def noise(table, v, spacing, across):
         k = min(int(v / spacing), len(table) - 2)
         t = v / spacing - k
-        if across is None:
-            return table[k] * (1 - t) + table[k + 1] * t
         a = across * 3
         j = min(int(a), 2)
         u = a - j
@@ -733,51 +761,13 @@ def silt(b, x0, x1, y0, y1, top, rng, step=0.08):
     b.block().use("earth")
     for j in range(ny):
         for i in range(nx):
-            b.face((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+            b.face((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]), smooth=True)
     # close the bed's ends and sides down into the channel
     for i in range(nx):
         for row, z in ((grid[0], ys[0]), (grid[-1], ys[-1])):
             a, c = row[i], row[i + 1]
             low = b.verts([(a.co.x, z, top - 0.04), (c.co.x, z, top - 0.04)])
             b.face((a, c, low[1], low[0]))
-
-    def bed(x, y):
-        across = min(1.0, max(0.0, (x - x0) / (x1 - x0)))
-        return top - 0.008 * (1.0 - (2 * across - 1) ** 2) + 0.006 * noise(lump, y - y0, lattice, across)
-
-    # drifts of blown sand: low ragged lenses that rise out of the bed, so where the bed is
-    # higher it swallows their edge; most lie against one side of the channel
-    b.use("sand")
-    inner, n = x1 - x0 - 0.04, 16
-    y = y0 + rng.uniform(0.5, 2.0)
-    while y < y1 - 1.2:
-        a_ = rng.uniform(0.25, 0.85)
-        if noise(drift, y - y0, lattice * 4, None) > 0.35 and y + 2 * a_ < y1:
-            half_w = rng.uniform(0.25, 0.45) * inner / 2
-            side = rng.choice((-1, 1)) if rng.random() < 0.75 else 0
-            xc = (x0 + x1) / 2 + side * (inner / 2 - half_w)
-            yc = y + a_
-            peak = rng.uniform(0.004, 0.009)
-            ph = [rng.uniform(0, 2 * math.pi) for _ in range(2)]
-            ring_o, ring_i = [], []
-            for k in range(n):
-                t = 2 * math.pi * k / n
-                r = 1.0 + 0.16 * math.sin(3 * t + ph[0]) + 0.09 * math.sin(5 * t + ph[1])
-                for f, ring, lift in ((1.0, ring_o, -0.001), (0.55, ring_i, 0.6 * peak)):
-                    x = xc + half_w * r * f * math.cos(t)
-                    yy = yc + a_ * r * f * math.sin(t)
-                    ring.append((x, yy, bed(x, yy) + lift))
-            vo, vi = b.verts(ring_o), b.verts(ring_i)
-            c = b.verts([(xc, yc, bed(xc, yc) + peak)])[0]
-            b.block()
-            for k in range(n):
-                k1 = (k + 1) % n
-                b.face((vo[k], vo[k1], vi[k1], vi[k]))
-                b.face((vi[k], vi[k1], c))
-            y = yc + a_ + rng.uniform(0.6, 2.5)
-        else:
-            y += rng.uniform(0.8, 2.0)
-    b.use("earth")
     return b
 
 
@@ -851,22 +841,24 @@ def walk(ctx, coll, at):
     # paving: the open middle falls to a central drain; the stoas are a step up
     floor = Builder("walk_paving", seed=51).use(PAVING)
     lip = 0.22
+    kw = 0.34                                      # the kerb stones that line the drain
     kerb = ax - 1.3
 
     def fall(x, y):
         return g - W.cross_fall * (kerb - abs(x))
 
     for s in (-1, 1):
-        x0, x1 = sorted((s * lip, s * kerb))
+        x0, x1 = sorted((s * (lip + kw), s * kerb))
         pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.65, 1.05), length=(0.8, 1.45), joint=0.009,
              bevel=0.009 if detail else 0.0, wear=0.006 if detail else 0.0, mortar=MORTAR if detail else None)
-    # the drain: a shallow channel silted up with damp earth and drifts of sand, so it
-    # reads as a used gutter, not a trench
+    # the drain: a shallow channel between two lines of long kerb stones, silted up with damp
+    # earth, so it reads as a used gutter, not a trench
     bed = fall(lip, 0) - 0.045
     run(floor, -lip, lip, y_n, y_s, g - 0.4, bed, rng, length=(1.0, 1.6))
+    kerbs(floor, lip, kw, y_n, y_s, fall(lip + kw, 0), g - 0.4, rng, detail)
     if detail:
         silt(floor, -lip - 0.01, lip + 0.01, y_n, y_s, bed + 0.024, rng, 0.08 if detail > 1 else 0.2)
-        floor.use(PAVING)
+    floor.use(PAVING)
     floor.use(ASHLAR)
     for s in (-1, 1):
         run(floor, s * kerb, s * (kerb + 0.35), y_n, y_s, g - 0.3, g + 0.15, rng)
