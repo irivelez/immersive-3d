@@ -5,6 +5,11 @@ This is the one interface other modules build on, so its two signatures are fixe
     column_mesh(spec, style, detail)            -> bpy.types.Mesh
     entablature_mesh(length, spec, width, style, detail) -> bpy.types.Mesh
 
+Two more give long rows and corners their own columns:
+
+    column_variant_mesh(spec, style, detail, variant)  weathered siblings, see variant_of()
+    corner_column_mesh(spec, detail, side)             Ionic, with a Greek angle capital
+
 Both return a cached mesh with its materials assigned. Callers place it with
 lib.add(...), so every column in the scene is an instance of one mesh.
 
@@ -36,6 +41,11 @@ def _mesh(name, g, mats, smooth_angle=34.0):
         mesh.materials.append(mat)
     if any(g.m):
         mesh.polygons.foreach_set("material_index", g.m)
+    if any(g.r):
+        # blocks this module modelled itself (column drums): the material library takes each
+        # one's tone and texture offset from this tag (see materials/library.py, joints())
+        attr = mesh.attributes.new("ax_random", "FLOAT", "FACE")
+        attr.data.foreach_set("value", g.r)
     try:
         mesh.shade_smooth()
     except Exception:
@@ -80,8 +90,10 @@ def column_mesh(spec, style="ionic", detail=0):
 
 
 # Weathered variants for long rows, so neighbouring columns are not clones: each has its own
-# drum steps and joint widths, a plinth whose top arris is worn and chipped in its own places,
-# and (at detail 2) fillet arrises worn rounder at the foot. Variant 0 is column_mesh itself.
+# drum steps and joint widths. An Ionic variant also has a plinth whose top arris is worn and
+# chipped in its own places and (at detail 2) fillet arrises worn rounder at the foot. A Doric
+# variant has drums of unequal height, each tagged so it takes its own tone, and its arrises
+# worn round, most at the foot. Variant 0 is column_mesh itself.
 VARIANTS = {1: (11, 0.55), 2: (23, 0.85), 3: (37, 0.40), 4: (53, 1.0), 5: (71, 0.70), 6: (89, 0.50)}
 
 
@@ -105,6 +117,38 @@ def column_variant_mesh(spec, style="ionic", detail=0, variant=0):
         g = geo.doric_column(spec.height, spec.lower_diameter, spec.upper_diameter,
                              int(spec.get("flutes", 20)), int(spec.get("drums", 9)),
                              spec.capital_height, detail, seed=seed, wear=wear)
+    mesh = _mesh(key, g, [materials.get("marble_white")])
+    print(f"[orders] {key}: {g.triangles()} triangles")
+    return mesh
+
+
+def variant_of(k, row=0):
+    """The variant (1..6) for the k-th column of a row, so that no two neighbours along the row
+    are alike and rows side by side start differently."""
+    return 1 + (k * 5 + row * 3 + 2 * (k // 7)) % len(VARIANTS)
+
+
+def corner_column_mesh(spec, detail=0, side=1):
+    """An Ionic column with a Greek angle capital, for the corner of a porch or a peristyle.
+
+    Its volute faces look to -Y (the front, as column_mesh) and to the side: +X for side=1
+    (the right-hand corner seen from the front), -X for side=-1. The corner volute is turned
+    through 45 degrees to face the corner; on the inner faces the bolsters cross and their
+    volutes meet at a right angle. Place it unrotated at the corner of a front that runs
+    along X; the side columns of the return then take a quarter turn, so their volutes face
+    out as well.
+    """
+    tag = "R" if side > 0 else "L"
+    key = f"AX_column_ionic_{spec.height:.2f}_{spec.lower_diameter:.2f}_d{detail}_corner{tag}_{VERSION}"
+    mesh = bpy.data.meshes.get(key)
+    if mesh is not None:
+        return mesh
+    g = geo.ionic_column(spec.height, spec.lower_diameter, spec.upper_diameter,
+                         int(spec.get("flutes", 24)), int(spec.get("drums", 13)),
+                         spec.get("base_height", 1.05), spec.capital_height,
+                         spec.get("plinth_side", spec.lower_diameter * 1.375), detail, angle=True)
+    if side < 0:
+        g = g.mirrored_x()
     mesh = _mesh(key, g, [materials.get("marble_white")])
     print(f"[orders] {key}: {g.triangles()} triangles")
     return mesh

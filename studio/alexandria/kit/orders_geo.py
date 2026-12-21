@@ -25,12 +25,18 @@ TAU = 2.0 * math.pi
 
 
 class Geo:
-    """Vertices, faces and per-face material slots."""
+    """Vertices, faces, per-face material slots and per-face tags.
+
+    A tag in 0..1 is written to the mesh as the face attribute `ax_random`: the material
+    library then treats the face as part of a block this module modelled itself, and takes
+    that block's tone and texture offset from the tag (0 means untagged).
+    """
 
     def __init__(self):
         self.v = []
         self.f = []
         self.m = []
+        self.r = []
 
     def add_verts(self, pts):
         i0 = len(self.v)
@@ -41,6 +47,7 @@ class Geo:
         idx = tuple(idx)
         self.f.append(idx[::-1] if flip else idx)
         self.m.append(mat)
+        self.r.append(0.0)
 
     def grid(self, rows, closed=False, mat=0, flip=False):
         """Join row i to row i+1 with quads. Rows are equal-length lists of points."""
@@ -86,6 +93,20 @@ class Geo:
             fc = tuple(i0 + i for i in fc)
             self.f.append(fc[::-1] if flip else fc)
             self.m.append(mat)
+        self.r.extend(other.r)
+
+    def tag(self, f0, f1, fn):
+        """Tag faces f0..f1-1 with fn(centroid)."""
+        for i in range(f0, f1):
+            fc = self.f[i]
+            c = [sum(self.v[j][a] for j in fc) / len(fc) for a in range(3)]
+            self.r[i] = fn(c)
+
+    def mirrored_x(self):
+        """A copy mirrored in the YZ plane (x -> -x), faces turned to stay outward."""
+        out = Geo()
+        out.merge(self, xf=lambda p: (-p[0], p[1], p[2]), flip=True)
+        return out
 
     def triangles(self):
         return sum(len(fc) - 2 for fc in self.f)
@@ -155,6 +176,17 @@ def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phas
     # fillet vertices.
     stop = wide < 0.999
     bev = bevel if fillet > 0.0 else 0.0
+    arris = bevel if fillet <= 0.0 else 0.0
+    if arris:
+        # a Doric arris worn round: the sharp edge between two flutes becomes a narrow land
+        # where each flute wall is `arris` deep (on the plain ring inside a rounded stop)
+        da = min(arris, s * 0.5)
+        xa = math.sqrt(max(0.0, rc * rc - (da + rc - s) ** 2))
+        b_a = (R - xa) / r
+        d_a = da * deep
+        if stop:
+            b_a = min(b_a, 0.5 * R * (1.0 - wide) / r)
+            d_a = 0.0
     if bev:
         # the chamfer meets the flute wall where the wall is `bev` deep
         dd = min(bev, s * 0.5)
@@ -167,6 +199,9 @@ def fluted_ring(r, z, nfl, fillet, k, depth, wide=1.0, deep=1.0, inset=0.0, phas
         if bev:
             pts.append(polar(rr, c - half - b_out, z))
             pts.append(polar(rr - d_in, c - half + b_in, z))
+        elif arris:
+            pts.append(polar(rr - d_a, c - half - b_a, z))
+            pts.append(polar(rr - d_a, c - half + b_a, z))
         else:
             pts.append(polar(rr, c - half, z))
         for j in range(1, k + 1):
@@ -193,6 +228,22 @@ def drum_joints(z0, z1, drums):
     (height - base - capital) / drums from the top of the base, so tone and joint agree.
     """
     return [z0 + (z1 - z0) * i / drums for i in range(1, drums)]
+
+
+def varied_joints(z0, z1, drums, rng, amount=0.07):
+    """Joint heights for drums of unequal height, as Greek drums were cut: each joint moves by
+    up to `amount` of a drum, so no drum is less than 86% of the mean. For weathered variants,
+    whose drums carry their own tone (face tags) instead of the material's equal spacing."""
+    h = (z1 - z0) / drums
+    return [z0 + h * (i + amount * (2.0 * rng.random() - 1.0)) for i in range(1, drums)]
+
+
+def block_index(z, joints):
+    """Which drum (0 = the lowest) a height falls in."""
+    i = 0
+    while i < len(joints) and z > joints[i]:
+        i += 1
+    return i
 
 
 def shaft(g, rows_spec, nfl, fillet, k, depth, closed_top=True, mat=0, bevel=0.0, bevel_at=None):
@@ -487,11 +538,17 @@ def dart_ridge(g, phi_c, cellw, rad, zat, carve, detail, mat=0):
     g.poly(rows[0], mat, flip=True)
 
 
-def ionic_capital(g, H, u, z_neck, detail, mat=0):
+def ionic_capital(g, H, u, z_neck, detail, mat=0, angle=False):
     """Ionic capital from the astragal up; volutes along X, faces to +Y and -Y.
 
     H is the top of the abacus, u scales the capital (1.0 for a 1.72 m upper diameter),
     z_neck is where the shaft's top fillet ends and the astragal begins.
+
+    angle=True builds the Greek angle capital for a corner column whose outer corner points
+    to +X/-Y (as on the Erechtheion north porch and the temple of Athena Nike): volute faces
+    to -Y and +X, the corner volute turned through 45 degrees to face the corner with both
+    canalis bands sweeping into it, and on the inner faces the two bolsters crossing, their
+    volutes meeting at a right angle. The abacus is square.
     """
     abh = 0.16 * u
     zb1 = H - abh                 # underside of the abacus, top of the canalis band
@@ -525,6 +582,7 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
         return z_ech0 + he * v
 
     cellw = TAU / 24
+    faces = (-math.pi / 2, 0.0) if angle else (math.pi / 2, -math.pi / 2)   # carved faces
     if detail == 0:
         phis = [TAU * j / 32 for j in range(32)]
         erows = [[polar(ech_r(i / 5), ph, ech_z(i / 5)) for ph in phis] for i in range(6)]
@@ -536,8 +594,7 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
 
         def recess(ph):
             # full depth over the three carved eggs of each face, fading out under the palmettes
-            off = math.degrees(min(abs(math.remainder(ph - math.pi / 2, TAU)),
-                                   abs(math.remainder(ph + math.pi / 2, TAU))))
+            off = math.degrees(min(abs(math.remainder(ph - fc, TAU)) for fc in faces))
             return 1.0 if off <= 24.0 else max(0.06, 1.0 - (off - 24.0) / 4.0)
 
         mids = [v_lo + (v_hi - v_lo) * i / nmid for i in range(nmid + 1)]
@@ -546,7 +603,7 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
         erows += [[polar(ech_r(v) - carve * recess(ph), ph, ech_z(v)) for ph in phis] for v in mids]
         erows += [[polar(ech_r(v_hi), ph, ech_z(v_hi)) for ph in phis],
                   [polar(ech_r(1.0), ph, ech_z(1.0)) for ph in phis]]
-        for face_c in (math.pi / 2, -math.pi / 2):
+        for face_c in faces:
             for k in (-1, 0, 1):
                 egg_and_shell(g, face_c + k * cellw, cellw, ech_r, ech_z, carve, detail, mat)
             for k in (-1.5, -0.5, 0.5, 1.5):
@@ -556,10 +613,16 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
     g.poly(erows[-1], mat)
 
     # --- canalis band core (behind the carved faces)
-    g.box(-xe - 0.10 * u, xe + 0.10 * u, -Yf + 0.11 * u, Yf - 0.11 * u, zb0, zb1 + 0.02 * u, mat)
+    if angle:
+        cc = Yf - 0.11 * u
+        g.box(-cc, cc, -cc, cc, zb0, zb1 + 0.02 * u, mat)
+    else:
+        g.box(-xe - 0.10 * u, xe + 0.10 * u, -Yf + 0.11 * u, Yf - 0.11 * u, zb0, zb1 + 0.02 * u, mat)
 
-    # --- volute faces: one half (x >= 0, y >= 0), then mirrored three times
-    half = Geo()
+    # --- volute faces: one quarter (x >= 0, y >= 0), then mirrored three times; the band
+    # and the volute (spiral and eye) are kept apart for the angle capital
+    band = Geo()
+    vol = Geo()
     def rho_o(theta):
         return Rv * q ** (theta / TAU)
     def depth_at(s, width):
@@ -583,7 +646,7 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
             row.append((x, y, zb1 - s * W0))
         row.append((x, back, zb0))
         band_rows.append(row)
-    half.grid(band_rows, mat=mat, flip=True)
+    band.grid(band_rows, mat=mat, flip=True)
     # the spiral, from the top of the volute inwards to the eye
     step = math.radians({0: 24.0, 1: 7.5, 2: 3.6}[detail])
     theta_max = turns * TAU
@@ -600,7 +663,7 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
             y = Yf + dome * (1.0 - rho / Rv) - depth_at(s, width)
             row.append((xe + rho * math.cos(phi), y, ze + rho * math.sin(phi)))
         sp_rows.append(row)
-    half.grid(sp_rows, mat=mat, flip=True)
+    vol.grid(sp_rows, mat=mat, flip=True)
     # the eye: a low boss
     r_eye = rho_o(theta_max) * 1.15
     ne = {0: 8, 1: 16, 2: 28}[detail]
@@ -611,8 +674,11 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
         y = Yf + dome * (1.0 - r_eye / Rv) + 0.018 * u * math.sin(t * math.pi / 2) ** 0.7
         eye_rows.append([(xe + rr * math.cos(TAU * j / ne), y, ze + rr * math.sin(TAU * j / ne))
                          for j in range(ne)])
-    half.grid(eye_rows, closed=True, mat=mat, flip=True)
-    half.poly(eye_rows[-1], mat, flip=True)
+    vol.grid(eye_rows, closed=True, mat=mat, flip=True)
+    vol.poly(eye_rows[-1], mat, flip=True)
+    half = Geo()
+    half.merge(band)
+    half.merge(vol)
 
     # --- the bolster (pulvinus) behind the right volute, waisted, with a belt (balteus)
     nth = {0: 12, 1: 36, 2: 96}[detail]
@@ -651,13 +717,11 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
             row.append((T[0] + l * (px - T[0]), y, T[1] + l * (pz - T[1])))
         b_rows.append(row)
     bol.grid(b_rows, mat=mat)
-
-    for sx in (1.0, -1.0):
-        for sy in (1.0, -1.0):
-            g.merge(half, xf=lambda p, sx=sx, sy=sy: (p[0] * sx, p[1] * sy, p[2]), flip=(sx * sy < 0))
-        g.merge(bol, xf=lambda p, sx=sx: (p[0] * sx, p[1], p[2]), flip=(sx < 0))
+    bol_front = Geo()                      # its front half, for the angle capital's corner
+    bol_front.grid(b_rows[: ny // 2 + 1], mat=mat)
 
     # --- corner half-palmettes: three leaves over the outer eggs, from under the volute
+    pal = None
     if detail >= 1:
         def r_ech(z):
             v = min(1.0, max(0.0, (z - z_ech0) / he))
@@ -688,12 +752,46 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
             f0 = [leaf.v[i] for i in leaf.f[len(leaf.f) // 2]]
             n = _newell(f0)
             pal.merge(leaf, flip=n[1] < 0)
+
+    if not angle:
         for sx in (1.0, -1.0):
             for sy in (1.0, -1.0):
-                g.merge(pal, xf=lambda p, sx=sx, sy=sy: (p[0] * sx, p[1] * sy, p[2]), flip=(sx * sy < 0))
+                g.merge(half, xf=lambda p, sx=sx, sy=sy: (p[0] * sx, p[1] * sy, p[2]), flip=(sx * sy < 0))
+            g.merge(bol, xf=lambda p, sx=sx: (p[0] * sx, p[1], p[2]), flip=(sx < 0))
+        if pal is not None:
+            for sx in (1.0, -1.0):
+                for sy in (1.0, -1.0):
+                    g.merge(pal, xf=lambda p, sx=sx, sy=sy: (p[0] * sx, p[1] * sy, p[2]), flip=(sx * sy < 0))
+    else:
+        c45 = math.sqrt(0.5)
+        ed = 0.90 * u                      # the corner volute's eye, on the diagonal
 
-    # --- abacus: thin, with an ovolo under a fillet
-    hx, hy = 1.18 * u, 1.04 * u
+        def corner(p):                     # the front-right volute turned to face the corner
+            dx, dy = p[0] - xe, p[1] + Yf
+            return (ed + (dx - dy) * c45, -ed + (dx + dy) * c45, p[2])
+
+        def sweep(p):                      # the front band's right half sweeping into it
+            q = (p[0], -p[1], p[2])
+            w = smoothstep(0.35 * u, xe, q[0])
+            t = corner(q)
+            return tuple(q[i] + w * (t[i] - q[i]) for i in range(3))
+
+        # one face and its inner return; the reflection in the diagonal gives the other face
+        side = Geo()
+        side.merge(half, xf=lambda p: (-p[0], -p[1], p[2]))                  # front-left volute
+        side.merge(bol, xf=lambda p: (-p[0], p[1], p[2]), flip=True)          # its bolster, run
+        side.merge(vol, xf=lambda p: (-p[0], p[1], p[2]), flip=True)          # to the inner volute
+        side.merge(band, xf=sweep, flip=True)
+        if pal is not None:
+            side.merge(pal, xf=lambda p: (-p[0], -p[1], p[2]))
+            side.merge(pal, xf=lambda p: (p[0], -p[1], p[2]), flip=True)
+        g.merge(side)
+        g.merge(side, xf=lambda p: (-p[1], -p[0], p[2]), flip=True)
+        g.merge(vol, xf=lambda p: corner((p[0], -p[1], p[2])), flip=True)    # the corner volute
+        g.merge(bol_front, xf=corner)                                         # and its roll
+
+    # --- abacus: thin, with an ovolo under a fillet; square on an angle capital
+    hx, hy = (1.12 * u, 1.12 * u) if angle else (1.18 * u, 1.04 * u)
     ab = [(-0.07 * u, zb1 + 0.0005)]
     m = {0: 1, 1: 4, 2: 7}[detail]
     for i in range(1, m + 1):
@@ -741,7 +839,8 @@ def worn_plinth(g, hp, ph, e, wear, seed, detail, mat=0):
     g.poly(rows[-1], mat)
 
 
-def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, detail, seed=3, wear=0.0):
+def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, detail, seed=3, wear=0.0,
+                 angle=False):
     g = Geo()
     r0, r1 = d0 / 2.0, d1 / 2.0
     u = d1 / 1.72
@@ -805,7 +904,7 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
         # the fillets' arrises worn rounder at the foot, where people brush past
         bevel_at = lambda z: bevel + wear * 0.0055 * (1.0 - smoothstep(z_fl0, z_fl0 + 1.6, z))
     shaft(g, rows, nfl, fillet, k, depth, closed_top=True, bevel=bevel, bevel_at=bevel_at)
-    ionic_capital(g, height, u, z_neck, detail)
+    ionic_capital(g, height, u, z_neck, detail, angle=angle)
     return g
 
 
@@ -823,11 +922,24 @@ def doric_column(height, d0, d1, flutes, drums, cap_h, detail, seed=5, wear=0.0)
     z_ann0 = z_cap
     flute_half = math.pi / nfl * r1
     neck = [(z_cap - 0.42 * u - 0.03 * i * u, 0.009 * u, 0.006 * u) for i in range(3)]
-    joints = drum_joints(0.0, z_cap, drums)
+    weathered = wear > 0.0 and detail >= 1
+    if weathered:
+        # a variant: drums of unequal height, its own joints and drum steps, arrises worn round
+        # (most at the foot, where people brush past, and a little differently on every drum),
+        # and one tag per drum so each drum takes its own tone and veining
+        rng = random.Random(seed * 7 + 1)
+        joints = varied_joints(0.0, z_cap, drums, rng)
+        arris = [rng.random() for _ in range(drums)]
+        tags = [0.05 + 0.9 * rng.random() for _ in range(drums + 1)]
+        bevel_at = lambda z: 0.0006 + wear * (0.0040 * (1.0 - smoothstep(0.0, 1.8, z))
+                                              + 0.0016 * arris[block_index(z, joints)])
+    else:
+        joints = drum_joints(0.0, z_cap, drums)
+        bevel_at = None
     rows = shaft_rows(0.0, z_ann0, r0, r1, 0.012 * (d0 / 1.5), joints, flute_half * 0.8, detail,
                       bottom_stop=False, top_stop=True, extra=neck if detail >= 1 else (),
                       seed=seed if wear > 0.0 else None)
-    shaft(g, rows, nfl, 0.0, k, depth, closed_top=True)
+    shaft(g, rows, nfl, 0.0, k, depth, closed_top=True, bevel_at=bevel_at)
     # annulets: three small steps, then a straight-sided Hellenistic echinus
     segs = {0: 24, 1: 64, 2: 128}[detail]
     ra = r1 + 0.012 * u
@@ -854,6 +966,8 @@ def doric_column(height, d0, d1, flutes, drums, cap_h, detail, seed=5, wear=0.0)
     hs = 0.82 * u
     e = 0.01 * u
     rect_stack(g, hs - e, hs - e, [(0.0, z_e1), (e, z_e1 + e), (e, height - e), (0.0, height)])
+    if weathered:
+        g.tag(0, len(g.f), lambda c: tags[block_index(c[2], joints + [z_cap])])
     return g
 
 
