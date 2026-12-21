@@ -74,12 +74,12 @@ RECIPES = {
                              macro=0.08, bevel=None, normal=0.25, vast=0.1, batches=0.05, blockvar=0.05,
                              blockhue=0.01),
     # The red dado and plinths: a dark, fine-grained red stone like Egyptian porphyry, a deep
-    # purple-red ground (albedo about 0.07) with a few small pinkish feldspar crystals of 2-8 mm, so that
+    # purple-red ground (albedo about 0.05) with a few small pinkish feldspar crystals of 2-8 mm, so that
     # from a few metres it reads as one dark red stone, not a speckled counter top. Polished,
     # a little dusty. (Aswan's coarse rose granite read as kitchen-counter pink at hall scale.)
     "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.26, grain=70.0, clusters=0.0, facets=0.05,
                         soften=0.2, soft_edge=0.03, dull=0.12, relief=0.0, grime=0.2, dust=0.3, bevel=0.003,
-                        minerals=((0.06, 0.025, 0.028, 0.06), (0.24, 0.15, 0.15, 0.14), (0.14, 0.045, 0.05, 1.0))),
+                        minerals=((0.05, 0.02, 0.028, 0.05), (0.2, 0.12, 0.13, 0.11), (0.11, 0.032, 0.05, 1.0))),
     "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.32, grain=20.0, grain_small=1.9, clusters=0.3,
                          soften=0.4, soft_edge=0.035, dull=0.12, relief=0.0002, grime=0.25, dust=0.35, bevel=0.003,
                          minerals=((0.05, 0.049, 0.049, 0.2), (0.1, 0.1, 0.102, 0.42), (0.16, 0.158, 0.153, 1.0))),
