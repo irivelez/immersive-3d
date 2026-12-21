@@ -5,7 +5,7 @@ import type { Asset } from './lighting'
 export interface Page {
   start: number
   end: number
-  atlas?: { size: number }
+  atlas?: { size: number, density?: number }
   mesh: string
   light: string
   preview?: string
@@ -34,7 +34,10 @@ export async function loadPages<T>(pages: Page[], mobile: boolean, load: (page: 
 }
 
 export async function decode(asset: Asset) {
-  const response = await fetch('./bake/' + asset.file, { signal: AbortSignal.timeout(90_000) })
+  // A page evicted from GPU memory can be reused from the HTTP cache.
+  // Vary the URL with the digest so rebaking a named file invalidates it.
+  const url = './bake/' + asset.file + '?v=' + asset.sha256
+  const response = await fetch(url, { cache: 'force-cache', signal: AbortSignal.timeout(90_000) })
   if (!response.ok) throw new Error('Could not load ' + asset.file)
   const encoded = await response.arrayBuffer()
   if (encoded.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)
@@ -63,8 +66,28 @@ export function distanceTo(page: Page, y: number) {
   return Math.max(0, page.start - y, y - page.end)
 }
 
+// Select a fixed set of files for the whole walk. A per-frame texture limit
+// alone would download the full desktop hall one slab at a time on a phone.
+// Reserve 1 MB for the bundled viewer, then prioritise the high-density focal
+// bay, entrance and remaining refinements. Never change quality on revisits.
+export function refinements(assets: Record<string, Asset>, pages: Page[], mobile: boolean, startup: number) {
+  let bytes = (mobile ? 59 : 149) * 1_000_000 - startup
+  const allowed = new Set<string>()
+  const priority = (page: Page) => page.atlas?.density ?? 0
+  const focus = pages.reduce((best, page) => priority(page) > priority(best) ? page : best, pages[0]!)
+  for (const page of [focus, ...pages]) {
+    if (!page?.preview || !page.atlas || allowed.has(page.light)) continue
+    const cost = assets[page.light]!.bytes
+    if (cost > bytes || (mobile && (cost > 12_000_000 || page.atlas.size > 2048))) continue
+    allowed.add(page.light)
+    bytes -= cost
+  }
+  return allowed
+}
+
 export function stream(assets: Record<string, Asset>, pages: Resident[], redraw: () => void, mobile: boolean,
-                       load = decode, onIdle?: () => void) {
+                       load = decode, onIdle?: () => void, startup = 0) {
+  const allowed = refinements(assets, pages.map(item => item.page), mobile, startup)
   const bay = dimensions.hall.bay
   let busy = false
   let desired = new Set<Resident>()
@@ -79,7 +102,7 @@ export function stream(assets: Record<string, Asset>, pages: Resident[], redraw:
       const { page, uniform, coarse } = item
       if (item.failed || !page.preview || !page.atlas) continue
       if (distance > (uniform.value === coarse ? 2 : 3) * bay) continue
-      if (mobile && assets[page.light]!.bytes > 12_000_000) continue
+      if (!allowed.has(page.light)) continue
       const cost = 8 * page.atlas.size ** 2
       if (cost > remaining) continue
       remaining -= cost

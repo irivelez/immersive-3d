@@ -21,6 +21,11 @@ export const regions = {
 }
 
 export function checkMatched(bake, reference, pose, actual) {
+  if (bake.studioRevision || reference.studioRevision) {
+    if (bake.studioRevision !== reference.studioRevision || bake.textureK !== reference.textureK) {
+      throw new Error('Mismatched studio sources or scan resolution')
+    }
+  }
   for (const field of ['shot', 'clearHeight', 'detail', 'only', 'look', 'whiteBalance', 'finish']) {
     if (!(field in reference) || !isDeepStrictEqual(bake[field], reference[field])) {
       throw new Error('Mismatched bake and Cycles reference for ' + field)

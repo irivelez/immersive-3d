@@ -47,7 +47,8 @@ async function start() {
   let loadedBytes = [bake.assets.lut, bake.assets.ambient, bake.assets.visibility, bake.assets.sky]
     .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength + (bake.assets.density?.bytes ?? 0))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  const [models, lighting] = await Promise.all([
+  const lightingPromise = illumination(bake, params.get('air') !== '0', reflection)
+  const [models, lighting, dressing] = await Promise.all([
     loadPages(pages, mobile, async page => {
       const mesh = bake.assets[page.mesh]!
       const map = bake.assets[tier !== 'full' && page.preview ? page.preview : page.light]!
@@ -57,11 +58,12 @@ async function start() {
       ])
       return { scene: model.scene, page, coarse, uniform: { value: coarse } }
     }),
-    illumination(bake, params.get('air') !== '0', reflection),
+    lightingPromise,
+    lightingPromise.then(({ shared }) =>
+      bake.assets.dressing ? loadDressing(bake.assets.dressing, shared) : undefined),
   ])
   const finish = finishPass(renderer, params.get('finish') === '0' ? null : bake.finish, lighting.display)
   scene.add(lighting.environment)
-  const dressing = bake.assets.dressing ? await loadDressing(bake.assets.dressing, lighting.shared) : undefined
   if (dressing) {
     scene.add(dressing.scene)
     loadedBytes += bake.assets.dressing!.bytes
@@ -107,7 +109,7 @@ async function start() {
   const refresh = tier === 'auto' ? stream(bake.assets, residents, draw, mobile, decode, () => {
     window.__bay!.failed = residents.filter(item => item.failed).length
     window.__bay!.ready = true
-  }) : undefined
+  }, loadedBytes) : undefined
   function resize() {
     const width = canvas.clientWidth, height = canvas.clientHeight
     const scale = capture ? 1 : Math.min(devicePixelRatio, Math.sqrt(2073600 / (width * height)))

@@ -15,7 +15,8 @@ import sys
 import bpy
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from revision import studio_revision
 from alexandria import materials, scene
 from alexandria.config import D, NS, PRESETS, SHOTS, load_json
 from alexandria.look import camera, finish, render
@@ -42,6 +43,8 @@ def main():
     overrides = []
     if args.bake:
         bake = load_json(args.bake / "bay.json" if args.bake.is_dir() else args.bake)
+        if bake.get("studioRevision", studio_revision()) != studio_revision():
+            raise ValueError("Studio sources changed since the bake. Render both again.")
         if (bake.shot != "S5_reveal" or bake.camera != shot.camera or
                 bake.clearHeight != D.hall.ceiling.clear_height or
                 bake.detail != args.detail or bake.get("only") != args.only):
@@ -57,7 +60,7 @@ def main():
     ctx = NS(shot=shot, seed=shot.get("seed", 7))
     settings = finish.settings(shot)
     record = {
-        "shot": "S5_reveal", "exposure": sc.view_settings.exposure,
+        "studioRevision": studio_revision(), "shot": "S5_reveal", "exposure": sc.view_settings.exposure,
         "clearHeight": D.hall.ceiling.clear_height, "look": sc.view_settings.look,
         "whiteBalance": shot.get("white_balance"), "finish": settings,
         "detail": args.detail, "samples": args.samples, "only": args.only, "textureK": materials.texture_k(),

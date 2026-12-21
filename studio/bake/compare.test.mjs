@@ -10,6 +10,7 @@ test('a paired comparison needs one S5 scene, an unchanged meter and the selecte
   const actual = { camera, exposure: scene.exposure }
   const reference = { ...scene, views: { s5: { camera: bake.camera }, mid: { camera } } }
   checkMatched(bake, reference, 'mid', actual)
+  throws(() => checkMatched({ ...bake, studioRevision: 'changed' }, reference, 'mid', actual), /studio/)
   throws(() => checkMatched({ ...bake, clearHeight: 30 }, reference, 'mid', actual), /clearHeight/)
   throws(() => checkMatched({ ...bake, only: 'hall' }, reference, 'mid', actual), /only/)
   throws(() => checkMatched(bake, reference, 's5', actual), /cameras/)

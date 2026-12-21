@@ -20,6 +20,7 @@ import tiles
 from geometry import adapt, clean
 from source_id import object_random
 from compact import gltf_precision
+from revision import studio_revision
 from partition import split
 from sun import write_sky
 from colour import write_look
@@ -56,6 +57,8 @@ def arguments():
 
 def reference_ev(args):
     views = load_json(args.views)
+    if views.get("studioRevision", studio_revision()) != studio_revision():
+        raise ValueError("Studio sources changed since the reference. Render both again.")
     if (views.shot != "S5_reveal" or views.views.s5.camera != SHOTS.S5_reveal.camera
             or views.clearHeight != D.hall.ceiling.clear_height or views.only != args.only
             or views.detail != args.detail or views.whiteBalance != SHOTS.S5_reveal.get("white_balance")
@@ -201,6 +204,9 @@ def bake(args, sc, obj, size, suffix, sources=()):
                                  cage_extrusion=.002, max_ray_distance=.004)
     if result != {'FINISHED'}:
         raise RuntimeError(f"Bake failed: {result}")
+    for source in sources:
+        source.select_set(False)
+
     def read():
         pixels = np.empty(size * size * 4, dtype=np.float32)
         image.pixels.foreach_get(pixels)
@@ -221,9 +227,11 @@ def bake(args, sc, obj, size, suffix, sources=()):
             for tree, target in targets:
                 tree.nodes.active = target
             bpy.context.view_layer.update()
-            bpy.ops.object.bake(type='EMIT', uv_layer="Light", margin=args.margin,
-                                margin_type='EXTEND', use_selected_to_active=False,
-                                target='IMAGE_TEXTURES')
+            result = bpy.ops.object.bake(type='EMIT', uv_layer="Light", margin=args.margin,
+                                         margin_type='EXTEND', use_selected_to_active=False,
+                                         target='IMAGE_TEXTURES')
+            if result != {'FINISHED'}:
+                raise RuntimeError(f"Material export failed: {result}")
             layers.append(read())
     for tree, target in targets:
         tree.nodes.remove(target)
@@ -381,6 +389,7 @@ def main():
         sc.view_settings.exposure = reference_ev(args)
     manifest = {
         "solar": solar, "lut": lut, "volume": volume,
+        "studioRevision": studio_revision(), "textureK": materials.texture_k(),
         "schema": 1, "encoding": "AXT1", "dressing": props, "scans": scans, "only": args.only,
         "clearHeight": D.hall.ceiling.clear_height, "whiteBalance": shot.get("white_balance"),
         "finish": finish.settings(shot), "shot": "S5_reveal", "camera": shot.camera, "sun": list(vector),

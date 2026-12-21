@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { build, createServer } from 'vite'
 import { DataTexture } from 'three'
-import { distanceTo, loadPages, stream, type Resident } from '../apps/web/src/bay/stream'
+import { distanceTo, loadPages, refinements, stream, type Resident } from '../apps/web/src/bay/stream'
 import type { Asset } from '../apps/web/src/bay/lighting'
 
 const configFile = 'apps/web/vite.bay.config.mjs'
@@ -96,6 +96,29 @@ test('discard a late page without replacing the visible preview', async () => {
   await settle()
   expect(discarded).toBe(true)
   expect(page.uniform.value === page.coarse).toBe(true)
+})
+
+test('a full walk cannot silently download desktop detail on a phone', async () => {
+  const pages = [0, 1, 2, 3].map(resident)
+  const maps = Object.fromEntries(pages.map(({ page }) =>
+    [page.light, { file: page.light, sha256: '', bytes: 10_000_000 }]))
+  pages[2]!.page.atlas = { size: 1536, density: 35 }
+  const firstFrame = 38_900_000
+  const plan = pages.map(p => p.page)
+  expect([...refinements(maps, plan, true, firstFrame)]).toEqual(['2', '0'])
+  expect(refinements(maps, plan, false, firstFrame).size).toBe(4)
+  const loaded = new Set<string>()
+  const refresh = stream(maps, pages, () => {}, true, async asset => {
+    loaded.add(asset.file)
+    return new DataTexture()
+  }, undefined, firstFrame)
+  for (const y of [0, 10, 20, 30, 162, 30, 20, 10, 0]) {
+    refresh(y)
+    await settle()
+  }
+  expect([...loaded]).toEqual(['0', '2'])
+  expect(pages[0]!.uniform.value === pages[0]!.coarse).toBe(false)
+  expect(firstFrame + loaded.size * 10_000_000).toBeLessThan(60_000_000)
 })
 
 // With an actual bake, also exercise worker delivery, on-demand drawing,
