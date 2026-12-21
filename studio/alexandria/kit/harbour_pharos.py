@@ -223,22 +223,6 @@ def _parapet(m, sides, apothem, z, height, thickness, rot, merlons, detail):
                 m.oriented_box((c.x, c.y, z + height + 0.45), (0.55, thickness / 2, 0.45), yaw)
 
 
-def _hip_roof(m, cx, cy, hx, hy, z, pitch):
-    """A low hipped roof over a rectangle of half-sides hx, hy with its eaves at z, the ridge
-    along the longer side, rising `pitch` metres per metre, closed underneath."""
-    swap = hy > hx
-    a, b = (hy, hx) if swap else (hx, hy)
-    r, rise = a - b, b * pitch
-
-    def P(u, v, w):
-        return (cx + v, cy + u, w) if swap else (cx + u, cy + v, w)
-
-    c0, c1, c2, c3 = P(-a, -b, z), P(a, -b, z), P(a, b, z), P(-a, b, z)
-    r0, r1 = P(-r, 0.0, z + rise), P(r, 0.0, z + rise)
-    for face in ([c0, c1, r1, r0], [c2, c3, r0, r1], [c1, c2, r1], [c3, c0, r0], [c3, c2, c1, c0]):
-        m.poly(list(reversed(face)) if swap else face)
-
-
 def _ramp(coll, base, z_door, face_n, face_w, length, detail):
     """The long ramp to the raised door: stone piers carrying timber spans (invention)."""
     piers = Mesher()
@@ -413,7 +397,7 @@ def build(ctx, coll, base):
     # the enclosure as a curtain of coursed masonry with towers, so that it reads in the low
     # light (invention, after the Hellenistic curtains and towers of Perge and Herakleia): a
     # plinth in the splash zone, two string courses and a cornice, towers at the corners and
-    # half-way along three sides, two flanking the ramp on the fourth, each roofed
+    # half-way along three sides, two flanking the ramp on the fourth, each with merlons
     foot = -sea_drop - 1.0
 
     def wall_at(z):                                  # the battered wall's apothem at height z
@@ -427,23 +411,26 @@ def build(ctx, coll, base):
     towers = [(sx * ph, sy * ph, 5.2, 5.2, 5.6) for sx in (-1, 1) for sy in (-1, 1)]
     towers += [(ph + 1.4, 0.0, 2.9, 4.6, 3.8), (0.0, ph + 1.4, 4.6, 2.9, 3.8), (0.0, -ph - 1.4, 4.6, 2.9, 3.8),
                (-ph - 1.4, 9.5, 2.9, 3.6, 3.8), (-ph - 1.4, -9.5, 2.9, 3.6, 3.8)]
-    roofs = Mesher()
     for tx, ty, hx, hy, rise in towers:
         top = podium + rise
         plat.box(tx - hx - 0.3, tx + hx + 0.3, ty - hy - 0.3, ty + hy + 0.3, foot, -sea_drop + 1.6)
         plat.box(tx - hx, tx + hx, ty - hy, ty + hy, foot, top)
         plat.box(tx - hx - 0.25, tx + hx + 0.25, ty - hy - 0.25, ty + hy + 0.25, top - 0.45, top)
         plat.box(tx - hx - 0.2, tx + hx + 0.2, ty - hy - 0.2, ty + hy + 0.2, podium - 3.4, podium - 3.06)
-        # each tower under a low hipped roof of tiles, as the Hellenistic towers of Messene and
-        # Aigosthena are reconstructed (the merlons stay on the curtain between them)
-        _hip_roof(roofs, tx, ty, hx + 0.45, hy + 0.45, top, 0.42)
+        if detail:
+            for (ax, ay, length, yaw) in ((tx, ty - hy + 0.35, 2 * hx, 0.0), (tx, ty + hy - 0.35, 2 * hx, 0.0),
+                                          (tx - hx + 0.35, ty, 2 * hy, math.pi / 2),
+                                          (tx + hx - 0.35, ty, 2 * hy, math.pi / 2)):
+                count = max(2, int(length / 2.3))
+                for j in range(count):
+                    u = ((j + 0.5) / count - 0.5) * (length - 0.6)
+                    cx, cy = (ax + u, ay) if yaw == 0.0 else (ax, ay + u)
+                    plat.oriented_box((cx, cy, top + 0.5), (0.5, 0.35, 0.5), yaw)
     # the platform's walls take the same sea weathering as the tower, in the library's darker
     # limestone, with the wet band and the foam at the waterline
     _pale_stone("limestone_ashlar_sea", (0.36, 0.33, 0.28), **WEATHERED)
     sea_ashlar = harbour_weather.shore("limestone_ashlar_sea")
     lib.add("pharos_platform", plat.mesh("pharos_platform", sea_ashlar), coll,
-            loc=base, rot=(0.0, 0.0, YAW))
-    lib.add("pharos_platform_roofs", roofs.mesh("pharos_platform_roofs", materials.get("terracotta")), coll,
             loc=base, rot=(0.0, 0.0, YAW))
 
     walls = Mesher()
