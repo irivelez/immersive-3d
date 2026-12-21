@@ -200,6 +200,61 @@ def film(arg=None):
     print(m4a)
 
 
+# Ogg Opus with wrap-around context. The encoder sees PAD samples of the loop's end before its
+# start and PAD of its start after its end, so neither edge is coded against silence. The
+# OpusHead pre-skip and the last page's granule position are then raised and lowered so a
+# compliant decoder (Chrome, Firefox, ffmpeg) discards the context and returns exactly the loop.
+PAD = 960
+_CRC = []
+for _i in range(256):
+    _r = _i << 24
+    for _ in range(8):
+        _r = ((_r << 1) ^ 0x04C11DB7) if _r & 0x80000000 else (_r << 1)
+    _CRC.append(_r & 0xFFFFFFFF)
+
+
+def ogg_crc(page):
+    c = 0
+    for b in page:
+        c = ((c << 8) & 0xFFFFFFFF) ^ _CRC[((c >> 24) ^ b) & 0xFF]
+    return c
+
+
+def ogg_pages(data):
+    i, pages = 0, []
+    while i < len(data):
+        assert data[i:i + 4] == b'OggS', 'not an Ogg page'
+        nseg = data[i + 26]
+        size = 27 + nseg + sum(data[i + 27:i + 27 + nseg])
+        pages.append([i, size])
+        i += size
+    return pages
+
+
+def encode_loop(x, ogg, rate):
+    n = x.shape[1]
+    ctx = np.concatenate([x[:, -PAD:], x, x[:, :PAD]], axis=1)
+    tmp = ogg + '.ctx.wav'
+    write24(tmp, ctx)
+    ffmpeg('-i', tmp, '-c:a', 'libopus', '-b:a', rate, '-vbr', 'on', '-application', 'audio', '-map_metadata', '-1', ogg)
+    os.remove(tmp)
+    data = bytearray(open(ogg, 'rb').read())
+    pages = ogg_pages(data)
+    first, last = pages[0], pages[-1]
+    head = first[0] + 27 + data[first[0] + 26]
+    assert data[head:head + 8] == b'OpusHead'
+    pre = int.from_bytes(data[head + 10:head + 12], 'little')
+    data[head + 10:head + 12] = (pre + PAD).to_bytes(2, 'little')
+    g_prev = int.from_bytes(data[pages[-2][0] + 6:pages[-2][0] + 14], 'little', signed=True)
+    g_new = pre + PAD + n
+    assert g_new > g_prev, 'end trim would reach into the previous page'
+    data[last[0] + 6:last[0] + 14] = g_new.to_bytes(8, 'little', signed=True)
+    for off, size in (first, last):
+        data[off + 22:off + 26] = b'\0\0\0\0'
+        data[off + 22:off + 26] = ogg_crc(bytes(data[off:off + size])).to_bytes(4, 'little')
+    open(ogg, 'wb').write(bytes(data))
+
+
 def loops():
     """Seamless beds for the browser. Each is rendered periodic (events and reverb tails wrap
     round), so the last sample runs into the first; Ogg Opus at 48 kHz."""
@@ -219,8 +274,9 @@ def loops():
         tmp = os.path.join(SCRATCH, 'sound', 'loops', f'{name}.wav')
         write24(tmp, x)
         ogg = os.path.join(dest, f'{name}.ogg')
-        ffmpeg('-i', tmp, '-c:a', 'libopus', '-b:a', rate, '-vbr', 'on', '-application', 'audio', '-map_metadata', '-1', ogg)
+        encode_loop(x, ogg, rate)
         y = decode(ogg)
+        assert y.shape[1] == x.shape[1], f'{name}: decoded {y.shape[1]} samples, expected {x.shape[1]}'
         size = os.path.getsize(ogg)
         total += size
         seam = np.max(np.abs(y[:, 0] - y[:, -1]))

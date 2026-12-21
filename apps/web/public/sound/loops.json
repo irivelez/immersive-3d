@@ -9,7 +9,7 @@
    "loopStart": 0.0,
    "loopEnd": 40.0,
    "loudness_lufs": -26.0,
-   "bytes": 217674
+   "bytes": 217850
   },
   "walk": {
    "file": "walk.ogg",
@@ -19,7 +19,7 @@
    "loopStart": 0.0,
    "loopEnd": 40.0,
    "loudness_lufs": -32.0,
-   "bytes": 172095
+   "bytes": 172369
   },
   "hall": {
    "file": "hall.ogg",
@@ -29,7 +29,7 @@
    "loopStart": 0.0,
    "loopEnd": 60.0,
    "loudness_lufs": -38.0,
-   "bytes": 258306
+   "bytes": 258316
   }
  }
 }

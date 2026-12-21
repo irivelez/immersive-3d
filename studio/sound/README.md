@@ -51,7 +51,8 @@ takes under a minute on a laptop. Rendered audio stays out of git:
 - **Threshold.** One move: the last podium steps, the porch's roof (a 2 s space) and the door's
   jambs (9 ms reflections), while the outside crossfades to the hall's tone. In the film the
   crossfade spans the hidden cut (0.5 s before it to 1 s after).
-- **Hall.** 162 x 44 x 36 m with an RT60 of 7.2 s at 500 Hz (8 s at 125 Hz, 2.2 s at 8 kHz), early
+- **Hall.** 162 x 44 x 36 m. The synthetic response measures T30 7.3 s at 500 Hz, 6.9 s at 1 kHz,
+  7.9 s at 125 Hz and 4.5 s at 4 kHz (Schroeder integration), with early
   reflections from the entrance wall, the aisle walls, the ceiling and a 0.93 s bloom from the far
   wall. Its critical distance is about 11 m, so every source in it feeds the reverb at -21 dB. Readers
   in the far aisles 60 to 120 m off, someone crossing 40 to 80 m off, a roll opened, a stool pushed
@@ -63,7 +64,12 @@ design. Attested: reading aloud was normal practice, and the Mouseion had a walk
 
 ## Browser loops
 
-Each loop is rendered periodic: noise beds are periodic by construction, events and reverb tails
-wrap round the end, so the last sample runs into the first. Play each with
-`AudioBufferSourceNode.loop = true` and set `loopStart`/`loopEnd` from `loops.json`. Chrome and
-Firefox trim Opus padding, so the decoded length is exact (checked with ffmpeg's decoder).
+Each loop is rendered periodic: noise beds are periodic by construction, and events and reverb
+tails wrap round the end, so the last sample runs into the first. The encoder is given 20 ms of the
+loop's end before its start and 20 ms of its start after its end. The Ogg pre-skip and the last
+granule position are then patched so a compliant decoder returns exactly the loop. Checked with
+ffmpeg's decoder: the decoded length matches to the sample, and the codec error at the seam is the
+same as the stream's median codec error. Play each loop with `AudioBufferSourceNode.loop = true`
+and set `loopStart`/`loopEnd` from `loops.json` as a guard against decoders that keep padding.
+
+Spectrograms of the v2 mix and of the hall stem are in `studio/previews/sound/`.
