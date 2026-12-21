@@ -36,11 +36,8 @@ AISLE_BOARDS = 0.15
 AISLE_ROOF_PITCH = 9.0      # degrees: a low Greek pitch, so the eaves clear the aisle ceiling
 AISLE_ROOF_THICK = 0.25
 EAVE_OVERHANG = 0.8         # aisle eaves beyond the outer wall face
-NAVE_EAVE = 0.6             # nave eaves beyond the clerestory's outer face. Keep it short: under
-                            # the 62 degree hall sun every metre of overhang shades 2.26 m of the
-                            # wall below, and the clerestory heads are only 1.9 m under the roof.
-                            # At 1.3 m the eaves shaded the top of every opening and, with the
-                            # entablature cornice below, no sun reached the nave floor.
+NAVE_EAVE = 1.3             # nave eaves beyond the clerestory's outer face, cut back if they would
+                            # shade the clerestory openings (see geometry)
 NAVE_ROOF_PITCH = 13.0
 NAVE_ROOF_THICK = 0.30
 BAND = 0.6                  # width of the dark floor bands
@@ -99,8 +96,14 @@ def geometry():
     g["roof_top"] = min(23.85, clerestory.sill - 0.35)   # brief: below 24.0 and under the sill
     g["eave"] = g["outer"] + EAVE_OVERHANG
     g["gable"] = g["cl_out"] + 0.6                  # gable walls above the aisle roofs
-    g["nave_eave"] = g["cl_out"] + NAVE_EAVE
     g["nave_under"] = g["top"] + 0.45               # nave roof underside at its eaves
+    # The eaves must not shade the clerestory openings. Under a hall sun every metre of
+    # overhang shades tan(elevation) / sin(angle off the axis) metres of the wall below it
+    # (2.26 m at 09:58); on the 30 m section the 1.3 m eaves shaded the top of every opening.
+    drop = max(math.tan(math.radians(sun.elevation))
+               / abs(math.sin(math.radians(sun.azimuth - D.site.hall_axis_azimuth)))
+               for key, sun in D.sun.items() if key.startswith("hall"))
+    g["nave_eave"] = g["cl_out"] + min(NAVE_EAVE, (g["nave_under"] - clerestory.head) / drop)
     return g
 
 
@@ -992,25 +995,24 @@ def exterior(ctx, coll, g):
 
 
 def entrance_front(part, g):
-    """Cornices on the entrance front, so the gable that rises above the porch reads as a
-    temple front: a pediment over the nave (horizontal and raking cornices) and a raking
-    cornice along each aisle roof. Each runs 0.55 m in front of the wall."""
+    """Cornices on the entrance front, so the gable that rises above the porch roof reads as
+    a pediment over the nave: a horizontal cornice at the eaves and two raking cornices, each
+    0.55 m in front of the wall. (Lower down the porch roof covers the front.)"""
     face, out = -g.t, 0.55
-    ym = face - out / 2
-    ne, nu, th = g.nave_eave, g.nave_under, NAVE_ROOF_THICK
-    half = ne + 0.35
+    nu = g.nave_under
+    half = g.nave_eave + 0.1
     part.box(-half, half, face - out, face, nu - 0.62, nu, "marble_white")              # horizontal cornice
     part.box(-half + 0.1, half - 0.1, face - out + 0.12, face, nu - 0.95, nu - 0.62, "marble_white")
-    ridge_top = nave_roof_under(g, 0.0) + th
-
-    def rake(x0, z0, x1, z1, width):
-        a, b = Vector((x0, ym, z0)), Vector((x1, ym, z1))
-        d = (b - a).normalized()
-        n = Vector((-d.z, 0.0, d.x)) if d.x > 0 else Vector((d.z, 0.0, -d.x))         # up, off the roof
-        off = n * (width / 2 - 0.12)
-        part.bar(a + off, b + off, width, out, n, "marble_white")
-
+    # raking cornices: from 0.2 below the roof's underside to 0.12 above its top, so they
+    # hide the end of the roof slab; 0.07 further out than the horizontal one
+    rake, width = out + 0.07, 0.62
+    ym = face - rake / 2
     for s in (-1, 1):
-        rake(s * half, nu + th - 0.35 * g.slope_n, 0.0, ridge_top + 0.02, 0.62)        # the pediment
-        top = lambda ax: g.roof_top - (ax - g.roof_in) * g.slope_a
-        rake(s * g.gable, top(g.gable), s * (g.eave + 0.2), top(g.eave + 0.2), 0.42)  # over the aisle
+        a = Vector((s * half, ym, nave_roof_under(g, half)))
+        b = Vector((0.0, ym, nave_roof_under(g, 0.0)))
+        d = (b - a).normalized()
+        n = Vector((s * d.z, 0.0, -s * d.x))                                          # up, off the roof
+        off = n * (width / 2 - 0.2)
+        part.bar(a + off, b + off, width, rake, n, "marble_white")
+    apex = nave_roof_under(g, 0.0)                    # a plinth for an acroterion closes the apex
+    part.box(-0.45, 0.45, face - rake - 0.08, face, apex - 0.3, apex + 0.75, "marble_white")

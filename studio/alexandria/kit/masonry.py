@@ -99,10 +99,11 @@ class Part:
 
     def bar(self, p0, p1, width, depth, side, material):
         """A straight bar of rectangular section from p0 to p1. `side` is a unit vector across
-        the bar for its `width`; depth runs along side x direction."""
+        the bar for its `width`; depth runs along side x direction (that order keeps the
+        faces pointing outwards)."""
         p0, p1, side = Vector(p0), Vector(p1), Vector(side)
         d = (p1 - p0).normalized()
-        up = d.cross(side).normalized()
+        up = side.cross(d).normalized()
         w, h = side * (width / 2), up * (depth / 2)
         corners = [p0 - w - h, p0 + w - h, p1 + w - h, p1 - w - h,
                    p0 - w + h, p0 + w + h, p1 + w + h, p1 - w + h]
