@@ -98,7 +98,10 @@ def shore(name, splash=1.0):
     wet = g.smooth(2.1 * splash, 0.9 * splash, hr)
     lace = g.smooth(0.4, 0.62, g.noise(g.vmul(w, (2.2, 2.2, 4.5)), 1.0, detail=3.0, distortion=0.4))
     band = g.mul(g.smooth(0.7 * splash, 0.25 * splash, hr), g.smooth(-0.8, -0.35, h))
-    froth = g.mul(band, g.madd(lace, 0.7, 0.3))
+    # waves break in sets, so along a shore the white water comes in patches tens of metres
+    # long with quieter stretches between, not as one unbroken line
+    sets = g.smooth(0.38, 0.6, g.noise(g.vmul(w, (0.022, 0.022, 0.0)), 1.0, detail=2.0))
+    froth = g.mul(g.mul(band, g.madd(lace, 0.7, 0.3)), g.madd(sets, 0.8, 0.2))
     shaded = _mix(g, surface, _bsdf(g, (0.05, 0.045, 0.04), 0.16), g.mul(wet, 0.5))
     shaded = _mix(g, shaded, _bsdf(g, (0.78, 0.80, 0.80), 0.5), froth)
     g.links.new(shaded, out.inputs["Surface"])
