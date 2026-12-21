@@ -6,13 +6,13 @@ uniform vec3 halfCell;
 #ifdef BRONZE
 // The first angular moment cannot resolve the open sky in the reflected
 // ray of a door leaf. Integrate a separable GGX slope distribution across
-// the actual outer edge of either end opening. The sky excludes the lamp.
+// the open door. The far lattice occludes itself, so it keeps probe gloss.
 uniform vec4 entrance;
-uniform vec4 farOpening;
+
 
 vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) {
-  vec4 hole = direction.y < 0. ? entrance : farOpening;
-  if (abs(direction.y) < .001) return field;
+  if (direction.y >= -.001 || p.y > entrance.y * 2.) return field;
+  vec4 hole = entrance;
   float distanceToWall = (hole.x - p.y) / direction.y;
   if (distanceToWall <= 0.) return field;
   vec2 hit = p.xz + distanceToWall * direction.xz;
@@ -25,7 +25,18 @@ vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) 
   vec2 aperture = clamp(hit, lowEdge, highEdge);
   vec3 ray = normalize(vec3(aperture.x, hole.x, aperture.y) - p);
   float fraction = coverage.x * coverage.y * smoothstep(0., .15, dot(n, ray));
-  return mix(field, daylight(ray) * exp(-extinction * distanceToWall), fraction);
+  // The horizon crosses the opening. Sample the visible span of the
+  // rough lobe, including the near-ground sky on downward reflections.
+  vec2 upper = clamp(hit + spread, lowEdge, highEdge);
+  vec2 lower = clamp(hit - spread, lowEdge, highEdge);
+  vec2 centre = (upper + lower) * .5;
+  vec2 radius = (upper - lower) * .32;
+  vec3 dc = vec3(centre.x, hole.x, centre.y) - p;
+  vec3 dx = vec3(radius.x, 0., radius.y);
+  vec3 dy = vec3(radius.x, 0., -radius.y);
+  vec3 skyMean = .25 * (daylight(normalize(dc + dx)) + daylight(normalize(dc - dx))
+                       + daylight(normalize(dc + dy)) + daylight(normalize(dc - dy)));
+  return mix(field, skyMean * exp(-extinction * distanceToWall), fraction);
 }
 #endif
 

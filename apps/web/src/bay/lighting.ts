@@ -115,7 +115,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
   environment.renderOrder = 100
 
   function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
-    const { wall_thickness: depth, length, entrance, far_end: far } = dimensions.hall
+    const { wall_thickness: depth, length, entrance } = dimensions.hall
     const { ashlar, paving } = dimensions.kit
     const limestone = name === 'AX_limestone_ashlar'
     const pavingSlab = name === 'AX_paving_marble'
@@ -128,7 +128,6 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
         entrance: { value: [-depth, entrance.door_width / 2, 0, entrance.door_height] },
         jointKit: { value: limestone ? [ashlar.block_length, ashlar.course_height, ashlar.joint, length]
           : [paving.slab, paving.slab, paving.joint, length] },
-        farOpening: { value: [length + depth, far.window_width / 2, far.window_sill, far.window_head] },
         marble: { value: marble } },
       vertexShader: `
         varying vec2 detailUV;
