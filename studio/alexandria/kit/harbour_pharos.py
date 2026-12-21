@@ -394,12 +394,42 @@ def build(ctx, coll, base):
     ph = 32.0
     plat.prism(4, ph + 1.2, ph, -sea_drop - 1.0, podium, rot=0.0)
     _parapet(plat, 4, ph, podium, 1.5, 0.9, 0.0, merlons=True, detail=detail)
-    for sx in (-1, 1):                               # corner bastions rising from the rock
-        for sy in (-1, 1):
-            plat.prism(4, 5.2, 4.5, -sea_drop - 1.0, podium + 4.2, cx=sx * ph, cy=sy * ph)
-            plat.prism(4, 4.8, 4.8, podium + 4.2, podium + 4.7, cx=sx * ph, cy=sy * ph)
-    # the platform's walls take the same sea weathering as the tower, in the library's darker limestone
-    sea_ashlar = _pale_stone("limestone_ashlar_sea", (0.36, 0.33, 0.28), **WEATHERED)
+    # the enclosure as a curtain of coursed masonry with towers, so that it reads in the low
+    # light (invention, after the Hellenistic curtains and towers of Perge and Herakleia): a
+    # plinth in the splash zone, two string courses and a cornice, towers at the corners and
+    # half-way along three sides, two flanking the ramp on the fourth, each with merlons
+    foot = -sea_drop - 1.0
+
+    def wall_at(z):                                  # the battered wall's apothem at height z
+        return ph + 1.2 * (podium - z) / (podium - foot)
+
+    plat.prism(4, ph + 2.6, ph + 2.2, foot, -sea_drop + 1.4)
+    for zc in (-sea_drop + 4.6, podium - 3.4):
+        a = wall_at(zc) + 0.24
+        plat.prism(4, a, a, zc, zc + 0.34)
+    plat.prism(4, ph + 0.45, ph + 0.45, podium - 0.6, podium)
+    towers = [(sx * ph, sy * ph, 5.2, 5.2, 5.6) for sx in (-1, 1) for sy in (-1, 1)]
+    towers += [(ph + 1.4, 0.0, 2.9, 4.6, 3.8), (0.0, ph + 1.4, 4.6, 2.9, 3.8), (0.0, -ph - 1.4, 4.6, 2.9, 3.8),
+               (-ph - 1.4, 9.5, 2.9, 3.6, 3.8), (-ph - 1.4, -9.5, 2.9, 3.6, 3.8)]
+    for tx, ty, hx, hy, rise in towers:
+        top = podium + rise
+        plat.box(tx - hx - 0.3, tx + hx + 0.3, ty - hy - 0.3, ty + hy + 0.3, foot, -sea_drop + 1.6)
+        plat.box(tx - hx, tx + hx, ty - hy, ty + hy, foot, top)
+        plat.box(tx - hx - 0.25, tx + hx + 0.25, ty - hy - 0.25, ty + hy + 0.25, top - 0.45, top)
+        plat.box(tx - hx - 0.2, tx + hx + 0.2, ty - hy - 0.2, ty + hy + 0.2, podium - 3.4, podium - 3.06)
+        if detail:
+            for (ax, ay, length, yaw) in ((tx, ty - hy + 0.35, 2 * hx, 0.0), (tx, ty + hy - 0.35, 2 * hx, 0.0),
+                                          (tx - hx + 0.35, ty, 2 * hy, math.pi / 2),
+                                          (tx + hx - 0.35, ty, 2 * hy, math.pi / 2)):
+                count = max(2, int(length / 2.3))
+                for j in range(count):
+                    u = ((j + 0.5) / count - 0.5) * (length - 0.6)
+                    cx, cy = (ax + u, ay) if yaw == 0.0 else (ax, ay + u)
+                    plat.oriented_box((cx, cy, top + 0.5), (0.5, 0.35, 0.5), yaw)
+    # the platform's walls take the same sea weathering as the tower, in the library's darker
+    # limestone, with the wet band and the foam at the waterline
+    _pale_stone("limestone_ashlar_sea", (0.36, 0.33, 0.28), **WEATHERED)
+    sea_ashlar = harbour_weather.shore("limestone_ashlar_sea")
     lib.add("pharos_platform", plat.mesh("pharos_platform", sea_ashlar), coll,
             loc=base, rot=(0.0, 0.0, YAW))
 

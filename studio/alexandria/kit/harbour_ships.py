@@ -391,6 +391,16 @@ def build(ctx, coll, at):
     count += len(work)
     _place("hb_island_moored", kinds[0], coll, (613.0, -1763.6), math.radians(-9.0), sea)
     count += 1
+    # more of the harbour at work in S1: a big grain ship under sail rounding the island's
+    # corner for the mouth (its sail square to us, against the light), a smaller merchantman
+    # and a boat moored ahead of the first at the island quay, a lighter rowing in to them,
+    # and two sails far out, one of them dark on the sun's glitter
+    grain = merchantman(detail, 34.0, under_sail=True, name="hb_grain_ship")
+    more = ((grain, (351.0, -1715.9), 145.0), (kinds[1], (535.0, -1750.0), -9.0), (kinds[3], (585.0, -1758.0), -9.0),
+            (rowed, (746.0, -1825.9), 160.0), (sailing, (-1410.7, -1637.7), 120.0), (sailing, (-1022.8, -1810.4), 16.0))
+    for i, (meshes, (px, py), hd) in enumerate(more):
+        _place(f"hb_more_{i}", meshes, coll, (px, py), math.radians(hd), sea)
+    count += len(more)
     print(f"[harbour] ships: {count + 2}")
 
 

@@ -35,6 +35,29 @@ ISLAND = [(420.0, -1585.0), (650.0, -1540.0), (1000.0, -1560.0), (1500.0, -1600.
 HEPTASTADION = [(1440.0, -239.0), (1225.0, -1560.0)]
 
 
+# Pharos island's quay under the tower, where a merchantman lies moored in S1: its centre
+# line in the hall frame, its width, and its top above the sea
+ISLAND_QUAY = ((470.9, -1729.3), (639.1, -1756.3), 12.0, 1.6)
+
+
+def quay_spots(n=10, seed=0):
+    """Places for people working on the island quay, (x, y, z, heading), for the figures team:
+    S1 sees the quay at 400 to 530 m, where a figure is about 10 px tall at 1080 lines.
+    Spots keep 2 to 5 m in from the seaward edge, along the ships moored there."""
+    (x0, y0), (x1, y1), width, top = ISLAND_QUAY
+    rng = random.Random(seed * 17 + 3)
+    length = math.hypot(x1 - x0, y1 - y0)
+    tx, ty = (x1 - x0) / length, (y1 - y0) / length
+    sx, sy = ty, -tx                                   # towards the sea (-Y side)
+    spots = []
+    for i in range(n):
+        t = (i + 0.5) / n * 0.8 + 0.1 + rng.uniform(-0.03, 0.03)
+        off = width / 2 - rng.uniform(2.0, 5.0)
+        spots.append((x0 + (x1 - x0) * t + sx * off, y0 + (y1 - y0) * t + sy * off, D.site.sea_level + top,
+                      rng.uniform(-math.pi, math.pi)))
+    return spots
+
+
 class Kit:
     """Shared building meshes, made once and placed many times."""
 
