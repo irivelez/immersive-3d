@@ -74,6 +74,22 @@ vec3 incident(vec3 uvw, vec3 direction, bool scatter) {
   return max(vec3(0.), vec3(dot(red, kernel), dot(green, kernel), dot(blue, kernel)));
 }
 
+// Filter visibility, never the heights. Interpolating a floor hit with an
+// overhead grille would invent an opaque surface halfway up the light shaft.
+float solarCoverage(vec2 uv, float z) {
+  vec2 size = vec2(textureSize(shadowHeight, 0));
+  vec2 ij = uv * size - .5;
+  vec2 p = (floor(ij) + .5) / size;
+  vec2 d = 1. / size;
+  vec4 h = vec4(textureLod(shadowHeight, p, 0.).r,
+                textureLod(shadowHeight, p + vec2(d.x, 0.), 0.).r,
+                textureLod(shadowHeight, p + vec2(0., d.y), 0.).r,
+                textureLod(shadowHeight, p + d, 0.).r);
+  vec4 visible = vec4(lessThan(h, vec4(z)));
+  vec2 f = fract(ij);
+  return mix(mix(visible.x, visible.y, f.x), mix(visible.z, visible.w, f.x), f.y);
+}
+
 // Clip the march to the studio's haze box even when the ray ends on sky.
 vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   if (!airEnabled) return surface;
@@ -123,13 +139,13 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
       float dt = (float(j) + shift) * stride;
       float t = offset + dt;
       float z = start.z + t * ray.z;
-      float blocker = textureLod(shadowHeight, sheet + delta * t, 0.).r;
-      if (z > blocker) {
+      float visibility = solarCoverage(sheet + delta * t, z);
+      if (visibility > 0.) {
         vec3 toExit = firstExit - exitSlope * t;
         float fromSun = min(min(toExit.x, toExit.y), toExit.z);
         vec3 midpoint = start + ray * t + sun * (.5 * fromSun);
         float density = textureLod(hazeDensity, (midpoint - minimum) * scale, 0.).r;
-        energy += exp(-local * dt - extinction * (fromSun * density));
+        energy += visibility * exp(-local * dt - extinction * (fromSun * density));
       }
     }
     result += trans * energy * local * (stride * phase) * solarIrradiance;

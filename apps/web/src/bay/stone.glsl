@@ -24,7 +24,10 @@ vec4 honed(float cosine, float width, vec3 p, vec3 direction) {
   vec3 hit = (end - p) / ray;
   float beyond = max(0., min(min(hit.x, hit.y), hit.z));
   float radius = mirrorFocal * spread * beyond / (beyond + distance(p, studio(cameraPosition)));
-  float lod = log2(max(1., radius * (0.28 + 1.5 * cosine)));
+  // Off-axis rays sample steeper, wider parts of the GGX lobe. Its
+  // horizontal width depends on both elevation angles, even when the
+  // visible floor patch itself is near grazing.
+  float lod = log2(max(1., mirrorFocal * spread * (2. * spread + 1.5 * cosine)));
   float scale = radius / float(textureSize(reflected, 0).y);
   vec4 sum = vec4(0.);
   for (int i = -6; i <= 6; ++i) {
@@ -77,7 +80,9 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
   #ifdef PAVING
     if (reflectionEnabled && abs(p.z - planeHeight) < .02 && n.z > .99) {
       vec4 sampleSum = honed(cosine, width, p, reflect(ray, n));
-      if (sampleSum.a > .001) glossy = sampleSum.rgb / sampleSum.a;
+      // At two GGX slope widths the integrated distribution has 80% of
+      // its mass. Use the local probe for the unresolved wide-angle tail.
+      if (sampleSum.a > .001) glossy = mix(sampleSum.rgb / sampleSum.a, glossy, .2);
     }
   #endif
   vec3 lit = diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;
