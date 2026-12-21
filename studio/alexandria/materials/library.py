@@ -10,6 +10,8 @@ white marble 0.50-0.60, limestone 0.28-0.38, honed paving 0.20-0.28, alabaster 0
 cedar 0.08-0.14, dark wood 0.05-0.10, papyrus 0.30-0.42, linen 0.45-0.55, grey granite and
 basalt 0.06-0.12. Nothing in the hall above 0.65.
 """
+from statistics import NormalDist
+
 from ..config import D
 from . import scans
 from .nodes import G
@@ -243,37 +245,46 @@ def sample(g, spec, vec):
         rough = g.mul(g.sub(a["rough"], st["rough"]), spec["rough_contrast"]) if "rough" in a else 0.0
         height = a.get("height", 0.5)
         return ratio, rough, height, nmap
-    if spec.get("minerals"):                              # crystalline stone: one mineral per cell
-        s = spec["grain"]
-        warp = g.noise(vec, s * 0.35, detail=2.0, colour=True)            # irregular crystal outlines
+    if spec.get("minerals") and spec["soft_edge"]:        # crystalline stone, soft: mineral blobs
+        s, w = spec["grain"], spec["soft_edge"]
+        (dk, dk_upper), (qz, qz_upper), (fs, _) = [((r, gg, b), u) for r, gg, b, u in spec["minerals"]]
+        warp = g.noise(vec, s * 0.35, detail=2.0, colour=True)
         wv = g.vadd(vec, g.vscale(warp, 0.5 / s))
-        feature = 'SMOOTH_F1' if spec["soft_edge"] else 'F1'           # rounded, blended crystals
-        cell = g.voronoi(wv, s, output="Color", feature=feature, smoothness=0.6)
-        small = g.voronoi(wv, s * spec["grain_small"], output="Color", feature=feature, smoothness=0.6)
-        pick = g.lerp(g.split(cell)[0], g.split(small)[0], g.smooth(0.48, 0.54, g.noise(vec, s * 0.4)))
+
+        def blobs(offset, scale, frac, detail):           # noise above a level: rounded, ragged
+            level = 0.5 + 0.1 * NormalDist().inv_cdf(1.0 - min(max(frac, 0.01), 0.99))
+            return g.smooth(level - w, level + w, g.noise(g.vadd(wv, offset), scale, detail=detail))
+
+        cell = g.voronoi(wv, s, output="Color")            # feldspar crystals: faint facet tones
+        tone = g.madd(g.split(cell)[0], 0.16, 0.92)
+        colour = g.vscale(fs, tone)
+        quartz = blobs((5.3, 1.7, 9.1), s * 0.9, qz_upper - dk_upper, 2.0)
+        colour = g.vlerp(colour, g.vscale(qz, tone), quartz)
+        frac = dk_upper * (2.0 if spec["clusters"] else 1.0)
+        dark = blobs((2.9, 8.3, 4.4), s * 1.3, frac, 3.0)
         if spec["clusters"]:                               # dark minerals gather in clusters
-            pick = g.madd(g.sub(g.noise(vec, s * 0.12, detail=2.0), 0.5), spec["clusters"], pick)
-            pick = g.math('MINIMUM', g.math('MAXIMUM', pick, 0.0), 0.999)
-        colour, lower, mean = (0.0, 0.0, 0.0), 0.0, [0.0, 0.0, 0.0]
-        w = spec["soft_edge"]
-        for i, (r, gg, b, upper) in enumerate(spec["minerals"]):
-            if w and i:                                    # soft boundary into this mineral
-                colour = g.vlerp(colour, (r, gg, b), g.smooth(lower - w, lower + w, pick))
-            elif w:
-                colour = (r, gg, b)
-            else:
-                inside = g.mul(g.math('GREATER_THAN', pick, lower - 1e-4), g.math('LESS_THAN', pick, upper))
-                colour = g.vadd(colour, g.vscale((r, gg, b), inside))
-            mean = [m + c * (min(upper, 1.0) - lower) for m, c in zip(mean, (r, gg, b))]
-            lower = upper
-        colour = g.vscale(colour, g.madd(g.split(cell)[1], 0.3, 0.85))
+            dark = g.mul(dark, g.smooth(0.42, 0.58, g.noise(vec, s * 0.12, detail=2.0)))
+        colour = g.vlerp(colour, dk, dark)
+        mean = [f * (1 - qz_upper) + q * (qz_upper - dk_upper) + d * dk_upper for f, q, d in zip(fs, qz, dk)]
         if spec["soften"]:                                 # polished but seen through a little dust
             colour = g.vlerp(colour, tuple(mean), spec["soften"])
-        rough = g.mul(g.sub(g.split(small)[2], 0.5), 0.12)
+        rough = g.mul(g.sub(g.split(cell)[2], 0.5), 0.1)
         if spec["dull"]:                                   # broad dull patches on the polish
             dull = g.smooth(0.42, 0.72, g.noise(vec, 1.3, detail=3.0))
             rough = g.madd(dull, spec["dull"], rough)
             colour = g.vlerp(colour, (0.30, 0.28, 0.25), g.mul(dull, 0.06))
+        return colour, rough, g.split(cell)[1], None
+    if spec.get("minerals"):                              # crystalline stone: one mineral per cell
+        cell = g.voronoi(vec, spec["grain"], output="Color")
+        small = g.voronoi(vec, spec["grain"] * spec["grain_small"], output="Color")
+        pick = g.lerp(g.split(cell)[0], g.split(small)[0], g.smooth(0.45, 0.55, g.noise(vec, spec["grain"] * 0.6)))
+        colour, lower = (0.0, 0.0, 0.0), 0.0
+        for r, gg, b, upper in spec["minerals"]:
+            inside = g.mul(g.math('GREATER_THAN', pick, lower - 1e-4), g.math('LESS_THAN', pick, upper))
+            colour = g.vadd(colour, g.vscale((r, gg, b), inside))
+            lower = upper
+        colour = g.vscale(colour, g.madd(g.split(cell)[1], 0.4, 0.8))
+        rough = g.mul(g.sub(g.split(small)[2], 0.5), 0.12)
         return colour, rough, g.split(cell)[2], None
     fine = g.noise(vec, spec["grain"], detail=6.0, rough=0.6)
     broad = g.noise(vec, spec["grain"] * 0.08, detail=3.0)
