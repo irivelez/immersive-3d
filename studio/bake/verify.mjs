@@ -36,6 +36,16 @@ function halfFloatPeak(data, stride) {
 }
 
 async function verifyTexture(key, buffer, bake, atlas) {
+  if (key === 'grain') {
+    requireValid(buffer.byteLength === 512 * 512 * 4, 'Bad mineral and timber grain atlas')
+    const channels = ['marble_white', 'paving_marble', 'limestone_ashlar', 'cedar']
+    for (const [i, name] of channels.entries()) {
+      const entry = bake.grain?.['AX_' + name]
+      requireValid(entry?.length === 3 && entry[0] === i && entry.every(Number.isFinite)
+        && entry[1] > 0 && entry[2] > 0, 'Missing or invalid grain recipe for ' + name)
+    }
+    return { width: 512, height: 512, bytes: 1398100 }
+  }
   if (key === 'marble') {
     const width = bake.pages.find(page => page.marble).marble.size
     requireValid(Number.isInteger(width) && width >= 512 && width <= 4096, 'Bad marble size')
@@ -262,6 +272,7 @@ async function verify(dir) {
   let sharedDownloadBytes = manifest.byteLength, sharedTextureBytes = 0
   let dressing
   requireValid(!!bake.dressing === !!bake.assets.dressing, 'Missing dressing data or metadata')
+  requireValid(!!bake.grain === !!bake.assets.grain, 'Expected matching grain atlas and recipes')
   requireValid(pages.filter(page => page.marble).length === (bake.assets.marble ? 1 : 0),
     'Close-range marble needs both one declared page and one texture asset')
   const textures = {}, meshes = new Map(), floor = new Box3()

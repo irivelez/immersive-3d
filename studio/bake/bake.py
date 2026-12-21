@@ -16,6 +16,7 @@ import atlas
 import air
 import detail
 import dressing
+import grain
 import surfaces
 import tiles
 from geometry import adapt, clean
@@ -46,6 +47,8 @@ def arguments():
     parser.add_argument("--focus", type=int, choices=range(1, D.hall.bays),
                         help="isolate a bay centred on this column pair")
     parser.add_argument("--focus-size", type=int, default=1024)
+    parser.add_argument("--grain", action="store_true",
+                        help="add the shared 512² studio mineral and wood detail texture")
     parser.add_argument("--fine-shafts", action="store_true",
                         help="use the studio's fine bevels and flute stops on the focal pair")
     parser.add_argument("--marble-size", type=int, default=0,
@@ -437,6 +440,8 @@ def main():
         if key.startswith(("light", "preview", "marble", "dressing")):
             record.update(source="studio/alexandria/materials and studio/assets/manifest.json",
                           license="LicenseRef-ProjectOriginal AND CC0-1.0")
+    if args.grain:
+        grain.pack(args.out, manifest)
     pack(args.out, manifest)
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"[bay] {len(receivers)} pages, {time.monotonic() - started:.1f}s")

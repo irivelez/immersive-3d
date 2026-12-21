@@ -8,6 +8,8 @@ import dimensions from '../../../../studio/dimensions.json' with { type: 'json' 
 import type { Page } from './stream'
 import { readAsset } from './asset'
 import type { Reflection } from './reflection'
+import { loadGrain, grainBytes, type GrainKit } from './grain'
+import grainCode from './grain.glsl?raw'
 import stone from './stone.glsl?raw'
 import joints from './joints.glsl?raw'
 import lighting from './lighting.glsl?raw'
@@ -16,6 +18,7 @@ type XYZ = [number, number, number]
 export type Asset = { file: string, bytes: number, sha256: string, compression?: 'deflate', rawBytes?: number }
 export interface Bake {
   schema: number
+  grain?: GrainKit
   encoding?: 'AXT1' | 'AXT2'
   finish?: import('./finish').Finish | null
   exposure: number
@@ -34,11 +37,12 @@ export interface Bake {
 
 export async function illumination(bake: Bake, airEnabled: boolean, reflection: Reflection) {
   const { assets, lut, solar, volume, haze } = bake
-  const [sky, table, shadow, probes, densities, detail] = await Promise.all([
+  const [sky, table, shadow, probes, densities, detail, grain] = await Promise.all([
     new EXRLoader().loadAsync('./bake/' + assets.sky.file + '?v=' + assets.sky.sha256),
     readAsset(assets.lut), readAsset(assets.visibility), readAsset(assets.ambient),
     assets.density ? readAsset(assets.density) : null,
     assets.marble ? readAsset(assets.marble) : null,
+    loadGrain(assets.grain, bake.grain),
   ])
   let marble: DataTexture | undefined
   if (detail) {
@@ -117,17 +121,20 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
   function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
     const { wall_thickness: depth, length, entrance } = dimensions.hall
     const { ashlar, paving } = dimensions.kit
+    const finishGrain = grain && bake.grain?.[name]
     const limestone = name === 'AX_limestone_ashlar'
     const pavingSlab = name === 'AX_paving_marble'
     return new ShaderMaterial({
       name, defines: { USE_UV1: 1, ...(floor && { PAVING: 1 }), ...(bake.encoding && { SURFACE_MAP: 1 }),
         ...(name.startsWith('AX_bronze') && { BRONZE: 1 }),
+        ...(finishGrain && { SCAN_GRAIN: 1 }),
         ...(limestone && { ASHLAR_JOINTS: 1 }), ...(pavingSlab && { PAVING_JOINTS: 1 }),
         ...(marble && name === 'AX_marble_white' && { MARBLE: 1 }) },
       uniforms: { ...shared, dfgLUT, albedo: { value: colour }, roughness: { value: roughness }, irradiance,
         entrance: { value: [-depth, entrance.door_width / 2, 0, entrance.door_height] },
         jointKit: { value: limestone ? [ashlar.block_length, ashlar.course_height, ashlar.joint, length]
           : [paving.slab, paving.slab, paving.joint, length] },
+        scanAtlas: { value: grain }, scanKit: { value: finishGrain },
         marble: { value: marble } },
       vertexShader: `
         varying vec2 detailUV;
@@ -144,7 +151,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
           detailUV = vec2(uv.x, 1. - uv.y);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-      fragmentShader: lighting + stone + joints + `
+      fragmentShader: lighting + stone + joints + grainCode + `
         varying vec2 detailUV;
         uniform sampler2D marble;
         varying vec3 point;
@@ -162,6 +169,9 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
             vec4 material = texture(irradiance, uv + vec2(0., .5));
             vec3 energy = (exp2(light.rgb * 19.) - 1.) / 4096.;
             vec3 base = material.rgb * material.rgb;
+            #ifdef SCAN_GRAIN
+              base *= scanGrain(studio(point), studio(normalize(outward)), chart, float(textureSize(irradiance, 0).x));
+            #endif
             #ifdef MARBLE
               // Preserve the weathered colour's chroma, sampling the same
               // graph more densely on the two lowest sets of drums.
@@ -192,7 +202,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     })
   }
   const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
-    + (densities?.byteLength ?? 2) + (marble?.image.data?.byteLength ?? 0) + 16 * 16 * 4
+    + (grain ? grainBytes : 0) + (densities?.byteLength ?? 2) + (marble?.image.data?.byteLength ?? 0) + 16 * 16 * 4
   const display = { agx: shared.agx, exposure: shared.exposure, lutRange: shared.lutRange }
   return { environment, surface, textureBytes, display, shared }
 }
