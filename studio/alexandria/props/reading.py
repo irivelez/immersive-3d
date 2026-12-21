@@ -276,23 +276,31 @@ def oil_lamp_mesh(detail, lit=False):
     return _finish(bm, "oil_lamp_lit" if lit else "oil_lamp", names, smooth=50.0, face_mats=mats)
 
 
-def roll_box_mesh(detail, radius=0.15, height=0.34, material="leather_red"):
-    """A cylindrical roll box (open), its rim bound with a darker band."""
+def roll_box_mesh(detail, radius=0.15, height=0.34, body="cedar", band="leather_red"):
+    """A cylindrical roll box (capsa), open: a turned wooden drum bound near the foot and the
+    rim with leather bands standing a little proud, so it reads as a box, not a pail."""
     bm = bmesh.new()
-    segs = 20 if detail > 0 else 10
-    profile = [(radius - 0.01, 0.012), (radius - 0.005, 0.0), (radius, 0.004), (radius, height - 0.03),
-               (radius + 0.006, height - 0.028), (radius + 0.006, height - 0.004), (radius, height),
-               (radius - 0.008, height), (radius - 0.008, 0.016)]
-    _lathe_into(bm, profile, segs, caps=(True, True))
-    return lib.finish(bm, f"roll_box_{material}", materials.get(material), smooth_angle=40.0)
+    segs = 24 if detail > 0 else 10
+    w = 0.005                                       # how far the bands stand proud
+    profile = [(radius - 0.01, 0.012), (radius - 0.004, 0.0), (radius + w, 0.006), (radius + w, 0.05),
+               (radius, 0.054), (radius, height - 0.058), (radius + w, height - 0.054), (radius + w, height - 0.006),
+               (radius, height), (radius - 0.008, height), (radius - 0.008, 0.016)]
+    # material of the band of faces from each profile point to the next: 1 leather, 0 wood
+    seg_mats = [1, 1, 1, 1, 0, 1, 1, 1, 0, 0]
+    faces = _lathe_into(bm, profile, segs, caps=(True, True))
+    mats = [seg_mats[i // segs] if i < len(seg_mats) * segs else 0 for i in range(len(faces))]
+    return _finish(bm, f"roll_box_{body}", [materials.get(body), materials.get(band)], smooth=40.0, face_mats=mats)
 
 
-def lid_mesh(detail, radius=0.157):
+def lid_mesh(detail, radius=0.157, body="cedar", band="leather_red"):
+    """The lid: a leather-bound skirt, a wooden top and a turned knob."""
     bm = bmesh.new()
-    segs = 20 if detail > 0 else 10
-    _lathe_into(bm, [(radius, 0.0), (radius, 0.045), (radius - 0.01, 0.05), (0.03, 0.055), (0.02, 0.07),
-                     (0.0, 0.072)], segs, caps=(True, False))
-    return lib.finish(bm, "roll_box_lid", materials.get("leather_red"), smooth_angle=40.0)
+    segs = 24 if detail > 0 else 10
+    profile = [(radius, 0.0), (radius, 0.045), (radius - 0.01, 0.05), (0.03, 0.055), (0.024, 0.062),
+               (0.028, 0.072), (0.0, 0.076)]
+    faces = _lathe_into(bm, profile, segs, caps=(True, False))
+    mats = [1 if i < segs else 0 for i in range(len(faces))]
+    return _finish(bm, f"roll_box_lid_{body}", [materials.get(body), materials.get(band)], smooth=40.0, face_mats=mats)
 
 
 def basket_mesh(detail, radius=0.21, height=0.19):
@@ -461,8 +469,8 @@ class Kit:
         self.lamp_stand = lamp_stand_mesh(d)
         self.lamp = oil_lamp_mesh(d)
         self.lamp_lit = oil_lamp_mesh(d, lit=True)
-        self.boxes = [roll_box_mesh(d, material="leather_red"), roll_box_mesh(d, 0.13, 0.3, "wood_oak")]
-        self.lids = {0.15: lid_mesh(d, 0.157), 0.13: lid_mesh(d, 0.137)}
+        self.boxes = [roll_box_mesh(d, 0.15, 0.34, "cedar"), roll_box_mesh(d, 0.13, 0.3, "wood_oak")]
+        self.lids = {0.15: lid_mesh(d, 0.157, "cedar"), 0.13: lid_mesh(d, 0.137, "wood_oak")}
         self.basket = basket_mesh(d)
         self.ink = ink_pot_mesh(d)
         self.pen = pen_mesh()
@@ -627,7 +635,9 @@ def galleries(ctx, coll, kit, ladders):
                     count += _pyramid(coll, kit, rng, tag, (x, y), z, math.pi / 2 + rng.uniform(-0.3, 0.3),
                                       rng.choice((2, 3, 3, 4)))
                 elif pick < 0.8:
-                    count += 1 + _boxed_rolls(coll, kit, rng, tag, (x, y, z))
+                    count += _closed_box(coll, kit, rng, tag, (x, y, z), large=rng.random() < 0.5)
+                    if rng.random() < 0.4:
+                        count += _closed_box(coll, kit, rng, f"{tag}b", (x, y + rng.choice((-1, 1)) * 0.36, z))
                 else:
                     _roll_lying(coll, kit, rng, tag, (x - side * rng.uniform(0.2, 0.6), y), rng.uniform(0, 6.28), z)
                     count += 1
@@ -663,16 +673,18 @@ def _boxed_rolls(coll, kit, rng, tag, at, small=False):
         _place(coll, f"{tag}_r{n}", rng.choice(kit.rolls), (at[0] + dx, at[1] + dy, at[2] + 0.012 + length),
                rot=rot, scale=(length / 0.27, r / 0.0275, r / 0.0275))
         n += 1
-    if not small and rng.random() < 0.7:
-        _place(coll, f"{tag}_lid", kit.lids[radius], (at[0] + radius + 0.2, at[1] + rng.uniform(-0.1, 0.1), 0.0),
+    if not small and rng.random() < 0.7:          # the lid set down beside it, on the room side
+        _place(coll, f"{tag}_lid", kit.lids[radius],
+               (at[0] - math.copysign(radius + 0.2, at[0]), at[1] + rng.uniform(-0.1, 0.1), at[2]),
                rng.uniform(0, 6.28))
     return n
 
 
-def _closed_box(coll, kit, rng, tag, at):
-    """A small roll box with its lid on."""
-    _place(coll, tag, kit.boxes[1], at, rng.uniform(0, 6.28))
-    _place(coll, f"{tag}_lid", kit.lids[0.13], (at[0], at[1], at[2] + 0.3 - 0.035), rng.uniform(0, 6.28))
+def _closed_box(coll, kit, rng, tag, at, large=False):
+    """A roll box with its lid on."""
+    radius, height = (0.15, 0.34) if large else (0.13, 0.3)
+    _place(coll, tag, kit.boxes[0 if large else 1], at, rng.uniform(0, 6.28))
+    _place(coll, f"{tag}_lid", kit.lids[radius], (at[0], at[1], at[2] + height - 0.035), rng.uniform(0, 6.28))
     return 2
 
 
