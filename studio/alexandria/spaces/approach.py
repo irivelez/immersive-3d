@@ -27,7 +27,7 @@ import random
 
 from .. import lib
 from ..config import D, stations
-from ..kit import orders
+from ..kit import approach_door, orders
 from ..kit.approach_kit import Builder, ashlar, pave
 
 MARBLE = "marble_white"
@@ -35,6 +35,7 @@ ASHLAR = "limestone_ashlar"
 ROUGH = "limestone_rough"
 PAVING = "paving_limestone"
 GRANITE = "granite_red"
+MORTAR = "sand"              # lime and sand pointing in the paving joints (no mortar material yet)
 
 # Section of the raking cornice, (back from the sima's face, up from the soffit) in metres:
 # bed moulding (ovolo), corona with its drip, fillet and a cyma recta sima. Invention after
@@ -48,6 +49,8 @@ def build(ctx):
     at = stations()
     coll = lib.collection("approach")
     porch(ctx, coll, at)
+    if "hall" in (getattr(ctx, "groups", None) or ()):
+        approach_door.build(ctx, coll)          # the leaves and the sill hang in the shell's doorway
     podium(ctx, coll, at)
     forecourt(ctx, coll, at)
     walk(ctx, coll, at)
@@ -302,8 +305,8 @@ def porch(ctx, coll, at):
     # the porch floor: big slabs level with the hall floor
     floor = Builder("porch_floor", seed=15).use("paving_marble")
     pave(floor, -front_half(), front_half(), porch_edge(at) + 1.2, wall, lambda x, y: 0.0, rng,
-         row=(2.0, 2.6), length=(2.6, 3.4), joint=0.005, bevel=0.008 if detail else 0.0,
-         wear=0.0015 if detail else 0.0, depth=0.35)
+         row=(1.4, 1.9), length=(1.8, 2.6), joint=0.006, bevel=0.007 if detail else 0.0,
+         wear=0.0015 if detail else 0.0, depth=0.35, mortar=MORTAR if detail else None)
     lib.add("porch_floor", floor.mesh(), coll)
 
 
@@ -419,12 +422,13 @@ def forecourt(ctx, coll, at):
                 and max(ya, yb) < edge + 0.5)
 
     floor = Builder("forecourt_paving", seed=31).use(PAVING)
-    pave(floor, -gutter, gutter, y_n + 0.6, y_s, height, rng, row=(1.3, 2.2), length=(1.5, 2.8), joint=0.012,
-         bevel=0.028 if detail else 0.0, wear=0.007 if detail else 0.0, skip=hidden)
+    pave(floor, -gutter, gutter, y_n + 0.6, y_s, height, rng, row=(0.8, 1.3), length=(1.0, 1.7), joint=0.009,
+         bevel=0.009 if detail else 0.0, wear=0.006 if detail else 0.0, skip=hidden,
+         mortar=MORTAR if detail else None)
     run(floor, -sty_edge, sty_edge, y_n, y_n + 0.6, g - 0.3, g + 0.025, rng, along="x", length=(2.0, 3.0))
     for s in (-1, 1):
         xa, xb = s * gutter, s * sty_edge
-        run(floor, xa, xb, y_n + 0.6, y_s, g - 0.4, height(gutter, 0) - 0.09, rng, length=(1.2, 1.9))
+        run(floor, xa, xb, y_n + 0.6, y_s, g - 0.4, height(gutter, 0) - 0.05, rng, length=(1.2, 1.9))
     lib.add("forecourt_paving", floor.mesh(), coll)
 
     # the stoas round the court: the right one walled, the sun-side one open on both faces
@@ -457,10 +461,9 @@ def forecourt(ctx, coll, at):
         run(st, s * sty_edge, s * (sty_edge + 0.4), y_n, y_s, g - 0.3, g + 0.15, rng)
         run(st, s * (sty_edge + 0.4), s * (axis + 0.95), y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.0))
     st.use(PAVING)
-    pave(st, axis + 0.95, half, y_n, y_s, lambda x, y: z_sty, rng, row=(1.2, 1.8), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
-    pave(st, -half + 0.95, -axis - 0.95, y_n, y_s, lambda x, y: z_sty, rng, row=(1.2, 1.8), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
+    for xa, xb in ((axis + 0.95, half), (-half + 0.95, -axis - 0.95)):
+        pave(st, xa, xb, y_n, y_s, lambda x, y: z_sty, rng, row=(0.8, 1.3), length=(1.0, 1.7), joint=0.008,
+             bevel=0.008 if detail else 0.0, wear=0.003 if detail else 0.0, mortar=MORTAR if detail else None)
     st.use(ASHLAR)
     run(st, -half - 0.95, -half + 0.95, y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.0))
     run(st, -half - 1.35, -half - 0.95, y_n, y_s, g - 0.3, g + 0.15, rng)
@@ -664,9 +667,21 @@ def walk(ctx, coll, at):
 
     for s in (-1, 1):
         x0, x1 = sorted((s * lip, s * kerb))
-        pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.9, 1.5), length=(1.1, 2.0), joint=0.012,
-             bevel=0.03 if detail else 0.0, wear=0.008 if detail else 0.0)
-    run(floor, -lip, lip, y_n, y_s, g - 0.4, fall(lip, 0) - 0.075, rng, length=(1.0, 1.6))
+        pave(floor, x0, x1, y_n, y_s, fall, rng, row=(0.65, 1.05), length=(0.8, 1.45), joint=0.009,
+             bevel=0.009 if detail else 0.0, wear=0.006 if detail else 0.0, mortar=MORTAR if detail else None)
+    # the drain: a shallow channel silted with sand, so it reads as a gutter, not a trench
+    bed = fall(lip, 0) - 0.045
+    run(floor, -lip, lip, y_n, y_s, g - 0.4, bed, rng, length=(1.0, 1.6))
+    if detail:
+        floor.use("sand")
+        y = y_n
+        za = (bed + rng.uniform(0.008, 0.026), bed + rng.uniform(0.008, 0.026))
+        while y < y_s - 1e-3:
+            y1 = min(y_s, y + rng.uniform(0.5, 1.4))
+            zb = (bed + rng.uniform(0.008, 0.026), bed + rng.uniform(0.008, 0.026))
+            floor.block().slab(-lip + 0.02, lip - 0.02, y, y1, [za[0], za[1], zb[1], zb[0]], 0.03, 0.0)
+            y, za = y1, zb
+        floor.use(PAVING)
     floor.use(ASHLAR)
     for s in (-1, 1):
         run(floor, s * kerb, s * (kerb + 0.35), y_n, y_s, g - 0.3, g + 0.15, rng)
@@ -674,10 +689,9 @@ def walk(ctx, coll, at):
     run(floor, -east - 0.95, -east + 0.95, y_n, y_s, g - 0.3, z_sty, rng, length=(1.3, 2.1))
     run(floor, -east - 1.3, -east - 0.95, y_n, y_s, g - 0.3, g + 0.15, rng)
     floor.use(PAVING)
-    pave(floor, ax + 0.95, outer, y_n, y_s, lambda x, y: z_sty, rng, row=(1.0, 1.6), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
-    pave(floor, -east + 0.95, -ax - 0.95, y_n, y_s, lambda x, y: z_sty, rng, row=(1.0, 1.6), length=(1.2, 2.2),
-         bevel=0.01 if detail else 0.0, wear=0.003 if detail else 0.0)
+    for xa, xb in ((ax + 0.95, outer), (-east + 0.95, -ax - 0.95)):
+        pave(floor, xa, xb, y_n, y_s, lambda x, y: z_sty, rng, row=(0.8, 1.3), length=(1.0, 1.7), joint=0.008,
+             bevel=0.008 if detail else 0.0, wear=0.003 if detail else 0.0, mortar=MORTAR if detail else None)
     lib.add("walk_paving", floor.mesh(), coll)
 
     # the far stoa's back wall, with doors into the rooms of the Mouseion and a bench run
