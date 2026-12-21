@@ -48,22 +48,29 @@ def trunk(b, rng, detail, height):
             m = (k + 1) % segs
             b.face((low[k], low[m], high[m], high[k]))
     if detail >= 2:
-        # the cut leaf bases ("boots") standing out of the trunk like rough shingles
-        for i in range(int(count * 0.08), count):
+        # the cut leaf bases ("boots"): broad flat scales that overlap, worn short low on the
+        # trunk and full under the crown, some broken off
+        first = 0.3
+        for i in range(int(count * first), count):
             t = i / count
+            grow = min(1.0, (t - first) / 0.35)
             off = lean * t * t
             c = Vector((off * math.cos(heading), off * math.sin(heading), t * height))
             r = 0.33 - 0.07 * t + 0.045
             turn = (math.pi / segs) * (i % 2)
             for k in range(segs):
-                ang = turn + 2 * math.pi * (k + 0.5) / segs + rng.uniform(-0.1, 0.1)
+                if rng.random() < 0.12:
+                    continue
+                ang = turn + 2 * math.pi * (k + 0.5) / segs + rng.uniform(-0.12, 0.12)
                 o = Vector((math.cos(ang), math.sin(ang), 0.0))
                 tg = Vector((-math.sin(ang), math.cos(ang), 0.0))
-                root = c + o * (r - 0.02)
-                lift = Vector((0.0, 0.0, rng.uniform(0.16, 0.24)))
-                stick = o * rng.uniform(0.08, 0.14)
-                v = b.verts([tuple(x) for x in (root - tg * 0.1, root + tg * 0.1,
-                                                 root + tg * 0.05 + stick + lift, root - tg * 0.05 + stick + lift)])
+                half = rng.uniform(0.09, 0.13)
+                root = c + o * (r - 0.03)
+                lift = Vector((0.0, 0.0, rng.uniform(0.10, 0.18) * (0.5 + 0.5 * grow)))
+                stick = o * rng.uniform(0.04, 0.09) * (0.3 + 0.7 * grow)
+                v = b.verts([tuple(x) for x in (root - tg * half, root + tg * half,
+                                                 root + tg * half * 0.8 + stick + lift,
+                                                 root - tg * half * 0.8 + stick + lift)])
                 b.face((v[0], v[1], v[2], v[3]))
     off = lean
     return Vector((off * math.cos(heading), off * math.sin(heading), height))
