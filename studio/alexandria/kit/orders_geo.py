@@ -19,6 +19,7 @@ Evidence, analogy and invention (see also the pull request):
   * Drum heights vary by a few per cent (invention, deterministic).
 """
 import math
+import random
 
 TAU = 2.0 * math.pi
 
@@ -194,9 +195,11 @@ def drum_joints(z0, z1, drums):
     return [z0 + (z1 - z0) * i / drums for i in range(1, drums)]
 
 
-def shaft(g, rows_spec, nfl, fillet, k, depth, closed_top=True, mat=0, bevel=0.0):
-    """Build a shaft from a list of (z, r, wide, deep, inset) rings, bottom to top."""
-    rows = [fluted_ring(r, z, nfl, fillet, k, depth, wide, deep, inset, bevel=bevel)
+def shaft(g, rows_spec, nfl, fillet, k, depth, closed_top=True, mat=0, bevel=0.0, bevel_at=None):
+    """Build a shaft from a list of (z, r, wide, deep, inset) rings, bottom to top.
+    `bevel_at(z)`, if given, sets the arris chamfer per ring (wear at the foot)."""
+    rows = [fluted_ring(r, z, nfl, fillet, k, depth, wide, deep, inset,
+                        bevel=bevel_at(z) if bevel_at else bevel)
             for z, r, wide, deep, inset in rows_spec]
     g.grid(rows, closed=True, mat=mat)
     if closed_top:
@@ -214,7 +217,7 @@ def taper(z, z0, z1, r0, r1, entasis):
 
 
 def shaft_rows(z_fl0, z_fl1, r0, r1, entasis, joints, flute_half, detail, groove_w=0.0035,
-               groove_d=0.0022, bottom_stop=True, top_stop=True, extra=()):
+               groove_d=0.0022, bottom_stop=True, top_stop=True, extra=(), seed=None):
     """Rings of the fluted part: rounded flute stops at the ends, V-grooves at the joints.
 
     Returns (z, r, wide, deep, inset) tuples. `extra` adds plain grooves (z, width, depth).
@@ -233,7 +236,23 @@ def shaft_rows(z_fl0, z_fl1, r0, r1, entasis, joints, flute_half, detail, groove
         events.append((z_fl0, "full"))
     z_full0 = z_fl0 + (flute_half if bottom_stop else 0.0)
     z_full1 = z_fl1 - (flute_half if top_stop else 0.0)
-    cuts = ([(zj, groove_w, groove_d) for zj in joints] if detail >= 1 else []) + list(extra)
+    js = sorted(joints)
+    if seed is None:
+        # the original column: one pattern of drum steps, every joint alike
+        steps = [0.0]
+        x = 9173
+        for _ in js[:-1]:
+            x = (x * 1103515245 + 12345) & 0x7FFFFFFF
+            steps.append(0.0006 * ((x / 0x7FFFFFFF) * 2.0 - 1.0) if detail >= 1 else 0.0)
+        steps.append(0.0)
+        joint_cut = [(zj, groove_w, groove_d) for zj in js]
+    else:
+        # a variant: its own drum steps (up to 1 mm) and joints a little wider or tighter
+        rng = random.Random(seed)
+        steps = [0.0] + [0.0010 * (2.0 * rng.random() - 1.0) if detail >= 1 else 0.0 for _ in js[:-1]] + [0.0]
+        joint_cut = [(zj, groove_w * (0.75 + 0.6 * rng.random()), groove_d * (0.7 + 0.7 * rng.random()))
+                     for zj in js]
+    cuts = (joint_cut if detail >= 1 else []) + list(extra)
     for zj, w, d in sorted(cuts):
         if z_full0 + w < zj < z_full1 - w:
             events.append((zj - w / 2, "full"))
@@ -248,13 +267,6 @@ def shaft_rows(z_fl0, z_fl1, r0, r1, entasis, joints, flute_half, detail, groove
     else:
         events.append((z_fl1, "full"))
     events.sort(key=lambda e: e[0])
-    js = sorted(joints)
-    steps = [0.0]
-    x = 9173
-    for _ in js[:-1]:
-        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
-        steps.append(0.0006 * ((x / 0x7FFFFFFF) * 2.0 - 1.0) if detail >= 1 else 0.0)
-    steps.append(0.0)
     def drum_step(z):
         i = 0
         while i < len(js) and z > js[i] + 1e-9:
@@ -694,7 +706,42 @@ def ionic_capital(g, H, u, z_neck, detail, mat=0):
     return dict(zb0=zb0, zb1=zb1, ze=ze, xe=xe, Yf=Yf, Rv=Rv)
 
 
-def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, detail, seed=3):
+def worn_plinth(g, hp, ph, e, wear, seed, detail, mat=0):
+    """A square plinth whose top arris is worn unevenly: an eased edge that wanders, a few
+    chips along the sides and a bigger one at a knocked corner (invention, for variety)."""
+    rng = random.Random(seed * 7919 + 17)
+    n = {1: 16, 2: 40}[detail]
+    corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+    samples = []
+    for i in range(4):
+        (x0, y0), (x1, y1) = corners[i], corners[(i + 1) % 4]
+        for j in range(n):
+            t = j / n
+            samples.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, i + t))
+    side = 2.0 * hp
+    chips = [(rng.random() * 4.0, (0.05 + 0.10 * rng.random()) / side, 0.008 + 0.018 * rng.random())
+             for _ in range(2 + rng.randrange(3))]
+    chips.append((float(rng.randrange(4)), (0.10 + 0.10 * rng.random()) / side, 0.02 + 0.02 * rng.random()))
+    p1, p2 = rng.random() * TAU, rng.random() * TAU
+
+    def chamfer(sp):
+        c = e + wear * 0.003 * (1.0 + 0.5 * math.sin(sp * 5.1 + p1) + 0.5 * math.sin(sp * 11.3 + p2))
+        for sc, w, d in chips:
+            ds = abs(math.remainder(sp - sc, 4.0))
+            if ds < w:
+                c += wear * d * (1.0 - (ds / w) ** 2)
+        return c
+
+    cs = [chamfer(sp) for _, _, sp in samples]
+    rows = [[(sx * (hp - e), sy * (hp - e), 0.0) for sx, sy, _ in samples],
+            [(sx * hp, sy * hp, e) for sx, sy, _ in samples],
+            [(sx * hp, sy * hp, ph - c) for (sx, sy, _), c in zip(samples, cs)],
+            [(sx * (hp - c), sy * (hp - c), ph) for (sx, sy, _), c in zip(samples, cs)]]
+    g.grid(rows, closed=True, mat=mat)
+    g.poly(rows[-1], mat)
+
+
+def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, detail, seed=3, wear=0.0):
     g = Geo()
     r0, r1 = d0 / 2.0, d1 / 2.0
     u = d1 / 1.72
@@ -703,7 +750,10 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
     hp = plinth_side / 2.0
     ph = 0.30 * (base_h / 1.05)
     e = 0.012
-    rect_stack(g, hp - e, hp - e, [(0.0, 0.0), (e, e), (e, ph - e), (0.0, ph)], mat=0, cap_bottom=False)
+    if wear > 0.0 and detail >= 1:
+        worn_plinth(g, hp, ph, e, wear, seed, detail)
+    else:
+        rect_stack(g, hp - e, hp - e, [(0.0, 0.0), (e, e), (e, ph - e), (0.0, ph)], mat=0, cap_bottom=False)
     # spira and torus
     segs = {0: 28, 1: 64, 2: 160}[detail]
     prof = asiatic_base_profile(sb, ph, base_h, detail)
@@ -735,7 +785,8 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
         rows.append((za0 + (za1 - za0) * (1.0 - math.cos(t * math.pi / 2)),
                      r0 + 0.075 * sb * (1.0 - math.sin(t * math.pi / 2)), 1.0, 0.0, 0.0))
     joints = drum_joints(base_h, z_cap, drums)
-    rows += shaft_rows(z_fl0, z_fl1, r0, r1, 0.022 * sb, joints, flute_half, detail)
+    rows += shaft_rows(z_fl0, z_fl1, r0, r1, 0.022 * sb, joints, flute_half, detail,
+                       seed=seed if wear > 0.0 else None)
     zt0 = z_fl1 + 0.04 * u
     zt1 = z_neck - 0.04 * u
     if detail >= 1 and z_fl1 + 0.004 < z_cap < zt0 - 0.004:
@@ -749,14 +800,18 @@ def ionic_column(height, d0, d1, flutes, drums, base_h, cap_h, plinth_side, deta
         rows.append((zt0 + (zt1 - zt0) * math.sin(t * math.pi / 2),
                      r1 + 0.045 * u * (1.0 - math.cos(t * math.pi / 2)), 1.0, 0.0, 0.0))
     rows.append((z_neck, r1 + 0.045 * u, 1.0, 0.0, 0.0))
-    shaft(g, rows, nfl, fillet, k, depth, closed_top=True, bevel=bevel)
+    bevel_at = None
+    if wear > 0.0 and detail >= 2:
+        # the fillets' arrises worn rounder at the foot, where people brush past
+        bevel_at = lambda z: bevel + wear * 0.0055 * (1.0 - smoothstep(z_fl0, z_fl0 + 1.6, z))
+    shaft(g, rows, nfl, fillet, k, depth, closed_top=True, bevel=bevel, bevel_at=bevel_at)
     ionic_capital(g, height, u, z_neck, detail)
     return g
 
 
 # --------------------------------------------------------------------------- Doric
 
-def doric_column(height, d0, d1, flutes, drums, cap_h, detail, seed=5):
+def doric_column(height, d0, d1, flutes, drums, cap_h, detail, seed=5, wear=0.0):
     g = Geo()
     r0, r1 = d0 / 2.0, d1 / 2.0
     u = d1 / 1.17
@@ -770,7 +825,8 @@ def doric_column(height, d0, d1, flutes, drums, cap_h, detail, seed=5):
     neck = [(z_cap - 0.42 * u - 0.03 * i * u, 0.009 * u, 0.006 * u) for i in range(3)]
     joints = drum_joints(0.0, z_cap, drums)
     rows = shaft_rows(0.0, z_ann0, r0, r1, 0.012 * (d0 / 1.5), joints, flute_half * 0.8, detail,
-                      bottom_stop=False, top_stop=True, extra=neck if detail >= 1 else ())
+                      bottom_stop=False, top_stop=True, extra=neck if detail >= 1 else (),
+                      seed=seed if wear > 0.0 else None)
     shaft(g, rows, nfl, 0.0, k, depth, closed_top=True)
     # annulets: three small steps, then a straight-sided Hellenistic echinus
     segs = {0: 24, 1: 64, 2: 128}[detail]
