@@ -58,18 +58,20 @@ function direction(from:Vec3, to:Vec3) {
   return { yaw:yawOf(dx, dy), pitch:Math.atan2(dz, ground), ground, distance:Math.hypot(ground, dz) }
 }
 
-/** The marker of a move from one eye to another: on the floor towards the target when the
- *  floors are about level (never further than `reach`, so it is near enough to click), at
- *  the target's floor when that lies well below, at the target's eye when it lies above. */
+/** The marker of a move from one eye to another: on the visitor's own floor towards the
+ *  target when the floors are about level (never further than `reach`, so it is near enough
+ *  to click, and only 6 m when a step or a few stairs lie between, so it stays on this side
+ *  of them), at the target's floor when that lies well below, at its eye when above. */
 function hotspot(from:Point, to:Point, reach = 11):Hotspot {
   const floorFrom = from.eye[2] - EYE, floorTo = to.eye[2] - EYE
   const whole = direction(from.eye, to.eye)
   let anchor:Vec3
   let floor = true
   if (Math.abs(floorTo - floorFrom) < 3) {
-    const t = Math.min(1, reach / Math.max(whole.ground, 1e-6))
+    const near = Math.abs(floorTo - floorFrom) > 0.3 ? Math.min(reach, 6) : reach
+    const t = Math.min(1, near / Math.max(whole.ground, 1e-6))
     anchor = [from.eye[0] + (to.eye[0] - from.eye[0]) * t, from.eye[1] + (to.eye[1] - from.eye[1]) * t,
-      floorFrom + (floorTo - floorFrom) * t]
+      t < 1 ? floorFrom : floorTo]
   } else if (floorTo < floorFrom) {
     anchor = [to.eye[0], to.eye[1], floorTo]
   } else {
