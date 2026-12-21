@@ -4,7 +4,7 @@ from contextlib import contextmanager
 
 @contextmanager
 def adapt(hall, focus, detail):
-    """Use the studio's own lower-detail kit outside the two hero column pairs.
+    """Use the studio's own lower-detail kit beyond the two review cameras.
 
     Run *after* the shot meter. Restore every source on exit, including when
     extraction fails, so the original review scene remains available to Cycles.
@@ -22,20 +22,26 @@ def adapt(hall, focus, detail):
     shell = bpy.data.collections["hall_shell"]
     column = orders.column_mesh(hall.column, "ionic", detail=0)
     panel = hall_shell.balustrade_panel(hall.bay / 4, detail=0)
+    # S5 starts inside the first pair, facing the next ones. At eye height
+    # the oblique view at the focus also frames the following right shaft.
+    stations = {2, 3}
+    if focus:
+        stations.add(focus)
     saved = {}
     try:
         for obj in nave.objects:
             if not obj.name.startswith("column_"):
                 continue
             station = round(obj.location.y / hall.bay)
-            if station not in (1, focus):
+            following = focus and station == focus + 1 and obj.location.x > 0
+            if station not in stations and not following:
                 saved[obj] = obj.data
                 obj.data = column
         for obj in shell.objects:
             if not obj.name.startswith("balustrade_") or obj.name.startswith("balustrade_post_"):
                 continue
             centre = (obj.location.y / hall.bay) + .125
-            if abs(centre - 1) > .5 and (not focus or abs(centre - focus) > .5):
+            if all(abs(centre - station) > .5 for station in stations):
                 saved[obj] = obj.data
                 obj.data = panel
         layers.update()

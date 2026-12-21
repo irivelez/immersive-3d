@@ -1,0 +1,183 @@
+"""Compact, probe-lit dressing from the studio's S5 collection.
+
+Keep the actual furniture placement and share indexed meshes across instances.
+The shelf scatter can hold hundreds of thousands of rolls. Rasterise the open
+ends of each source pile once in local space, then place its cutout at each
+authored scatter point. Neither camera nor light is baked into these cutouts.
+"""
+import math
+import struct
+import zlib
+from collections import defaultdict
+
+import numpy as np
+
+
+TILE = 64
+GUTTER = 3
+
+
+def _swatch(mat):
+    from alexandria.materials import PALETTE, library
+    name = mat.name.removeprefix("AX_")
+    base, roughness, metal = PALETTE[name]
+    recipe = library.RECIPES.get(name, {})
+    base = recipe.get("target", base)
+    roughness = recipe.get("rough", roughness)
+    # 0 marks the lamp flame, 255 marks metallic bronze.
+    layer = 0 if name == "flame" else 255 if metal == 1 else round(254 * roughness)
+    return (*[round(255 * math.sqrt(min(1., c))) for c in base], layer)
+
+
+def _prototype(mesh):
+    """Split hard corners and material boundaries, keeping true metre positions."""
+    mesh.calc_loop_triangles()
+    swatches = list(map(_swatch, mesh.materials))
+    normals = mesh.corner_normals
+    vertices, directions, colours, indices = [], [], [], []
+    lookup = {}
+    for tri in mesh.loop_triangles:
+        if tri.area < 1e-12:
+            continue  # repeated pole on a lamp or a turned lid
+        shade = swatches[tri.material_index]
+        for vertex, loop in zip(tri.vertices, tri.loops):
+            n = tuple(round(127 * x) for x in normals[loop].vector)
+            key = vertex, n, shade
+            if key not in lookup:
+                lookup[key] = len(vertices)
+                vertices.append(tuple(mesh.vertices[vertex].co))
+                directions.append((*n, 0))
+                colours.append(shade)
+            indices.append(lookup[key])
+    return (np.asarray(vertices, '<f4'), np.asarray(directions, 'i1'),
+            np.asarray(colours, 'u1'), np.asarray(indices, '<u4'))
+
+
+def _model(mesh):
+    """Keep the source silhouettes without propagating every joinery bevel."""
+    import bpy
+    from alexandria.props import casework, reading
+    name = mesh.name
+    if name.startswith("cupboard_"):
+        return casework.cupboard(int(name.split("_")[-1]), 0)[0]
+    if name.startswith("stool_"):
+        cushion = mesh.materials[2].name.removeprefix("AX_") if len(mesh.materials) > 2 else None
+        return reading.stool_mesh(int(name.split("_")[-1]), 0, cushion)
+    if name.startswith("table_"):
+        return reading.table_mesh(int(name.split("_")[-1]), 0)
+    if name.startswith("roll_hi_"):
+        return bpy.data.meshes.get(name.replace("roll_hi_", "roll_mid_")) or mesh
+    return mesh
+
+
+def _end(mesh):
+    """Trace a local orthographic silhouette of the pile towards +X.
+
+    Store a single-channel paper tone. An empty texel is transparent. Darkening
+    the sides and deep cores distinguishes the loosely wound ends at a distance.
+    """
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    verts = [tuple(v.co) for v in mesh.vertices]
+    tree = BVHTree.FromPolygons(verts, [tuple(f.vertices) for f in mesh.polygons])
+    low, high = np.min(verts, axis=0), np.max(verts, axis=0)
+    span = high - low
+    start = low[0] - 1.
+    image = np.zeros((TILE, TILE), dtype='u1')
+    random = mesh.attributes.get("ax_random")
+    ray = Vector((1., 0., 0.))
+    origin = Vector((start, 0., 0.))
+    size = TILE - 2 * GUTTER
+    paper = [_swatch(m)[1] / 255 for m in mesh.materials]
+    for row in range(size):
+        origin.z = low[2] + (row + .5) / size * span[2]
+        for col in range(size):
+            origin.y = low[1] + (col + .5) / size * span[1]
+            p, n, face, _ = tree.ray_cast(origin, ray)
+            if p is None:
+                continue
+            tint = .8 + .4 * random.data[face].value if random else 1.
+            depth = max(0., p.x - low[0])
+            tone = paper[mesh.polygons[face].material_index] ** 2
+            tone *= tint * (.4 + .6 * abs(n.x)) * math.exp(-4. * depth)
+            image[row + GUTTER, col + GUTTER] = max(1, round(255 * min(1., tone)))
+    if not image.any():
+        raise ValueError(f"Empty pile image for {mesh.name}")
+    # The source roll runs along +X. Keep the end at its own authored setback.
+    origin = Vector((low[0], low[1], low[2]))
+    return image, origin, Vector((0., span[1], 0.)), Vector((0., 0., span[2]))
+
+
+def _shelves(scatters):
+    """Read the same point attributes as props.scatter, without realising instances."""
+    import bpy
+    from mathutils import Matrix, Euler
+    names = {"rolls_lo": "props_piles", "rolls_mid": "props_rolls_mid", "rolls_hi": "props_rolls_hi"}
+    variants = []
+    cards = []
+    for obj in scatters:
+        collection = bpy.data.collections[names[obj.name]]
+        sources = sorted(collection.objects, key=lambda o: o.name)
+        data = obj.data
+        attr = data.attributes
+        info = {}
+        for i, v in enumerate(data.vertices):
+            variant = attr["variant"].data[i].value
+            if variant not in info:
+                image, origin, dy, dz = _end(sources[variant].data)
+                info[variant] = len(variants), origin, dy, dz
+                variants.append(image)
+            tile, origin, dy, dz = info[variant]
+            rotation = Euler(attr["rot"].data[i].vector, 'XYZ')
+            transform = obj.matrix_world @ Matrix.LocRotScale(v.co, rotation, attr["scale"].data[i].vector)
+            basis = transform.to_3x3()
+            cards.append((*tuple(transform @ origin), tile, *tuple(basis @ dy), *tuple(basis @ dz)))
+    tiles = math.ceil(math.sqrt(len(variants)))
+    sheet = np.zeros((tiles * TILE, tiles * TILE), dtype='u1')
+    for i, image in enumerate(variants):
+        x, y = i % tiles * TILE, i // tiles * TILE
+        sheet[y:y + TILE, x:x + TILE] = image
+    return sheet, np.asarray(cards, '<f4').reshape(-1, 10)
+
+
+def pack(out, models, sheet, cards):
+    """Little endian AXD1. All sections are four-byte aligned for typed GPU views."""
+    parts = [struct.pack("<5I", len(models), len(cards), len(sheet), TILE, GUTTER)]
+    instances = triangles = 0
+    geometry = cards.nbytes + (4 * 3 * 4 + 6 * 2 if len(cards) else 0)
+    for (position, normal, colour, index), matrix in models:
+        parts.append(struct.pack("<3I", len(position), len(index), len(matrix)))
+        for a in (position, normal, colour, index, matrix):
+            parts.append(a.tobytes())
+            geometry += a.nbytes
+        triangles += len(matrix) * (len(index) // 3)
+        instances += len(matrix)
+    parts.extend([cards.tobytes(), sheet.tobytes()])
+    raw = b"".join(parts)
+    encoded = struct.pack("<4sI", b"AXD1", len(raw)) + zlib.compress(raw, level=6)
+    out.write_bytes(encoded)
+    # The single-channel pile sheet uses linear filtering and no mip chain.
+    stats = dict(prototypes=len(models), instances=instances, piles=len(cards),
+                 triangles=triangles + 2 * len(cards), geometryBytes=geometry, textureBytes=sheet.nbytes)
+    print(f"[bay] dressing {stats}, {len(encoded)} bytes", flush=True)
+    return stats
+
+
+def write(out):
+    import bpy
+    coll = bpy.data.collections.get("dressing")
+    if not coll:
+        return None
+    linked = defaultdict(list)
+    scatters = []
+    for obj in coll.all_objects:
+        if obj.type != 'MESH' or obj.hide_render:
+            continue
+        if obj.name in ("rolls_hi", "rolls_mid", "rolls_lo"):
+            scatters.append(obj)
+        elif obj.data.polygons:
+            linked[obj.data].append(np.asarray(obj.matrix_world).T)
+    models = [(_prototype(_model(mesh)), np.asarray(transforms, '<f4'))
+              for mesh, transforms in linked.items()]
+    sheet, cards = _shelves(scatters)
+    return pack(out / "dressing.bin", models, sheet, cards)

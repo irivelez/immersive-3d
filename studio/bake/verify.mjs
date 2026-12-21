@@ -11,6 +11,7 @@ import { Box3, DataUtils, LoadingManager, Vector3 } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { unpackDressing } from '../../apps/web/src/bay/dressing-codec.ts'
 import { unpackTile } from '../../apps/web/src/bay/tiles.ts'
 import dimensions from '../dimensions.json' with { type: 'json' }
 
@@ -218,6 +219,8 @@ async function verify(dir) {
     requireValid(bake.assets[key], `Missing ${key} asset required by the full viewer`)
   }
   let sharedDownloadBytes = manifest.byteLength, sharedTextureBytes = 0
+  let dressing
+  requireValid(!!bake.dressing === !!bake.assets.dressing, 'Missing dressing data or metadata')
   const textures = {}, meshes = new Map(), floor = new Box3()
   // Decode one asset at a time. Keep only counts, bounds and byte sizes.
   for (const [key, asset] of Object.entries(bake.assets)) {
@@ -229,7 +232,14 @@ async function verify(dir) {
     const data = bytes.buffer.byteLength === bytes.byteLength ? bytes.buffer :
       bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
     const ref = roles.get(key)
-    if (ref?.role === 'mesh') {
+    if (key === 'dressing') {
+      dressing = (await unpackDressing(data)).stats
+      for (const [prop, value] of Object.entries(dressing)) {
+        requireValid(bake.dressing[prop] === value, 'Dressing count differs for ' + prop)
+      }
+      sharedDownloadBytes += bytes.byteLength
+      sharedTextureBytes += dressing.textureBytes
+    } else if (ref?.role === 'mesh') {
       meshes.set(key, await verifyGeometry(data, ref.page.geometry, floor, asset.file))
     } else {
       textures[key] = await verifyTexture(ref?.role ?? key, data, bake, ref?.page.atlas)
@@ -257,6 +267,10 @@ async function verify(dir) {
     triangles: meshSum('triangles'), collapsed: meshSum('collapsed'), inverted: meshSum('inverted'),
     collapsedUV: meshSum('collapsedUV'), bytes: meshSum('bytes'), floorMetres: floorMetres(floor),
   }
+  if (dressing) {
+    geometry.bytes += dressing.geometryBytes
+    geometry.triangles += dressing.triangles
+  }
   const extent = geometry.floorMetres
   if (extent.width < extent.clearWidth - .05 || extent.length < hall.length - .05) {
     warnings.push('Check floor coverage of the walkable hall')
@@ -265,7 +279,7 @@ async function verify(dir) {
   const coarseTextureBytes = sharedTextureBytes + sum('coarseTextureBytes')
   const previews = reports.filter(page => page.preview).reduce((n, page) => n + page.coarseTextureBytes, 0)
   return {
-    geometry, textures, pages: bake.pages ? reports : undefined, manifestBytes: manifest.byteLength,
+    geometry, dressing, textures, pages: bake.pages ? reports : undefined, manifestBytes: manifest.byteLength,
     firstFrameDownloadBytes: sharedDownloadBytes + sum('firstFrameDownloadBytes'),
     fullDownloadBytes: sharedDownloadBytes + sum('fullDownloadBytes'),
     downloadBytes: sharedDownloadBytes + sum('downloadBytes'),

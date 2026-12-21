@@ -56,3 +56,26 @@ class GeometryTest(unittest.TestCase):
                 p, _, q = xyz[c]
                 area = (u-x)*(q-z) - (p-x)*(v-z)
                 self.assertGreater(area if face == ring else -area, .01)
+
+    def test_flutes_get_six_texels_each_and_recesses_have_samples(self):
+        from studio.bake.atlas import _anchor, _charts, unwrap
+        for detail in (0, 1):
+            order = ionic(detail)
+            loops = [None] * sum(map(len, order.f))
+            v, f, _, w, *_ = clean((order.v, order.f, loops, [1] * len(order.f), order.m, ["marble"]))
+            charts = list(_charts(v, f, w))
+            # The only chart spanning the entire fluted part of the shaft.
+            [(short, long, drum)] = [chart for chart in charts if chart[1] > 18]
+            self.assertGreater(long * 7, 6 * D.hall.column.flutes)
+            self.assertLess(short, 9)
+            self.assertGreater(len(drum), 250)
+            size = 256
+            uv, stats = unwrap(v, f, w, size, 2, snap=True)
+            self.assertGreater(stats["reanchored"], 0)
+            self.assertLess(stats["charts"], 600)
+            for _, _, polygons in charts:
+                self.assertFalse(_anchor(uv, polygons, (0, 0, size, size), size, 2))
+            for i in drum:
+                area = sum(uv[i][j-1][0] * y - uv[i][j-1][1] * x
+                           for j, (x, y) in enumerate(uv[i]))
+                self.assertGreater(area, 0)

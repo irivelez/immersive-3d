@@ -135,6 +135,18 @@ def _next_row(row, faces, neighbours, used):
     return next_row
 
 
+def _belt_chart(width, height, polys, segments):
+    # The nave shafts have 24 flutes and much slower change along the axis.
+    # Spend ~six texels per flute even at 7 px/m. Apply the same transform
+    # to all drum rows, including their fine grooves. Keep the bases, bronze
+    # bosses and short console rolls in ordinary metre-scaled coordinates.
+    if segments >= 64 and height > max(8., 1.6 * width):
+        sx, sy = 2.6, .45
+        return _oriented(width * sx, height * sy,
+                         {i: [(x*sx, y*sy) for x, y in p] for i, p in polys.items()})
+    return _oriented(width, height, polys)
+
+
 def _belts(vertices, faces, weights, normals, neighbours, used):
     """Measure the rim and generator in metres, with one seam down a drum."""
     for row in _rims(faces, neighbours, used):
@@ -162,7 +174,7 @@ def _belts(vertices, faces, weights, normals, neighbours, used):
                           (min(rise, previous_rise) > .005 * weight and
                            any(_dot(normals[i], normals[p]) < .75 for (i, _), (p, _) in zip(row, previous))) or
                           any(not .8 <= a / b <= 1.25 for a, b in zip(lengths, widths))):
-                yield _oriented(offsets[-1], height, polys)
+                yield _belt_chart(offsets[-1], height, polys, n)
                 polys = {}
                 height = 0
             if not polys:
@@ -178,7 +190,7 @@ def _belts(vertices, faces, weights, normals, neighbours, used):
             row = _next_row(row, faces, neighbours, used)
             height = top
         if polys:
-            yield _oriented(offsets[-1], height, polys)
+            yield _belt_chart(offsets[-1], height, polys, n)
 
 
 def _charts(vertices, faces, weights):
@@ -274,6 +286,57 @@ def _pack(charts, density, size, margin):
     return slots
 
 
+def _intervals(poly, y):
+    # Even-odd fill, skipping horizontal edges and counting shared endpoints
+    # only once. Works for both windings and for concave console profiles.
+    xs = []
+    a, b = poly[-1]
+    for u, v in poly:
+        if (b > y) != (v > y):
+            xs.append(a + (u - a) * (y - b) / (v - b))
+        a, b = u, v
+    xs.sort()
+    return zip(xs[::2], xs[1::2])
+
+
+def _anchor(loops, indices, rect, size, margin):
+    """Keep at least one pixel centre inside narrow curved ornamental strips.
+
+    A one-pixel bounding box need not contain a sample of the polygon itself.
+    If a chart would disappear, move an interior point to the nearest texel
+    centre and scale about it just enough to preserve the reserved gutters.
+    """
+    x, y, width, height = rect
+    candidates = []
+    for i in indices:
+        poly = [(u * size, v * size) for u, v in loops[i]]
+        ys = [v for _, v in poly]
+        low, high = min(ys), max(ys)
+        for row in range(ceil(low - .5), ceil(high - .5)):
+            for a, b in _intervals(poly, row + .5):
+                if ceil(a - .5) + .5 < b:
+                    return False
+        centre = (high + low) * .5
+        for a, b in _intervals(poly, centre):
+            candidates.append((min(b - a, high - low), (a + b) * .5, centre))
+    if not candidates:
+        return False
+
+    def fit(value, start, span):
+        low, high = start + margin, start + span - margin
+        target = max(low + .5, min(high - .5, int(value) + .5))
+        scale = min(1., (target-low) / max(1e-9, value-low),
+                    (high-target) / max(1e-9, high-value))
+        return scale, (target - value * scale) / size
+
+    _, a, b = max(candidates)
+    sx, tx = fit(a, x, width)
+    sy, ty = fit(b, y, height)
+    for i in indices:
+        loops[i] = [(u * sx + tx, v * sy + ty) for u, v in loops[i]]
+    return True
+
+
 def _snap_chart(loops, indices, grid):
     """Save low mantissa bits in meshopt without changing the shape of tiny joints.
 
@@ -340,6 +403,7 @@ def unwrap(vertices, faces, weights, size, margin, *, snap=False):
     # A binary grid survives glTF's V flip exactly. Maximum movement per
     # component is 1/64 of a texel. The same UVs go into Cycles and glTF.
     grid = 1 << max(16, (size - 1).bit_length() + 5)
+    reanchored = 0
     for (width, height, polys), (x, y, w, h) in zip(charts, slots):
         # One pixel is already reserved along each axis. Use it all on
         # sub-pixel islands so tiny cap UVs survive glTF float precision.
@@ -349,8 +413,10 @@ def unwrap(vertices, faces, weights, size, margin, *, snap=False):
             loops[i] = [((x0 + u * sx) / size, (y0 + v * sy) / size) for u, v in poly]
         if snap:
             _snap_chart(loops, polys, grid)
+        if _anchor(loops, polys, (x, y, w, h), size, margin):
+            reanchored += 1
     area = sum(abs(sum(poly[j-1][0] * v - poly[j-1][1] * u
                        for j, (u, v) in enumerate(poly))) / 2 for poly in loops)
     return loops, dict(density=low, size=size, margin=margin, charts=len(charts),
-                       occupancy=area,
+                       occupancy=area, reanchored=reanchored,
                        packed=sum(w * h for _, _, w, h in slots) / size ** 2)

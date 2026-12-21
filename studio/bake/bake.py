@@ -14,6 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import atlas
 import air
+import dressing
 import surfaces
 import tiles
 from geometry import adapt, clean
@@ -351,6 +352,9 @@ def main():
             obj.hide_render = True
     files = {"lut": "agx.bin", "sky": "sky.exr", "ambient": "ambient.bin",
              "density": "density.bin", "visibility": "visibility.bin"}
+    props = dressing.write(args.out)
+    if props:
+        files["dressing"] = "dressing.bin"
     for i, (obj, page) in enumerate(receivers):
         suffix = f"-{i}" if i else ""
         obj.hide_render = False
@@ -369,7 +373,7 @@ def main():
     solar = write_sky(sc, args.out, vector)
     manifest = {
         "solar": solar, "lut": lut, "volume": volume,
-        "schema": 1, "encoding": "AXT1", "scans": scans, "only": args.only,
+        "schema": 1, "encoding": "AXT1", "dressing": props, "scans": scans, "only": args.only,
         "clearHeight": D.hall.ceiling.clear_height, "whiteBalance": shot.get("white_balance"),
         "finish": finish.settings(shot), "shot": "S5_reveal", "camera": shot.camera, "sun": list(vector),
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,

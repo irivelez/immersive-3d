@@ -10,6 +10,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
 import { reflectionPass } from './reflection'
 import { decode, loadPages, stream, type Resident } from './stream'
+import { loadDressing } from './dressing'
 import { attachWalk } from './walk'
 
 declare global {
@@ -60,7 +61,12 @@ async function start() {
   ])
   const finish = finishPass(renderer, params.get('finish') === '0' ? null : bake.finish, lighting.display)
   scene.add(lighting.environment)
-  let geometryBytes = 0
+  const dressing = bake.assets.dressing ? await loadDressing(bake.assets.dressing, lighting.shared) : undefined
+  if (dressing) {
+    scene.add(dressing.scene)
+    loadedBytes += bake.assets.dressing!.bytes
+  }
+  let geometryBytes = dressing?.geometryBytes ?? 0
   const buffers = new Set()
   for (const model of models) {
     model.scene.traverse(mesh => {
@@ -92,7 +98,7 @@ async function start() {
     window.__bay = {
       camera: lens, exposure: bake.exposure, finishBytes: finish?.bytes ?? 0,
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-      reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes,
+      reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes + (dressing?.textureBytes ?? 0),
       firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
       residentAssetBytes: detailed.reduce((sum, item) => sum + bake.assets[item.page.light]!.bytes, loadedBytes),
       refined: detailed.length, ready: tier !== 'auto',

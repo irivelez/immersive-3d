@@ -159,5 +159,5 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
   const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
     + (densities?.byteLength ?? 2) + 16 * 16 * 4
   const display = { agx: shared.agx, exposure: shared.exposure, lutRange: shared.lutRange }
-  return { environment, surface, textureBytes, display }
+  return { environment, surface, textureBytes, display, shared }
 }
