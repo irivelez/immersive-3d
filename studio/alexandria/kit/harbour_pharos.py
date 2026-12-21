@@ -22,6 +22,7 @@ import math
 import random
 
 import bmesh
+import bpy
 from mathutils import Matrix, Vector
 
 from .. import lib, materials
@@ -84,14 +85,68 @@ def _colossus(name, material, detail, queen=False):
     return m.mesh(name, material)
 
 
-def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail):
+def _pale_stone(name, colour, **changes):
+    """Register `name` as a variant of the materials team's limestone_ashlar recipe (joints,
+    weathering, block-to-block tone) with another albedo, unless their library has it."""
+    from ..materials import library
+    if name not in materials.PALETTE:
+        _, rough, metal = materials.PALETTE["limestone_ashlar"]
+        materials.PALETTE[name] = (colour, rough, metal)
+        if name not in library.RECIPES:
+            library.RECIPES[name] = dict(library.RECIPES["limestone_ashlar"], target=colour, **changes)
+    return materials.get(name)
+
+
+def _white_stone():
+    """Strabo's "white stone" (leukos lithos, 17.1.6): a pale limestone, between the library's
+    limestone (0.28-0.38) and white marble (0.50-0.60) albedos, weathered harder by the sea."""
+    return _pale_stone("limestone_white", (0.56, 0.535, 0.48), joint_dark=0.72, grime=0.5)
+
+
+def _stained_stone():
+    """The same stone where rain off the sills has run dirt down the face."""
+    return _pale_stone("limestone_white_stained", (0.43, 0.41, 0.37), joint_dark=0.72, grime=0.6)
+
+
+def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail, streaks=None):
+    """The square tier in bands of four courses, each band set back a little; window slits
+    in real recesses. With `streaks`, a weathering streak runs down from under each slit
+    over the next two bands, each piece laid on its own band's face."""
     bands = max(1, round(height / BAND))
     bh = height / bands
     window_bands = set(range(3, bands - 1, 2))
     columns = (-9.2, -3.1, 3.1, 9.2)
     faces = faces_of(4, 0.0)
+
+    def width(k):
+        return w0 + (w1 - w0) * k / max(bands - 1, 1)
+
+    def streak(f, k, uc, top_w):
+        n, t = faces[f]
+        up = Vector((0.0, 0.0, 1.0))
+        run = rng.uniform(3.5, 6.0)                  # metres below the sill
+        drift = rng.uniform(-0.15, 0.15)
+        v_sill = 0.42
+        start = z0 + k * bh + v_sill
+        for j in (k, k - 1, k - 2):
+            if j < 0:
+                break
+            lo = max(start - run, z0 + j * bh)
+            hi = min(start, z0 + (j + 1) * bh - 0.01)
+            if hi <= lo:
+                continue
+            face = n * (width(j) + 0.012)
+            def at(z):
+                s_ = (start - z) / run                 # 0 under the sill, 1 at the tip
+                half_w = top_w / 2 * (1.0 - 0.75 * s_)
+                return uc + drift * s_, half_w
+            c0, h0 = at(hi)
+            c1, h1 = at(lo)
+            streaks.quad(face + t * (c0 - h0) + up * hi, face + t * (c1 - h1) + up * lo,
+                          face + t * (c1 + h1) + up * lo, face + t * (c0 + h0) + up * hi)
+
     for k in range(bands):
-        w = w0 + (w1 - w0) * k / max(bands - 1, 1)
+        w = width(k)
         zb = z0 + k * bh
         for f, (n, t) in enumerate(faces):
             openings = []
@@ -101,6 +156,8 @@ def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail):
                         continue
                     du = rng.uniform(-0.5, 0.5)
                     openings.append((u + du - 0.3, u + du + 0.3, 0.42, 0.42 + 1.55))
+                    if streaks is not None and rng.random() < 0.85:
+                        streak(f, k, u + du, rng.uniform(0.5, 0.75))
             if f == door_face and k == door_band:
                 openings = [o for o in openings if abs((o[0] + o[1]) / 2) > 3.0]
                 openings.append((-1.3, 1.3, 0.0, bh - 0.12))
@@ -237,6 +294,70 @@ def _islet(coll, base, sea_drop, detail, seed):
                 scale=(size, size, size))
 
 
+def _smoke(coll, source, detail, rng, toward=-15.0, length=150.0, rise=20.0):
+    """Smoke from the lantern fire, bending over downwind and thinning as it spreads: a
+    chain of overlapping puffs of volume. Each puff is a sphere whose density falls from
+    its centre and is broken by noise; the object's colour carries its density, so one
+    material serves them all. `toward` is the drift in the hall frame, degrees from +Y
+    towards +X (downwind of the north-westerly that brings the ships in)."""
+    material = bpy.data.materials.new("hb_smoke")
+    try:
+        material.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    volume = nodes.new("ShaderNodeVolumePrincipled")
+    volume.inputs["Color"].default_value = (0.50, 0.48, 0.45, 1.0)
+    volume.inputs["Anisotropy"].default_value = 0.35
+    coords = nodes.new("ShaderNodeTexCoord")
+    ball = nodes.new("ShaderNodeTexGradient")
+    ball.gradient_type = 'SPHERICAL'
+    links.new(coords.outputs["Object"], ball.inputs["Vector"])
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.6
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.6
+    links.new(coords.outputs["Object"], noise.inputs["Vector"])
+    wisps = nodes.new("ShaderNodeMapRange")
+    wisps.inputs["From Min"].default_value = 0.38
+    wisps.inputs["From Max"].default_value = 0.72
+    links.new(noise.outputs["Fac"], wisps.inputs["Value"])
+    info = nodes.new("ShaderNodeObjectInfo")
+    split = nodes.new("ShaderNodeSeparateColor")
+    links.new(info.outputs["Color"], split.inputs[0])
+    a = nodes.new("ShaderNodeMath")
+    a.operation = 'MULTIPLY'
+    links.new(ball.outputs["Fac"], a.inputs[0])
+    links.new(wisps.outputs["Result"], a.inputs[1])
+    b = nodes.new("ShaderNodeMath")
+    b.operation = 'MULTIPLY'
+    links.new(a.outputs[0], b.inputs[0])
+    links.new(split.outputs[0], b.inputs[1])
+    links.new(b.outputs[0], volume.inputs["Density"])
+    links.new(volume.outputs[0], out.inputs["Volume"])
+
+    puff = bpy.data.meshes.new("hb_smoke_puff")
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2 if detail else 1, radius=1.0)
+    bm.to_mesh(puff)
+    bm.free()
+    puff.materials.append(material)
+    heading = math.radians(toward)
+    along = Vector((math.sin(heading), math.cos(heading), 0.0))
+    count = 16 if detail else 10
+    for i in range(count):
+        s_ = i / (count - 1)
+        r = 1.8 + 15.0 * s_ ** 0.85
+        at = source + along * (length * s_) + Vector((0.0, 0.0, rise * (1.0 - (1.0 - s_) ** 2)))
+        obj = lib.add(f"pharos_smoke_{i:02d}", puff, coll, loc=at,
+                      rot=(rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(0, 6.28)),
+                      scale=(r * 1.35, r, r * 0.8))
+        density = 0.55 / r * (1.0 - 0.65 * s_)       # about the same opacity across each puff
+        obj.color = (density, density, density, 1.0)
+
+
 def build(ctx, coll, base):
     """Build the Pharos with its platform, ramp and rock. `base` is the rock top under the tower axis."""
     detail = int(ctx.detail)
@@ -264,13 +385,14 @@ def build(ctx, coll, base):
         for sy in (-1, 1):
             plat.prism(4, 5.2, 4.5, -sea_drop - 1.0, podium + 4.2, cx=sx * ph, cy=sy * ph)
             plat.prism(4, 4.8, 4.8, podium + 4.2, podium + 4.7, cx=sx * ph, cy=sy * ph)
-    lib.add("pharos_platform", plat.mesh("pharos_platform", materials.get("limestone_rough")), coll,
+    lib.add("pharos_platform", plat.mesh("pharos_platform", materials.get("limestone_ashlar")), coll,
             loc=base, rot=(0.0, 0.0, YAW))
 
     walls = Mesher()
     trim = Mesher()
     door_band = 4
-    top, w_top = _lower_tier(walls, z, lower, half, half * 0.88, 2, door_band, rng, detail)
+    streaks = Mesher()
+    top, w_top = _lower_tier(walls, z, lower, half, half * 0.88, 2, door_band, rng, detail, streaks)
     door_z = z + door_band * BAND
     # cornice and terrace of the first tier
     trim.prism(4, w_top + 0.75, w_top + 0.75, top, top + 0.55, rot=0.0)
@@ -317,7 +439,10 @@ def build(ctx, coll, base):
     z += roof_h
     trim.box(-1.3, 1.3, -1.3, 1.3, z - 0.2, z + ped_h)
     z += ped_h
-    lib.add("pharos_walls", walls.mesh("pharos_walls", materials.get("limestone_ashlar")), coll,
+    if len(streaks.bm.faces):
+        lib.add("pharos_streaks", streaks.mesh("pharos_streaks", _stained_stone()), coll,
+                loc=base, rot=(0.0, 0.0, YAW))
+    lib.add("pharos_walls", walls.mesh("pharos_walls", _white_stone()), coll,
             loc=base, rot=(0.0, 0.0, YAW))
     lib.add("pharos_trim", trim.mesh("pharos_trim", materials.get("marble_white")), coll,
             loc=base, rot=(0.0, 0.0, YAW))
@@ -349,6 +474,8 @@ def build(ctx, coll, base):
         fire.prism(5, 0.9 - 0.12 * i, 0.08, fire_z, fire_z + 1.6 + 0.5 * (i % 3), cx=0.6 * math.cos(a),
                    cy=0.6 * math.sin(a), rot=a, flat=False)
     lib.add("pharos_fire", fire.mesh("pharos_fire", materials.get("flame")), coll, loc=base, rot=(0.0, 0.0, YAW))
+    if ctx.shot.get("smoke") and ctx.preset.volumes and not ctx.clay:
+        _smoke(coll, Vector((base[0], base[1], base[2] + fire_z + 1.5)), detail, rng)
 
     _ramp(coll, base, door_z, (-1.0, 0.0, 0.0), half - (half - w_top) * door_band / max(1, round(lower / BAND) - 1), 78.0, detail)
     print(f"[harbour] Pharos: {height:.0f} m to the statue's head; podium {podium:.1f}, square tier "

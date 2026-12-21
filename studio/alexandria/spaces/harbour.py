@@ -42,6 +42,8 @@ def build(ctx):
         timings.append(f"{name} {time.time() - t0:.1f} s")
 
     step("sea", harbour_sea.build, ctx, coll, at)
+    if ctx.preset.volumes and not ctx.clay and ctx.shot.get("mist", 0.0) > 0.0:
+        step("mist", harbour_sea.mist, ctx, coll, at)
     step("pharos", harbour_pharos.build, ctx, coll, pharos_position())
     step("city", harbour_city.build, ctx, coll, at, "hall" in groups, "approach" in groups)
     step("ships", harbour_ships.build, ctx, coll, at)

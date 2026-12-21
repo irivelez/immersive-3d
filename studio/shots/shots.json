@@ -5,8 +5,9 @@
     "title": "Arrival by sea, the Pharos to starboard",
     "modules": ["harbour"],
     "sun": "arrival",
-    "haze": 0.00018, "haze_where": "site",
-    "camera": { "pos": [120.0, -2450.0, -1.2], "look_at": [330.0, -1650.0, 40.0], "focal": 35.0 },
+    "haze": 0.00025, "haze_where": "site", "haze_colour": [0.84, 0.89, 0.97],
+    "mist": 0.0007, "smoke": true,
+    "camera": { "pos": [580.0, -1898.0, -1.2], "look_at": [49.0, -1050.0, -1.2], "focal": 28.0, "shift_y": 0.1 },
     "exposure_bias": 0.0
   },
   "S2_forecourt": {

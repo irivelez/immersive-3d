@@ -222,3 +222,74 @@ def build(ctx, coll, at):
     print(f"[harbour] sea: {len(radii)} rings x {len(theta)} segments, "
           f"{2 * (len(radii) - 1) * len(theta) / 1e6:.2f} M triangles")
     return obj
+
+
+def mist(ctx, coll, at):
+    """A thin sea mist lying on the water at dawn, in banks a few hundred metres across.
+
+    A scattering volume from the sea surface up to 20 m whose density, `shot.mist` per
+    metre at the water, halves every `mist_height` x 0.69 m of height (default 3 m scale
+    height), so hulls and the waterline soften with distance while the city and the
+    tower above stand clear. Only built in presets that render volumes.
+    """
+    shot = ctx.shot
+    sea = D.site.sea_level
+    cam = shot.camera
+    cx, cy, _ = (float(v) for v in cam.pos)
+    reach = 4500.0
+    mesh = lib.Boxes().add(cx - reach, cx + reach, cy - reach, cy + reach, sea - 1.0, sea + 20.0).mesh("hb_mist")
+    material = bpy.data.materials.new("hb_mist")
+    try:
+        material.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    scatter = nodes.new("ShaderNodeVolumeScatter")
+    scatter.inputs["Color"].default_value = (0.90, 0.92, 0.95, 1.0)
+    scatter.inputs["Anisotropy"].default_value = 0.45
+    coords = nodes.new("ShaderNodeTexCoord")
+    split = nodes.new("ShaderNodeSeparateXYZ")
+    links.new(coords.outputs["Object"], split.inputs[0])
+    # height above the water, scaled: exp(-(z - sea) / H)
+    height = nodes.new("ShaderNodeMath")
+    height.operation = 'SUBTRACT'
+    links.new(split.outputs["Z"], height.inputs[0])
+    height.inputs[1].default_value = sea
+    scaled = nodes.new("ShaderNodeMath")
+    scaled.operation = 'MULTIPLY'
+    links.new(height.outputs[0], scaled.inputs[0])
+    scaled.inputs[1].default_value = -1.0 / float(shot.get("mist_height", 3.0))
+    fall = nodes.new("ShaderNodeMath")
+    fall.operation = 'EXPONENT'
+    links.new(scaled.outputs[0], fall.inputs[0])
+    # banks: flat noise in plan, a few hundred metres across
+    flat = nodes.new("ShaderNodeMapping")
+    flat.inputs["Scale"].default_value = (1.0, 1.6, 0.0)
+    links.new(coords.outputs["Object"], flat.inputs["Vector"])
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 0.0035
+    noise.inputs["Detail"].default_value = 4.0
+    noise.inputs["Roughness"].default_value = 0.55
+    links.new(flat.outputs["Vector"], noise.inputs["Vector"])
+    banks = nodes.new("ShaderNodeMapRange")
+    banks.inputs["From Min"].default_value = 0.32
+    banks.inputs["From Max"].default_value = 0.68
+    banks.inputs["To Min"].default_value = 0.25
+    banks.inputs["To Max"].default_value = 1.75
+    links.new(noise.outputs["Fac"], banks.inputs["Value"])
+    a = nodes.new("ShaderNodeMath")
+    a.operation = 'MULTIPLY'
+    links.new(fall.outputs[0], a.inputs[0])
+    links.new(banks.outputs["Result"], a.inputs[1])
+    b = nodes.new("ShaderNodeMath")
+    b.operation = 'MULTIPLY'
+    links.new(a.outputs[0], b.inputs[0])
+    b.inputs[1].default_value = float(shot.mist)
+    links.new(b.outputs[0], scatter.inputs["Density"])
+    links.new(scatter.outputs[0], out.inputs["Volume"])
+    mesh.materials.append(material)
+    obj = lib.add("hb_mist", mesh, coll)
+    obj.display_type = 'WIRE'
+    return obj
