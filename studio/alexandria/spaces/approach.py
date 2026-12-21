@@ -198,7 +198,9 @@ def porch(ctx, coll, at):
 
     column = orders.column_mesh(col, "ionic", detail)
     for k, x in enumerate(porch_axes()):
-        lib.add(f"porch_column_{k}", column, coll, loc=(x, y0, 0.0))
+        # the two front corners carry Greek angle capitals (ax-orders, #34)
+        mesh = orders.corner_column_mesh(col, detail, 1 if x > 0 else -1) if abs(abs(x) - corner) < 0.01 else column
+        lib.add(f"porch_column_{k}", mesh, coll, loc=(x, y0, 0.0))
     returns = []
     y = y0 + p.return_bay
     while y < wall - 3.0:
@@ -206,7 +208,8 @@ def porch(ctx, coll, at):
         y += p.return_bay
     for s, tag in ((-1, "L"), (1, "R")):
         for i, y in enumerate(returns):
-            lib.add(f"porch_return_{tag}{i}", column, coll, loc=(s * corner, y, 0.0))
+            # their entablature runs along Y, so their volutes face out to the flank
+            lib.add(f"porch_return_{tag}{i}", column, coll, loc=(s * corner, y, 0.0), rot=(0.0, 0.0, math.pi / 2))
 
     # front and side entablatures meet in mitred corners: each run is drawn past the corner
     # to the outer edge of the cornice and cut on the diagonal through the corner axis, so
@@ -530,7 +533,7 @@ def forecourt(ctx, coll, at):
     # columns; the run starts at the hall and the odd end bay falls behind the S2 camera
     n = int((y_s - y_n) / court.bay)
     ys = [y_s - (k + 0.5) * court.bay for k in range(n)]
-    doric = orders.column_mesh(col, "doric", detail)
+    doric = [orders.column_variant_mesh(col, "doric", detail, v) for v in range(1, 7)]
     w = col.upper_diameter * 1.1
     # the kit spaces its triglyphs evenly over a run, so the run over the columns is a whole
     # number of bays long and a short filler closes the odd end at the north wall
@@ -538,9 +541,9 @@ def forecourt(ctx, coll, at):
     rest = (y_s - y_n) - n * court.bay
     filler = (orders.entablature_mesh(rest, court.entablature, width=w, style="doric", detail=detail)
               if rest > 0.05 else None)
-    for tag, x in (("L", -axis), ("R", axis), ("O", -half)):
+    for row, (tag, x) in enumerate((("L", -axis), ("R", axis), ("O", -half))):
         for k, y in enumerate(ys):
-            lib.add(f"court_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
+            lib.add(f"court_column_{tag}{k:02d}", doric[orders.variant_of(k, row) - 1], coll, loc=(x, y, z_sty))
         lib.add(f"court_entablature_{tag}", run_ent, coll, loc=(x, y_s, z_sty + col.height), rot=(0.0, 0.0, math.pi))
         if filler is not None:
             lib.add(f"court_entablature_{tag}_end", filler, coll, loc=(x, y_n, z_sty + col.height))
@@ -799,15 +802,15 @@ def walk(ctx, coll, at):
     w = col.upper_diameter * 1.1
     rng = random.Random(ctx.seed * 17 + 9)
 
-    doric = orders.column_mesh(col, "doric", detail)
+    doric = [orders.column_variant_mesh(col, "doric", detail, v) for v in range(1, 7)]
     n = round(W.length / W.bay)
     ys = [y_n + (k + 0.5) * W.bay for k in range(n)]
     run_ent = orders.entablature_mesh(W.length, e, width=w, style="doric", detail=detail)
     cornice, ent_h = reach(run_ent, e, w)
     eave = z_sty + col.height + ent_h
-    for tag, x in (("L", -ax), ("R", ax), ("O", -east)):
+    for row, (tag, x) in enumerate((("L", -ax), ("R", ax), ("O", -east))):
         for k, y in enumerate(ys):
-            lib.add(f"walk_column_{tag}{k:02d}", doric, coll, loc=(x, y, z_sty))
+            lib.add(f"walk_column_{tag}{k:02d}", doric[orders.variant_of(k, row) - 1], coll, loc=(x, y, z_sty))
         lib.add(f"walk_entablature_{tag}", run_ent, coll, loc=(x, y_n, z_sty + col.height))
 
     # paving: the open middle falls to a central drain; the stoas are a step up
