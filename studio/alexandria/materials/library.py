@@ -10,6 +10,7 @@ white marble 0.50-0.60, limestone 0.28-0.38, honed paving 0.20-0.28, alabaster 0
 cedar 0.08-0.14, dark wood 0.05-0.10, papyrus 0.30-0.42, linen 0.45-0.55, grey granite and
 basalt 0.06-0.12. Nothing in the hall above 0.65.
 """
+import os
 from statistics import NormalDist
 
 from ..config import D
@@ -146,7 +147,19 @@ def build(material, name, colour, roughness, metallic, scans_allowed=True):
     spec.update(RECIPES.get(name, dict(target=colour, rough=roughness, metallic=metallic)))
     if not scans_allowed:
         spec["asset"] = None
+    off = switched_off()
+    if "nogrime" in off:
+        spec.update(grime=0.0, dust=0.0, floor_grime=0.0, stains=0.0)
+    if "nobump" in off:
+        spec.update(relief=0.0, normal=0.0, tooling=0.0, bevel=None)
+    if "nosss" in off:
+        spec.update(sss=0.0)
     return layered(g, spec)
+
+
+def switched_off():
+    """Material layers turned off for a render A/B test (see abtest.py): AX_MAT_TEST=nogrime,nobump"""
+    return set(os.environ.get("AX_MAT_TEST", "").split(","))
 
 
 def simple(g, colour, roughness, metallic):
@@ -431,7 +444,8 @@ def bronze(g, name, colour, roughness):
     # The oxide is a thin film: still metal, but a dark brown one (as reflectance).
     oxide = g.vlerp((0.055, 0.036, 0.022), (0.12, 0.08, 0.048), g.noise(vec, 7.0, detail=4.0))
     green = g.vlerp((0.05, 0.08, 0.06), (0.12, 0.22, 0.17), g.noise(vec, 9.0, detail=3.0))
-    occl = g.smooth(0.05, 0.7, g.sub(1.0, g.ao(0.3)))
+    off = switched_off()
+    occl = 0.0 if "nogrime" in off else g.smooth(0.05, 0.7, g.sub(1.0, g.ao(0.3)))
     up = g.smooth(0.5, 0.95, g.split(g.normal())[2])
     # Dark oxide over most of it; bright metal only on arrises and raised parts that hands,
     # cloths and keys rub. Convex edges: occlusion seen from inside the metal, within 1.2 cm.
@@ -450,7 +464,8 @@ def bronze(g, name, colour, roughness):
     g.set(bsdf, "Base Color", base)
     g.set(bsdf, "Roughness", rough)
     g.set(bsdf, "Metallic", g.sub(1.0, patina))
-    g.set(bsdf, "Normal", g.bump(g.noise(vec, 30.0, detail=4.0), 0.0003, g.bevel(0.002)))
+    if "nobump" not in off:
+        g.set(bsdf, "Normal", g.bump(g.noise(vec, 30.0, detail=4.0), 0.0003, g.bevel(0.002)))
     g.output(bsdf.outputs[0])
     return bsdf
 
@@ -472,8 +487,9 @@ def papyrus(g, name, colour, roughness):
     base = g.vscale(target, g.mul(g.mul(fibre, shade), blotch))
     base = g.vmul(base, g.vlerp((1.06, 1.0, 0.85), (0.98, 1.0, 1.04), hue))
     base = g.vlerp(base, g.vmul(base, (0.6, 0.6, 0.75)), old)          # darker and greyer
-    occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
-    base = g.vscale(base, g.madd(occl, -0.5, 1.0))
+    if "nogrime" not in switched_off():
+        occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
+        base = g.vscale(base, g.madd(occl, -0.5, 1.0))
     bsdf = g.node("ShaderNodeBsdfPrincipled")
     g.set(bsdf, "Base Color", base)
     g.set(bsdf, "Roughness", 0.86 if aged else 0.8)
