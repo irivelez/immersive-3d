@@ -18,6 +18,7 @@ import surfaces
 import tiles
 from geometry import adapt, clean
 from source_id import object_random
+from compact import gltf_precision
 from partition import split
 from sun import write_sky
 from colour import write_look
@@ -140,7 +141,7 @@ def geometry():
 
 def prepare(page, size, margin, library):
     vertices, faces, normals, weights, indices, slots, tags = page
-    coords, stats = atlas.unwrap(vertices, faces, weights, size, margin)
+    coords, stats = atlas.unwrap(vertices, faces, weights, size, margin, snap=True)
     print("[bay] atlas", stats, flush=True)
     mesh = bpy.data.meshes.new("Hall")
     mesh.from_pydata(vertices, [], faces)
@@ -264,16 +265,13 @@ def export(args, obj, suffix, proxies, originals):
     # Blender 5.2.6 hardcodes a 12-bit shared mantissa. At y=162 m this
     # collapses adjacent column vertices. Raise it only for this export.
     from io_scene_gltf2.io.exp import meshopt
-    bits = meshopt.EXP_FILTER_BITS
-    try:
-        meshopt.EXP_FILTER_BITS = 24
+    with gltf_precision(meshopt):
         bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True,
                                   export_yup=True, export_texcoords=True, export_normals=True,
                                   export_meshopt_compression_enable=True,
                                   export_meshopt_extension="EXT_meshopt_compression",
                                   export_materials='EXPORT', export_cameras=False, export_lights=False)
-    finally:
-        meshopt.EXP_FILTER_BITS = bits
+
     with path.open("rb") as file:
         header = file.read(20)
         doc = json.loads(file.read(int.from_bytes(header[12:16], 'little')))
@@ -300,6 +298,8 @@ def prepare_pages(args, geometry, library):
     if args.focus:
         cuts.update([args.focus - .5, args.focus + .5])
     if args.page_bays:
+        if args.focus and args.focus > 5:
+            cuts.add(4.5)  # a separate high-density page for the S5 foreground
         cuts.update(k - .5 for k in range(args.page_bays, hall.bays + 1, args.page_bays))
     cuts = [k * hall.bay for k in sorted(cuts)]
     sections = split(geometry, cuts, subdivisions=[(i + .5) * hall.bay for i in range(hall.bays)])
@@ -311,6 +311,8 @@ def prepare_pages(args, geometry, library):
         start, end = bounds[i:i+2]
         if args.focus and start < args.focus * hall.bay < end:
             size = args.focus_size
+        elif args.focus and args.focus > 5 and start == 0 and args.page_bays:
+            size = max(args.focus_size, 1536)
         elif cuts:
             # Keep the base linear density roughly constant for short pages.
             scale = math.sqrt((end - start) / hall.length)
