@@ -7,6 +7,7 @@ A first-person visit to an imagined Library of Alexandria. Enter the hall, stand
 - [Visiting the hall](docs/first-visit.md) covers walking, touch, the tour, the two encounters and their sources.
 - [Engineering and reproduction](docs/living-library.md) covers clocks, geometry, interactions, audio, checks and release files.
 - [Daylight and surfaces](docs/daylight-study.md) explains the lighting model, study controls and how to regenerate the static assets.
+- **The cinematic build in progress:** the [creative brief](docs/production/BRIEF.md), the [look bible](docs/production/m0/frames/README.md), and the [handoff](docs/production/HANDOFF.md) that lets any agent lead the work from a clean checkout, with its [GPU budget](docs/production/BUDGET.md).
 
 ## Work in the prepared checkout
 
