@@ -9,7 +9,8 @@
 #   NAME-preview.mp4  1280 x 536, under 20 MB
 #   NAME-strip.jpg    contact strip, two frames a segment
 # The sound is .scratch/film/sound/arrival-mix.wav (or .m4a), from ax-sound, cut to the same
-# span as the picture. Encoding only: nothing is rendered here.
+# span as the picture; SOUND=path picks another mix and SOUND=none leaves the sound out.
+# Encoding only: nothing is rendered here.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 project="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/.."
@@ -67,8 +68,16 @@ end = (last + 1) / fps
 fout = ($fade_out_end - $fade_out_start) if last + 1 == $total else 0.5
 print(f'fade=t=in:st=0:d={fin},fade=t=out:st={end - first / fps - fout:.4f}:d={fout}')")
 colour="scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
+mixes=("$film/sound/arrival-mix.wav" "$film/sound/arrival-mix.m4a")
+if [[ -n "${SOUND:-}" ]]; then
+  mixes=()
+  if [[ "$SOUND" != none ]]; then
+    [[ -f "$SOUND" ]] || { echo "no sound file $SOUND" >&2; exit 1; }
+    mixes=("$SOUND")
+  fi
+fi
 audio=()
-for candidate in "$film/sound/arrival-mix.wav" "$film/sound/arrival-mix.m4a"; do
+for candidate in ${mixes[@]+"${mixes[@]}"}; do
   if [[ -f "$candidate" ]]; then audio=(-ss "$start" -t "$duration" -i "$candidate"); break; fi
 done
 sound=(-an)
