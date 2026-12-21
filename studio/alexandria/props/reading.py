@@ -128,7 +128,7 @@ def _cushion_into(bm, a, b, z0, rng, fine=True):
     bm.faces.new(list(reversed(low)))
 
 
-def stool_mesh(seed, detail, cushion=None, wood="wood_oak"):
+def stool_mesh(seed, detail, cushion=None, timber="wood_oak"):
     """Diphros: four turned legs, a seat frame with a woven cord seat; sometimes a cushion."""
     rng = random.Random(seed)
     bm = bmesh.new()
@@ -170,7 +170,7 @@ def stool_mesh(seed, detail, cushion=None, wood="wood_oak"):
     if cushion:
         _cushion_into(bm, sw / 2 - 0.014, sd / 2 - 0.014, sh + 0.0005, rng, fine=detail > 0)
     mats = [0] * wood + [1] * (woven - wood) + [2] * (len(bm.faces) - woven)
-    names = [materials.get(wood), materials.get("rope")] + ([materials.get(cushion)] if cushion else [])
+    names = [materials.get(timber), materials.get("rope")] + ([materials.get(cushion)] if cushion else [])
     return _finish(bm, f"stool_{seed}", names, face_mats=mats)
 
 
@@ -466,7 +466,7 @@ class Kit:
         self.tables = [table_mesh(11, d), table_mesh(12, d), table_mesh(13, d, "wood_dark"),
                        table_mesh(14, d, "cedar")]
         self.stools = [stool_mesh(21, d), stool_mesh(22, d), stool_mesh(23, d, "wool_red"),
-                       stool_mesh(24, d, "wool_blue"), stool_mesh(25, d), stool_mesh(26, d, wood="wood_dark")]
+                       stool_mesh(24, d, "wool_blue"), stool_mesh(25, d), stool_mesh(26, d, timber="wood_dark")]
         self.klismos = klismos_mesh(d)
         self.lamp_stand = lamp_stand_mesh(d)
         self.lamp = oil_lamp_mesh(d)
