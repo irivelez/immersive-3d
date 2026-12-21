@@ -31,35 +31,36 @@
     "title": "The threshold",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
+    "haze": 0.0025, "haze_anisotropy": 0.6,
     "camera": { "pos": [0.6, -9.5, 1.6], "look_at": [0.2, 30.0, 1.6], "focal": 28.0, "shift_y": 0.15 },
     "white_balance": 8200,
-    "exposure_bias": -1.0
+    "exposure_bias": -0.5
   },
   "S5_reveal": {
     "title": "The reveal",
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
-    "haze_anisotropy": 0.35,
+    "haze": 0.0025, "haze_anisotropy": 0.6,
     "camera": { "pos": [1.4, 4.0, 1.6], "look_at": [1.4, 95.0, 1.6], "focal": 24.0, "shift_y": 0.13 },
+    "look": "AgX - Base Contrast",
     "white_balance": 8200,
-    "exposure_bias": -1.0
+    "exposure_bias": -1.5
   },
   "S6_looking_up": {
     "title": "Looking up",
     "modules": ["hall", "dressing"],
     "sun": "hall",
-    "haze": 0.0045,
+    "haze": 0.0025, "haze_anisotropy": 0.6,
     "camera": { "pos": [1.5, 58.0, 1.6], "look_at": [-4.5, 76.0, 30.0], "focal": 18.0 },
     "white_balance": 8200,
-    "exposure_bias": -0.65
+    "exposure_bias": -0.65,
+    "finish": { "glow": 0.02 }
   },
   "S7_stacks": {
     "title": "The stacks",
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
+    "haze": 0.0025, "haze_anisotropy": 0.6,
     "camera": { "pos": [11.2, 66.0, 1.6], "look_at": [15.8, 84.0, 3.2], "focal": 40.0, "fstop": 4.0 },
     "white_balance": 8200,
     "exposure_bias": 0.0
@@ -68,9 +69,9 @@
     "title": "The reading floor from the upper gallery",
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
+    "haze": 0.0025, "haze_anisotropy": 0.6,
     "camera": { "pos": [-14.9, 46.0, 15.8], "look_at": [5.0, 108.0, 1.5], "focal": 28.0 },
     "white_balance": 8200,
-    "exposure_bias": 0.0
+    "exposure_bias": -0.8
   }
 }
