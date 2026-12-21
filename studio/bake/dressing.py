@@ -212,7 +212,45 @@ def pack(out, models, sheet, cards, oak=None):
     return stats
 
 
-def write(out):
+def reading_set(name, station):
+    """The nearest pair of nave tables. See props.reading._table_set.
+
+    Nave tables alternate with clear bays. A station has one such bay next
+    to it. Do not expand shelf roll scatters or the rest of the reading floor.
+    """
+    if not station:
+        return False
+    kind, tag, *_ = name.split("_") + [""]
+    return (kind in ("table", "stool", "chair", "open", "stack")
+            and tag in (f"NL{station | 1:02d}", f"NR{station | 1:02d}"))
+
+
+def footprint(corners):
+    """Return the same walk barrier as an instance, in the viewer's XZ plane."""
+    x, y, z = zip(*corners)
+    if min(z) < .15 and max(z) > .25:
+        return dict(minX=min(x), maxX=max(x), minZ=-max(y), maxZ=-min(y))
+    return None
+
+
+def focal(station):
+    import bpy
+    from mathutils import Vector
+    coll = bpy.data.collections.get("dressing")
+    if not coll or not station:
+        return set(), []
+    selected = [obj for obj in coll.all_objects if not obj.hide_render and obj.type == 'MESH'
+                and reading_set(obj.name, station)]
+    obstacles = []
+    for obj in selected:
+        bounds = footprint(obj.matrix_world @ Vector(p) for p in obj.bound_box)
+        if bounds:
+            obstacles.append(bounds)
+    print(f"[bay] baking {len(selected)} reading objects with {len(obstacles)} floor bounds", flush=True)
+    return set(selected), obstacles
+
+
+def write(out, receivers=()):
     import bpy
     coll = bpy.data.collections.get("dressing")
     if not coll:
@@ -220,7 +258,7 @@ def write(out):
     linked = defaultdict(list)
     scatters = []
     for obj in coll.all_objects:
-        if obj.type != 'MESH' or obj.hide_render:
+        if obj.type != 'MESH' or obj.hide_render or obj in receivers:
             continue
         if obj.name in ("rolls_hi", "rolls_mid", "rolls_lo"):
             scatters.append(obj)

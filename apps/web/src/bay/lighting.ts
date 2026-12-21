@@ -6,6 +6,7 @@ import {
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
 import type { Page } from './stream'
+import type { Footprint } from './slide'
 import { readAsset } from './asset'
 import type { Reflection } from './reflection'
 import { loadGrain, grainBytes, type GrainKit } from './grain'
@@ -32,6 +33,7 @@ export interface Bake {
   }
   haze: { density: number, anisotropy: number, colour: XYZ }
   pages?: Page[]
+  reading?: { objects: number, obstacles: Footprint[] }
   assets: Record<string, Asset> & Record<'sky' | 'lut' | 'ambient' | 'visibility', Asset>
 }
 

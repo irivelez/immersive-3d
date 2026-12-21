@@ -49,6 +49,8 @@ def arguments():
     parser.add_argument("--focus-size", type=int, default=1024)
     parser.add_argument("--grain", action="store_true",
                         help="add the shared 512² studio mineral and wood detail texture")
+    parser.add_argument("--reading", action="store_true",
+                        help="bake both nearby reading tables, seats, open and stacked rolls")
     parser.add_argument("--fine-shafts", action="store_true",
                         help="use the studio's fine bevels and flute stops on the focal pair")
     parser.add_argument("--marble-size", type=int, default=0,
@@ -60,6 +62,8 @@ def arguments():
         parser.error("positive integer required for --page-bays")
     if min(args.size, args.focus_size) < 128 or args.samples < 1 or args.margin < 1:
         parser.error("positive samples, padding and size >= 128 required")
+    if args.reading and (not args.focus or args.only):
+        parser.error("reading furniture needs a dressed scene and a focus")
     if args.fine_shafts and (not args.focus or args.detail != 1):
         parser.error("fine shafts require a focus and the review kit")
     if args.marble_size and (not args.focus or not 512 <= args.marble_size <= 4096):
@@ -113,7 +117,7 @@ def density(points, normal, continuous):
     return 1.
 
 
-def geometry():
+def geometry(furniture=()):
     """Flatten evaluated architectural instances for independent GI chart addresses.
 
     Leave non-architecture in the Cycles scene as occluders and indirect sources.
@@ -123,6 +127,7 @@ def geometry():
     slots, sources, tags = {}, set(), []
     collections = [bpy.data.collections.get(key) for key in ("hall_shell", "hall_nave")]
     owners = {obj for coll in collections if coll for obj in coll.all_objects}
+    owners.update(furniture)
     depsgraph = bpy.context.evaluated_depsgraph_get()
     for inst in depsgraph.object_instances:
         obj = inst.object
@@ -153,8 +158,9 @@ def geometry():
             indices.append(slots.setdefault(material, len(slots)))
             normals.extend(tuple((normal_matrix @ corner_normals[i].vector).normalized())
                            for i in list(poly.loop_indices)[::order])
-            weights.append(density([vertices[i] for i in face], (normal_matrix @ poly.normal).normalized(),
-                                   poly.use_smooth))
+            # Bring the small, nearby reading surfaces above the chart floor.
+            weights.append(3. if source in furniture else density(
+                [vertices[i] for i in face], (normal_matrix @ poly.normal).normalized(), poly.use_smooth))
         sources.add(source)
     if not faces:
         raise ValueError("No architecture found. Check the hall modules' collection names.")
@@ -380,8 +386,11 @@ def main():
     sun = light.sun_of(shot)
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
     lut = write_look(sc, args.out)
+    furniture, obstacles = dressing.focal(args.focus if args.reading else None)
     with adapt(D.hall, args.focus, args.detail, fine_shafts=args.fine_shafts):
-        architecture, sources = geometry()
+        architecture, sources = geometry(furniture)
+    if not furniture <= sources:
+        raise ValueError("Some reading objects are missing from the receivers")
     architecture = clean(architecture)
     scans = surfaces.provenance(architecture[5])
     if not args.project:
@@ -400,7 +409,7 @@ def main():
             obj.hide_render = True
     files = {"lut": "agx.bin", "sky": "sky.exr", "ambient": "ambient.bin",
              "density": "density.bin", "visibility": "visibility.bin"}
-    props = dressing.write(args.out)
+    props = dressing.write(args.out, furniture)
     if props:
         files["dressing"] = "dressing.bin"
     for i, (obj, page) in enumerate(receivers):
@@ -434,6 +443,7 @@ def main():
                  "colour": shot.get("haze_colour", [.93, .90, .85])},
         "detail": args.detail, "fineShafts": args.fine_shafts, "samples": args.samples, "denoised": not args.raw,
         "pages": [page for _, page in receivers],
+        "reading": {"objects": len(furniture), "obstacles": obstacles},
         "assets": {key: asset(args.out / name) for key, name in files.items()},
     }
     for key, record in manifest["assets"].items():

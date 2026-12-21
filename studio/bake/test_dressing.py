@@ -9,10 +9,21 @@ from unittest.mock import patch
 
 import numpy as np
 
-from studio.bake.dressing import _grain, _prototype, pack
+from studio.bake.dressing import _grain, _prototype, footprint, pack, reading_set
 
 
 class DressingTest(unittest.TestCase):
+    def test_focal_reading_objects_and_barriers(self):
+        for name in ("table_NL15", "chair_NR15_02", "stool_NL15_-11", "open_NR15_0", "stack_NR15_020"):
+            self.assertTrue(reading_set(name, 15))
+            self.assertTrue(reading_set(name, 14))
+        for name in ("table_NR17", "table_L15", "rolls_hi", "table_NL150", "lamp_NL15", "dropped_b"):
+            self.assertFalse(reading_set(name, 15))
+        self.assertFalse(reading_set("table_NL15", None))
+        self.assertEqual(footprint([(5., 81., 0.), (6., 84., .75)]),
+                         dict(minX=5., maxX=6., minZ=-84., maxZ=-81.))
+        self.assertIsNone(footprint([(5., 81., .75), (6., 84., .8)]))
+
     def test_only_oak_faces_get_grain_even_with_matching_swatch(self):
         vertex = SimpleNamespace(co=(0., 0., 0.))
         normal = SimpleNamespace(vector=(0., 0., 1.))
