@@ -746,9 +746,9 @@ def make_props(fid, arm, spec):
                 off = side * (0.04 * (j % 3 - 1)) + Vector((0, 0, -0.045 - 0.04 * (j // 3)))
                 cylinder(bm, base + off - axis * 0.05, axis, 0.027, 0.27)
             made.append(prop_object(f"{fid}_rolls", bm, material("papyrus")))
-        elif kind == "stool":  # a plain four-legged stool (diphros) under the sitter
+        elif kind in ("stool", "stool_collider"):  # a plain four-legged stool (diphros) under the sitter
             pelvis = bone_world(arm, "pelvis")
-            cx, cy, top = pelvis.x, pelvis.y + 0.03, 0.44
+            cx, cy, top = pelvis.x, pelvis.y + 0.03, (0.45 if kind == "stool_collider" else 0.44)
             box = lambda x0, x1, y0, y1, z0, z1: bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(
                 Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), None, Vector((x1 - x0, y1 - y0, z1 - z0))))
             box(cx - 0.22, cx + 0.22, cy - 0.19, cy + 0.19, top - 0.035, top)
@@ -758,6 +758,9 @@ def make_props(fid, arm, spec):
                     box(x - 0.018, x + 0.018, y - 0.018, y + 0.018, 0.0, top - 0.035)
                 box(cx + sx * 0.18 - 0.012, cx + sx * 0.18 + 0.012, cy - 0.15, cy + 0.15, 0.12, 0.145)
             made.append(prop_object(f"{fid}_stool", bm, material("wood_oak")))
+            if kind == "stool_collider":   # the scene has the props team's stool: cloth only
+                made[-1]["collider_only"] = True
+                made[-1]["seat"] = (cx, cy)
         elif kind == "chest":  # a low chest for rolls in front of the kneeler, lid open
             cx, cy = 0.0, -0.62
             bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(
@@ -769,8 +772,15 @@ def make_props(fid, arm, spec):
             g = bone_world(arm, "middle_01_r")
             cylinder(bm, Vector((g.x, g.y, 0.0)), Vector((0, 0, 1)), 0.016, 1.86, 10)
             made.append(prop_object(f"{fid}_staff", bm, material("wood_dark")))
+        elif kind == "table_collider":  # the near end of a reading table, 0.22 m from the seat
+            pelvis = bone_world(arm, "pelvis")
+            edge = pelvis.y + 0.03 - 0.22
+            bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(
+                Vector((pelvis.x, edge - 0.45, 0.72)), None, Vector((1.6, 0.9, 0.04))))
+            made.append(prop_object(f"{fid}_table", bm, material("wood_oak")))
+            made[-1]["collider_only"] = True
         elif kind == "roll_on_table":  # an open roll held flat on a table 0.74 m high
-            top, yc = 0.74, -0.56
+            top, yc = 0.74, spec.get("roll_y", -0.56)
             for x in (-0.17, 0.17):
                 cylinder(bm, Vector((x, yc - 0.135, top + 0.024)), Vector((0, 1, 0)), 0.024, 0.27, 12)
             sheet = [bm.verts.new((x, y, top + 0.002)) for y in (yc - 0.12, yc + 0.12) for x in (-0.17, 0.17)]
@@ -810,9 +820,10 @@ def build_figure(fid, spec, rng):
     rc = [c.copy() for c in rc]
     body_z = [c.z for c, b in zip(rc, rb) if b]
     rest_height = max(body_z) - min(body_z)
+    height = spec.get("height") or rest_height   # None: keep the generated height (no scaling)
     pose_spec = spec["pose"]
     if spec.get("climb"):  # rungs and rails are fixed in metres: aim where the scaled figure lands
-        k = spec["height"] / rest_height
+        k = height / rest_height
         pose_spec = dict(pose_spec, ik={b: tuple(c / k for c in t[:3]) for b, t in pose_spec["ik"].items()})
     helpers = pose(arm, pose_spec, rest)
     update()
@@ -841,7 +852,7 @@ def build_figure(fid, spec, rng):
     props = make_props(fid, arm, spec)
     for prop in props:  # held things collide with the cloth and cut holes where they pass through
         collider(prop, 0.003)
-    prop_points = [p for prop in props for p in dense_points(prop)]
+    prop_points = [p for prop in props if not prop.get("collider_only") for p in dense_points(prop)]
     bones_now = {b.name: (arm.matrix_world @ arm.pose.bones[b.name].head, arm.matrix_world @ arm.pose.bones[b.name].tail)
                  for b in arm.data.bones}
     report = {}
@@ -876,7 +887,8 @@ def build_figure(fid, spec, rng):
         worn += [obj.matrix_world @ v.co for v in obj.data.vertices]
     if spec.get("hair") == "loose":
         parts.append(hair_fall(fid, coords, is_body, worn, bones_now))
-    parts += props
+    seat = next((tuple(p["seat"]) for p in props if "seat" in p), None)
+    parts += [p for p in props if not p.get("collider_only")]
     hide = spec.get("hidden_below_belt") or cull
     if hide:  # drop body faces that the garment hides (legs and hips between hem and belt)
         lo_z, hi_z = hide
@@ -914,19 +926,21 @@ def build_figure(fid, spec, rng):
     idx = [0] * len(mesh.polygons)
     mesh.polygons.foreach_get("material_index", idx)
     mesh.polygons.foreach_set("material_index", [index_map[i] for i in idx])
-    scale = spec["height"] / rest_height
+    scale = height / rest_height
     mesh.transform(Matrix.Scale(scale, 4))
     mesh.update()
     fig = bpy.data.objects.new(f"fig_{fid}", mesh)
     fig["skin_tone"] = list(spec["skin"])
     fig["hair_tone"] = list(spec.get("hair_tone", (1.0, 1.0, 1.0)))
-    fig["height"] = spec["height"]
+    fig["height"] = round(height, 3)
     fig["note"] = spec.get("note", "")
     for key in ("climb", "table"):
         if spec.get(key):
             fig[key] = True
+    if seat:   # where the stool's centre is, scaled with the figure: cast.py puts it on a stool
+        fig["seat"] = [seat[0] * scale, seat[1] * scale]
     # clean up the working objects
-    for obj in parts + helpers + [floor_obj]:
+    for obj in parts + helpers + [floor_obj] + [p for p in props if p.get("collider_only")]:
         bpy.data.objects.remove(obj, do_unlink=True)
     for child in list(arm.children):
         bpy.data.objects.remove(child, do_unlink=True)
@@ -995,6 +1009,30 @@ def studio_table():
     return mesh
 
 
+def studio_seat(seat):
+    """A stool (0.45 m) under a seated figure's seat and a reading table across in front of it."""
+    sx, sy = seat
+    bm = bmesh.new()
+
+    def box(x0, x1, y0, y1, z0, z1):
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.LocRotScale(
+            Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), None, Vector((x1 - x0, y1 - y0, z1 - z0))))
+    box(sx - 0.23, sx + 0.23, sy - 0.19, sy + 0.19, 0.415, 0.45)
+    for dx in (-0.2, 0.17):
+        for dy in (-0.16, 0.13):
+            box(sx + dx, sx + dx + 0.03, sy + dy, sy + dy + 0.03, 0.0, 0.415)
+    edge = sy - 0.22
+    box(sx - 1.2, sx + 1.2, edge - 0.9, edge, 0.70, 0.74)
+    for dx in (-1.15, 1.10):
+        for dy in (-0.85, -0.05):
+            box(sx + dx, sx + dx + 0.045, edge + dy, edge + dy + 0.045, 0.0, 0.70)
+    mesh = bpy.data.meshes.new("studio_seat")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(material("wood_oak"))
+    return mesh
+
+
 def studio_render(fig, path):
     """Three views of one figure: three-quarter front, three-quarter back, profile."""
     scene = bpy.context.scene
@@ -1019,7 +1057,8 @@ def studio_render(fig, path):
         log("close render with flat materials:", repr(error))
         studio_mats = {}
     lift = 0.58 if fig.get("climb") else 0.0   # climbers stand two rungs up a studio ladder
-    ladder = studio_ladder(lift) if lift else (studio_table() if fig.get("table") else None)
+    ladder = (studio_ladder(lift) if lift else studio_table() if fig.get("table")
+              else studio_seat(tuple(fig["seat"])) if fig.get("seat") else None)
     for j, heading in enumerate((-30.0, 150.0, 90.0)):
         inst = bpy.data.objects.new(f"view{j}", fig.data)
         inst.location = ((j - 1) * 1.6, 0, lift)

@@ -212,6 +212,29 @@ CAST = {
         "props": ["stool", "roll_open"],
         "note": "Old scholar seated on a stool, reading; long chiton, ochre himation over the knees.",
     },
+    # Seated on one of the props team's stools (0.45 m) at a reading table, hands on the open
+    # roll the props team lays in front of most seats. The stool and the table are colliders
+    # for the cloth only: cast.py sits him on a real stool (the seat is stored on the figure),
+    # facing its table.
+    "sitter": {
+        "cull": False,
+        "macro": man(48, 0.45, 0.55, 0.5, (0.65, 0.2, 0.15)),
+        # height None: not scaled, so the stool, the table and the roll stay at the props
+        # team's heights (0.45 and 0.74 m) and the crowd can seat him on any of their stools
+        "height": None, "skin": SKIN["greek"], "hair": "cap", "hair_tone": HAIR["greying"],
+        "pose": {
+            "pelvis": (0.0, 0.06, -0.335),
+            "rot": [("spine_01", 'X', 7.0), ("spine_02", 'X', 7.0), ("spine_03", 'X', 4.0),
+                    ("neck_01", 'X', 10.0), ("head", 'X', 13.0)],
+            "ik": {"calf_l": (0.12, -0.30, 0.069), "calf_r": (-0.13, -0.27, 0.069),
+                   "lowerarm_l": (0.17, -0.40, 0.81), "lowerarm_r": (-0.18, -0.39, 0.81)},
+        },
+        "dress": [("chiton", {"long": True}), ("himation", {"material": "wool_blue", "below_knee": -0.05,
+                                                             "drape": "hips"})],
+        "props": ["stool_collider", "table_collider"],
+        "note": "Scholar seated at a reading table over an open roll; long chiton, blue himation "
+                "over the knees.",
+    },
     # Kneeling at a low chest, taking out a roll.
     "kneeler": {
         "cull": False,
