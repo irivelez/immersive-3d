@@ -835,35 +835,40 @@ def far_opening(ctx, coll, g):
                -span, span, "marble_white")
     lib.add("far_frame", part.mesh(), coll)
 
-    # the grille, set near the outer face at the back of the reveal: a dark bronze lattice of
-    # square cells, ten across, each with a lozenge linking the midpoints of its sides, so the
-    # far window reads as a pattern of light (about 40% open). The bars are heavy enough (2 px
-    # in S5 at 1920) not to dissolve in the haze. Analogy: Roman bronze transennae.
+    # the grille, set near the outer face at the back of the reveal: a bronze lattice held in a
+    # heavy frame of posts and rails that divides the opening into three bays and four tiers, as
+    # the Pantheon's bronze door grille is divided. Every panel is square-ish cells with a lozenge
+    # linking the midpoints of their sides, about 20 % open. From the door, 160 m away, the cells
+    # blur into one light; the 0.5 m posts and rails (7 px in S5 at 1920) still read, so the far
+    # window reads as a framed grille, not a lit screen. Analogy: Roman bronze transennae.
     grille = Part("far_grille")
     metal = "bronze_patina"
     w, z0, z1 = rv.xg, rv.z0g, rv.z1g
     y0, y1 = g.L + g.t - 0.45, g.L + g.t - 0.18
-    border, bar, thin = 0.38, 0.26, 0.10
-    cols = 10
-    rows = max(1, round((z1 - z0 - 2 * border) / ((2 * w - 2 * border) / cols)))
+    border, heavy, bar, thin = 0.40, 0.50, 0.22, 0.09
+    cols, rows, bays, tiers = 12, 24, 3, 4
     xs = [-w + border + i * (2 * w - 2 * border) / cols for i in range(cols + 1)]
     zs = [z0 + border + i * (z1 - z0 - 2 * border) / rows for i in range(rows + 1)]
-    # the border frame, then the grid bars (the outermost grid lines lie on the border)
-    grille.box(-w, w, y0 - 0.04, y1, z0, z0 + border, metal)
-    grille.box(-w, w, y0 - 0.04, y1, z1 - border, z1, metal)
-    grille.box(-w, -w + border, y0 - 0.04, y1, z0 + border, z1 - border, metal)
-    grille.box(w - border, w, y0 - 0.04, y1, z0 + border, z1 - border, metal)
-    for x in xs[1:-1]:
-        grille.box(x - bar / 2, x + bar / 2, y0, y1, z0 + border, z1 - border, metal)
-    for z in zs[1:-1]:
-        grille.box(-w + border, w - border, y0, y1, z - bar / 2, z + bar / 2, metal)
+
+    def half(i, n, parts):                    # half the width of grid line i (the outermost lie on the border)
+        return 0.0 if i in (0, n) else heavy / 2 if i % (n // parts) == 0 else bar / 2
+
+    # the border frame, then the grid bars; the posts and rails stand 0.1 m proud of the lattice
+    grille.box(-w, w, y0 - 0.10, y1, z0, z0 + border, metal)
+    grille.box(-w, w, y0 - 0.10, y1, z1 - border, z1, metal)
+    grille.box(-w, -w + border, y0 - 0.10, y1, z0 + border, z1 - border, metal)
+    grille.box(w - border, w, y0 - 0.10, y1, z0 + border, z1 - border, metal)
+    for i in range(1, cols):
+        h = half(i, cols, bays)
+        grille.box(xs[i] - h, xs[i] + h, y0 - (0.10 if h > bar else 0.0), y1, z0 + border, z1 - border, metal)
+    for i in range(1, rows):
+        h = half(i, rows, tiers)
+        grille.box(-w + border, w - border, y0 - (0.10 if h > bar else 0.0), y1, zs[i] - h, zs[i] + h, metal)
     ym = (y0 + y1) / 2
     for c in range(cols):
-        a0 = xs[c] + (bar / 2 if c else 0.0)
-        a1 = xs[c + 1] - (bar / 2 if c < cols - 1 else 0.0)
+        a0, a1 = xs[c] + half(c, cols, bays), xs[c + 1] - half(c + 1, cols, bays)
         for r in range(rows):
-            b0 = zs[r] + (bar / 2 if r else 0.0)
-            b1 = zs[r + 1] - (bar / 2 if r < rows - 1 else 0.0)
+            b0, b1 = zs[r] + half(r, rows, tiers), zs[r + 1] - half(r + 1, rows, tiers)
             ac, bc = (a0 + a1) / 2, (b0 + b1) / 2
             mids = [(ac, b0), (a1, bc), (ac, b1), (a0, bc)]
             for k in range(4):
