@@ -17,6 +17,7 @@ import math
 import random
 
 import bmesh
+import bpy
 from mathutils import Matrix, Vector
 
 from .. import lib, materials
@@ -164,6 +165,33 @@ def _rope_material():
     return materials.get(name)
 
 
+def _sail_material():
+    """Linen against the light. At dawn a sail is often seen from its shaded side, and single
+    linen lets a quarter to a third of the light through, so a sail with the sun behind it
+    glows warm instead of reading as a dark board; the sewn bands and the brail lines, where
+    the cloth is doubled, stay darker. A variant of the library's linen (observation, not
+    evidence; the grid of bands and brails is on the ship graffiti of Delos)."""
+    material = bpy.data.materials.get("hb_sail_linen")
+    if material is not None:
+        return material
+    base = materials.get("linen")
+    out, surface = harbour_weather._surface(base)
+    if out is None:
+        return base
+    material = base.copy()
+    material.name = "hb_sail_linen"
+    out, surface = harbour_weather._surface(material)
+    g = harbour_weather._Into(material)
+    x, y, z = g.split(g.obj())
+    seam = g.math('MAXIMUM', g.smooth(0.12, 0.04, g.edge(z, 1.1)), g.smooth(0.12, 0.04, g.edge(y, 1.6)))
+    blot = g.noise(g.obj(), 0.4, detail=2.0)
+    through = g.mul(g.madd(seam, -0.6, 1.0), g.madd(blot, 0.2, 0.28))
+    glow = g.node("ShaderNodeBsdfTranslucent")
+    g.set(glow, "Color", (0.92, 0.78, 0.55))
+    g.links.new(harbour_weather._mix(g, surface, glow.outputs[0], through), out.inputs["Surface"])
+    return material
+
+
 def _wake(name, length, beam, fullness, height, detail, oars=None):
     """Foam a hull under way throws up: the bow wave standing against each bow and spreading
     aft on the water, the broken water of the wake astern, and with `oars` (a list of blade
@@ -243,7 +271,7 @@ def merchantman(detail, length=24.0, under_sail=False, name="hb_merchant"):
     _tube(spars, [(0.6, 0.0, deck + 3.8), (mast_x, 0.0, deck + mast_h - 0.2)], 0.035, 4)
     meshes = (hull, gear.mesh(f"{name}_gear", materials.get("wood_oak")),
               spars.mesh(f"{name}_spars", materials.get("wood_dark")),
-              sail.mesh(f"{name}_sail", materials.get("linen")))
+              sail.mesh(f"{name}_sail", _sail_material() if under_sail else materials.get("linen")))
     if under_sail:
         meshes += (_wake(name, length, beam, 0.55, 0.3, detail),)
     return meshes
@@ -316,7 +344,7 @@ def boat(detail, length=7.0, name="hb_boat", sail=False, oars=False):
                 return (mx + 0.18 + belly, u, deck + 4.8 + (1.2 - 4.8) * v)
             cloth.quad(p(r, c), p(r, c + 1), p(r + 1, c + 1), p(r + 1, c))
     return (hull, spars.mesh(f"{name}_spars", materials.get("wood_dark")),
-            cloth.mesh(f"{name}_sail", materials.get("linen")), _wake(name, length, 2.2, 0.6, 0.15, detail))
+            cloth.mesh(f"{name}_sail", _sail_material()), _wake(name, length, 2.2, 0.6, 0.15, detail))
 
 
 def _place(prefix, meshes, coll, loc, heading, sea):
