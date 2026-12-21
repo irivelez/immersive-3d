@@ -425,6 +425,8 @@ def podium(ctx, coll, at):
                 # nosings are rounded off far more than those at the ends
                 worn = (1.0 - min(1.0, abs(x + xb) / 2 / half)) ** 2 * rng.uniform(0.6, 1.0)
                 dz -= 0.004 * worn
+                if j == 0:
+                    dz = max(dz, 0.0)        # the stylobate course carries the column plinths
                 r = c + 0.02 * worn
                 shape = [(yb, z), (yf - nose + r, z), (yf - nose + 0.3 * r, z - 0.3 * r), (yf - nose, z - r),
                          (yf - nose, z - 0.035), (yf, z - 0.05), (yf, z - rise - 0.08), (yb, z - rise - 0.08)]
@@ -697,7 +699,7 @@ def exedra(b, cx, cy, g, detail, radius=4.2):
 
 def silt(b, x0, x1, y0, y1, top, rng, step=0.08):
     """Sediment in a channel: a lumpy bed of damp earth, a little lower in the middle,
-    with drifts of sand where a slow noise rises above a threshold."""
+    with low drifts of blown sand, most of them against one side, where a slow noise rises."""
     nx = 6
     ny = max(1, int((y1 - y0) / step))
     lattice = 0.35
@@ -728,21 +730,54 @@ def silt(b, x0, x1, y0, y1, top, rng, step=0.08):
             z = top - trough + 0.006 * noise(lump, y - y0, lattice, across) + rng.uniform(-0.0015, 0.0015)
             row.append(b.verts([(x, y, z)])[0])
         grid.append(row)
-    b.block()
+    b.block().use("earth")
     for j in range(ny):
-        v = (ys[j] + ys[j + 1]) / 2 - y0
         for i in range(nx):
-            # ragged drifts: a slow noise along the channel, broken up by the lumps
-            sandy = noise(drift, v, lattice * 4, None) + 0.22 * noise(lump, v, lattice, (i + 0.5) / nx) > 0.66
-            b.use("sand" if sandy else "earth")
             b.face((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
-    b.use("earth")
     # close the bed's ends and sides down into the channel
     for i in range(nx):
         for row, z in ((grid[0], ys[0]), (grid[-1], ys[-1])):
             a, c = row[i], row[i + 1]
             low = b.verts([(a.co.x, z, top - 0.04), (c.co.x, z, top - 0.04)])
             b.face((a, c, low[1], low[0]))
+
+    def bed(x, y):
+        across = min(1.0, max(0.0, (x - x0) / (x1 - x0)))
+        return top - 0.008 * (1.0 - (2 * across - 1) ** 2) + 0.006 * noise(lump, y - y0, lattice, across)
+
+    # drifts of blown sand: low ragged lenses that rise out of the bed, so where the bed is
+    # higher it swallows their edge; most lie against one side of the channel
+    b.use("sand")
+    inner, n = x1 - x0 - 0.04, 16
+    y = y0 + rng.uniform(0.5, 2.0)
+    while y < y1 - 1.2:
+        a_ = rng.uniform(0.25, 0.85)
+        if noise(drift, y - y0, lattice * 4, None) > 0.35 and y + 2 * a_ < y1:
+            half_w = rng.uniform(0.25, 0.45) * inner / 2
+            side = rng.choice((-1, 1)) if rng.random() < 0.75 else 0
+            xc = (x0 + x1) / 2 + side * (inner / 2 - half_w)
+            yc = y + a_
+            peak = rng.uniform(0.004, 0.009)
+            ph = [rng.uniform(0, 2 * math.pi) for _ in range(2)]
+            ring_o, ring_i = [], []
+            for k in range(n):
+                t = 2 * math.pi * k / n
+                r = 1.0 + 0.16 * math.sin(3 * t + ph[0]) + 0.09 * math.sin(5 * t + ph[1])
+                for f, ring, lift in ((1.0, ring_o, -0.001), (0.55, ring_i, 0.6 * peak)):
+                    x = xc + half_w * r * f * math.cos(t)
+                    yy = yc + a_ * r * f * math.sin(t)
+                    ring.append((x, yy, bed(x, yy) + lift))
+            vo, vi = b.verts(ring_o), b.verts(ring_i)
+            c = b.verts([(xc, yc, bed(xc, yc) + peak)])[0]
+            b.block()
+            for k in range(n):
+                k1 = (k + 1) % n
+                b.face((vo[k], vo[k1], vi[k1], vi[k]))
+                b.face((vi[k], vi[k1], c))
+            y = yc + a_ + rng.uniform(0.6, 2.5)
+        else:
+            y += rng.uniform(0.8, 2.0)
+    b.use("earth")
     return b
 
 
