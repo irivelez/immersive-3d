@@ -1,34 +1,68 @@
-"""The nave elevation: the two colossal colonnades, their entablatures and the clerestory.
+"""The nave elevation: the two colossal colonnades, their antae and entablatures, and the
+clerestory wall above them with its splayed openings and bronze grilles.
 
-Blockout stub. Owner: the orders session.
+Owner: the orders session. Every number comes from D.hall (dimensions.json).
 """
+import math
+
+import bpy
+
 from .. import lib, materials
 from ..config import D
-from ..kit import orders
+from ..kit import orders, orders_geo as geo
+
+
+def _rot(k):
+    """Instance turn for column k: a quarter turn puts the volutes along the nave (+Y);
+    every few columns turn a further half (12 whole flutes) so the joints do not repeat."""
+    flip = ((k * 7 + 3) % 5) in (1, 3)
+    return math.pi / 2 + (math.pi if flip else 0.0)
 
 
 def build(ctx):
     hall = D.hall
     column = hall.column
-    clerestory = hall.clerestory
+    cl = hall.clerestory
     coll = lib.collection("hall_nave")
-    top = hall.ceiling.clear_height + hall.ceiling.beam_depth
-    half_pier = clerestory.pier_depth / 2
-    side_pier = (hall.bay - clerestory.opening_width) / 2
+    detail = ctx.detail
+    marble = materials.get("marble_white")
+    ashlar = materials.get("limestone_ashlar")
+    bronze = materials.get("bronze")
 
-    column_mesh = orders.column_mesh(column, "ionic", ctx.detail)
+    column_mesh = orders.column_mesh(column, "ionic", detail)
     entablature = orders.entablature_mesh(hall.length, hall.entablature,
-                                          width=column.upper_diameter * 1.05, detail=ctx.detail)
-    for side, x in (("L", -hall.nave_width / 2), ("R", hall.nave_width / 2)):
-        for k in range(1, hall.bays):
-            lib.add(f"column_{side}{k:02d}", column_mesh, coll, loc=(x, k * hall.bay, 0.0))
-        lib.add(f"entablature_{side}", entablature, coll, loc=(x, 0.0, column.height))
+                                          width=column.upper_diameter * 1.05, detail=detail)
 
-        wall = lib.Boxes()
-        wall.add(x - half_pier, x + half_pier, 0, hall.length, hall.entablature.top, clerestory.sill)
-        wall.add(x - half_pier, x + half_pier, 0, hall.length, clerestory.head, top)
-        for k in range(hall.bays + 1):  # a pier on every bay line; openings sit between columns
-            y0 = max(0.0, k * hall.bay - side_pier)
-            y1 = min(hall.length, k * hall.bay + side_pier)
-            wall.add(x - half_pier, x + half_pier, y0, y1, clerestory.sill, clerestory.head)
-        lib.add(f"clerestory_{side}", wall.mesh(f"clerestory_{side}", materials.get("limestone_ashlar")), coll)
+    # antae: pilasters where the rows meet the end walls (the shell builds the walls)
+    anta_key = f"AX_anta_d{detail}_{orders.VERSION}"
+    anta = bpy.data.meshes.get(anta_key)
+    if anta is None:
+        g = geo.anta(width=column.lower_diameter * 0.95, proj=0.75, embed=0.4,
+                     height=column.height, base_h=column.base_height, cap_h=0.70,
+                     r0=column.lower_diameter / 2, detail=detail)
+        anta = orders._mesh(anta_key, g, [marble], smooth_angle=30.0)
+
+    # the clerestory wall (one mesh, the right side turned 180 degrees) with its grilles
+    thick = cl.pier_depth
+    top = hall.ceiling.clear_height + hall.ceiling.beam_depth
+    splay = cl.reveal_splay
+    grille, open_fraction = geo.clerestory_grille(cl.opening_width, cl.head - cl.sill,
+                                                  member=0.12, rim=0.20, deep=0.12)
+    wall_geo = geo.clerestory_wall(hall.length, hall.bays, hall.bay, hall.entablature.top, top,
+                                   thick, cl.sill, cl.head, cl.opening_width, splay,
+                                   rebate=min(0.26, thick * 0.3), grille=grille)
+    wall = orders._mesh(f"AX_clerestory_d{detail}_{orders.VERSION}", wall_geo, [ashlar, bronze, marble],
+                        smooth_angle=None)
+    print(f"[hall_nave] grille open fraction {open_fraction:.2f}")
+
+    for side, s in (("L", -1.0), ("R", 1.0)):
+        x = s * hall.nave_width / 2
+        for k in range(1, hall.bays):
+            lib.add(f"column_{side}{k:02d}", column_mesh, coll, loc=(x, k * hall.bay, 0.0),
+                    rot=(0.0, 0.0, _rot(k + (0 if s < 0 else 13))))
+        lib.add(f"entablature_{side}", entablature, coll, loc=(x, 0.0, column.height))
+        lib.add(f"anta_{side}0", anta, coll, loc=(x, 0.0, 0.0))
+        lib.add(f"anta_{side}1", anta, coll, loc=(x, hall.length, 0.0), rot=(0.0, 0.0, math.pi))
+        # the nave face is at local +X: the left wall as built, the right wall turned
+        lib.add(f"clerestory_{side}", wall, coll, loc=(x, hall.length / 2, 0.0),
+                rot=(0.0, 0.0, 0.0 if s < 0 else math.pi))
