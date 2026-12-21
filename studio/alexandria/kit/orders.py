@@ -92,9 +92,11 @@ def column_mesh(spec, style="ionic", detail=0):
 # Weathered variants for long rows, so neighbouring columns are not clones: each has its own
 # drum steps and joint widths. An Ionic variant also has a plinth whose top arris is worn and
 # chipped in its own places and (at detail 2) fillet arrises worn rounder at the foot. A Doric
-# variant has drums of unequal height, each tagged so it takes its own tone, and its arrises
-# worn round, most at the foot. Variant 0 is column_mesh itself.
+# variant has drums of unequal height, the spec's count or one or two more (DORIC_DRUMS, so
+# that no two neighbours from variant_of share their count), each drum tagged so it takes its
+# own tone, and its arrises worn round, most at the foot. Variant 0 is column_mesh itself.
 VARIANTS = {1: (11, 0.55), 2: (23, 0.85), 3: (37, 0.40), 4: (53, 1.0), 5: (71, 0.70), 6: (89, 0.50)}
+DORIC_DRUMS = {1: 0, 2: 1, 3: 2, 4: 0, 5: 1, 6: 2}
 
 
 def column_variant_mesh(spec, style="ionic", detail=0, variant=0):
@@ -102,7 +104,8 @@ def column_variant_mesh(spec, style="ionic", detail=0, variant=0):
     At detail 0 every variant is the plain column."""
     if variant == 0 or detail == 0:
         return column_mesh(spec, style, detail)
-    seed, wear = VARIANTS[1 + (variant - 1) % len(VARIANTS)]
+    v = 1 + (variant - 1) % len(VARIANTS)
+    seed, wear = VARIANTS[v]
     key = f"AX_column_{style}_{spec.height:.2f}_{spec.lower_diameter:.2f}_d{detail}_w{variant}_{VERSION}"
     mesh = bpy.data.meshes.get(key)
     if mesh is not None:
@@ -115,7 +118,7 @@ def column_variant_mesh(spec, style="ionic", detail=0, variant=0):
                              seed=seed, wear=wear)
     else:
         g = geo.doric_column(spec.height, spec.lower_diameter, spec.upper_diameter,
-                             int(spec.get("flutes", 20)), int(spec.get("drums", 9)),
+                             int(spec.get("flutes", 20)), max(2, int(spec.get("drums", 9)) + DORIC_DRUMS[v]),
                              spec.capital_height, detail, seed=seed, wear=wear)
     mesh = _mesh(key, g, [materials.get("marble_white")])
     print(f"[orders] {key}: {g.triangles()} triangles")

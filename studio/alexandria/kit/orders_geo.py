@@ -230,12 +230,18 @@ def drum_joints(z0, z1, drums):
     return [z0 + (z1 - z0) * i / drums for i in range(1, drums)]
 
 
-def varied_joints(z0, z1, drums, rng, amount=0.07):
-    """Joint heights for drums of unequal height, as Greek drums were cut: each joint moves by
-    up to `amount` of a drum, so no drum is less than 86% of the mean. For weathered variants,
-    whose drums carry their own tone (face tags) instead of the material's equal spacing."""
-    h = (z1 - z0) / drums
-    return [z0 + h * (i + amount * (2.0 * rng.random() - 1.0)) for i in range(1, drums)]
+def varied_joints(z0, z1, drums, rng, spread=0.25):
+    """Joint heights for drums of unequal height, as Greek drums were cut to the quarry block:
+    each drum is drawn between 1 - spread and 1 + spread of the mean, then all are scaled to
+    fill the shaft. For weathered variants, whose drums carry their own tone (face tags)
+    instead of the material's equal spacing."""
+    w = [1.0 + spread * (2.0 * rng.random() - 1.0) for _ in range(drums)]
+    s = (z1 - z0) / sum(w)
+    joints, z = [], z0
+    for x in w[:-1]:
+        z += x * s
+        joints.append(z)
+    return joints
 
 
 def block_index(z, joints):
