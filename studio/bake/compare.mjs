@@ -85,7 +85,7 @@ async function capture(page, url) {
     throw new Error(`Expected a 1920 × 1080 drawing buffer, got ${metrics.width} × ${metrics.height}`)
   }
   if (metrics.coarsePointer !== touch) throw new Error('Unexpected pointer capabilities during capture')
-  const frame = await page.screenshot({ type: 'png', timeout: 120_000 })
+  const frame = await page.screenshot({ type: 'png', timeout: 240_000 })
   if (errors.length) throw new Error(errors.join('\n'))
   return { frame, metrics, manifest: await manifest }
 }
@@ -154,7 +154,7 @@ async function run(browser, base, pose) {
     else url.searchParams.set('view', pose)
   }
   const title = { s5: 'S5 entrance', mid: 'Bay 15', up: 'Clerestory',
-    ashlar: 'Limestone', paving: 'Paving', grille: 'Bronze grille' }[pose] ?? 'Diagnostic'
+    ashlar: 'Entrance and door', courses: 'Limestone courses', paving: 'Paving', grille: 'Bronze grille' }[pose] ?? 'Diagnostic'
   const reference = await readFile(pair ? join(source, view.file) : source)
   const hashes = { cycles: sha256(reference) }
   if (pair && hashes.cycles !== view.sha256) throw new Error('Cycles review file does not match views.json')

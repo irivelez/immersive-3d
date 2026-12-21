@@ -11,6 +11,15 @@ export const regions = {
     farFloor: [890, 814, 1000, 838],
     nearFloor: [460, 965, 1180, 1050],
   },
+  ashlar: {
+    wall: [686, 148, 990, 882],
+    door: [1260, 162, 1680, 927],
+  },
+  grille: { lattice: [49, 31, 1080, 735] },
+  paving: {
+    basalt: [910, 642, 1087, 757],
+    slab: [550, 310, 859, 447],
+  },
   mid: {
     upperNave: [200, 50, 485, 260],
     rightColumn: [1480, 145, 1780, 640],
