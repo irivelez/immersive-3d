@@ -71,8 +71,9 @@ RECIPES = {
     "granite_red": dict(target=(1.0, 1.0, 1.0), rough=0.28, grain=15.0, grain_small=1.9, clusters=0.35,
                         soften=0.3, dull=0.14, relief=0.0002, grime=0.3, dust=0.35,
                         minerals=((0.05, 0.042, 0.04, 0.1), (0.17, 0.155, 0.145, 0.27), (0.25, 0.125, 0.095, 1.0))),
-    "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.34, grain=45.0, relief=0.0002, grime=0.25, dust=0.3,
-                         minerals=((0.015, 0.015, 0.015, 0.3), (0.08, 0.08, 0.085, 0.4), (0.17, 0.17, 0.165, 1.0))),
+    "granite_grey": dict(target=(1.0, 1.0, 1.0), rough=0.32, grain=26.0, grain_small=1.9, clusters=0.3,
+                         soften=0.3, dull=0.12, relief=0.0002, grime=0.25, dust=0.35,
+                         minerals=((0.035, 0.034, 0.034, 0.24), (0.09, 0.09, 0.093, 0.42), (0.165, 0.163, 0.158, 1.0))),
     # Also the honed bands of the hall floor (#14): tile to tile +/-8 %, a soft sheen like the slabs.
     "basalt_black": dict(target=(0.08, 0.079, 0.082), rough=0.46, grain=30.0, grain_amp=0.3,
                          relief=0.0004, grime=0.2, dust=0.2, objvar=0.08, macro=0.05),
