@@ -260,7 +260,7 @@ def build(ctx, coll, at):
     # on Pharos island under the tower
     rowed_galley = galley(detail, 38.0, name="hb_galley_oars", oars=True)
     rowed = boat(detail, 7.0, name="hb_boat_oars", oars=True)
-    work = ((sailing, (374.0, -1677.0), 124.0), (rowed_galley, (200.0, -1621.0), 244.0),
+    work = ((sailing, (374.0, -1677.0), 90.0), (rowed_galley, (200.0, -1621.0), 244.0),
             (sailing, (8.0, -1378.0), 200.0), (kinds[0], (-267.0, -1348.0), -100.0),
             (kinds[1], (-386.0, -1156.0), -96.0), (kinds[0], (-581.0, -1091.0), -104.0),
             (rowed, (571.0, -1805.0), 35.0), (skiff, (457.0, -1778.0), 75.0),
@@ -345,11 +345,11 @@ def foreground(ctx, coll):
         timber.box(x - 0.05, x + 0.05, h - 0.06, h + 0.04, z, z + bulwark - 0.05)
         timber.box(x - 0.05, x + 0.05, -h - 0.04, -h + 0.06, z, z + bulwark - 0.05)
         x += 0.8
-    # the stem post, raking forward and rising well above the rails to a turned-back head
+    # the stem post, raking forward and rising well above the rails
     head = deck_z(length) + bulwark + 1.25
     _tube(timber, [(length - 0.5, 0.0, -freeboard - 0.6), (length - 0.1, 0.0, -freeboard + 0.4),
-                   (length + 0.12, 0.0, 0.3), (length + 0.2, 0.0, head - 1.1), (length + 0.14, 0.0, head - 0.35),
-                   (length - 0.02, 0.0, head - 0.02), (length - 0.2, 0.0, head - 0.12)], 0.13, 8 if detail else 4)
+                   (length + 0.12, 0.0, 0.3), (length + 0.2, 0.0, head - 1.1), (length + 0.17, 0.0, head - 0.4),
+                   (length + 0.1, 0.0, head)], 0.13, 8 if detail else 4)
     # the forestay from the stem head aft and up to the masthead
     _tube(rope, [(length + 0.05, 0.0, head - 0.15), (-2.5, 0.0, 14.5)], 0.024, 6 if detail else 4)
     # a coil of rope hung on a peg on the stem's after face: seven turns falling from the peg,

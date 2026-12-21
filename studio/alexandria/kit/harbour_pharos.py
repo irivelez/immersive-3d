@@ -309,8 +309,8 @@ def _smoke(coll, source, detail, rng, toward=-15.0, length=150.0, rise=20.0):
     nodes.clear()
     out = nodes.new("ShaderNodeOutputMaterial")
     volume = nodes.new("ShaderNodeVolumePrincipled")
-    volume.inputs["Color"].default_value = (0.36, 0.34, 0.32, 1.0)
-    volume.inputs["Anisotropy"].default_value = 0.35
+    volume.inputs["Color"].default_value = (0.66, 0.64, 0.61, 1.0)
+    volume.inputs["Anisotropy"].default_value = 0.5
     coords = nodes.new("ShaderNodeTexCoord")
     ball = nodes.new("ShaderNodeTexGradient")
     ball.gradient_type = 'SPHERICAL'
@@ -346,15 +346,17 @@ def _smoke(coll, source, detail, rng, toward=-15.0, length=150.0, rise=20.0):
     puff.materials.append(material)
     heading = math.radians(toward)
     along = Vector((math.sin(heading), math.cos(heading), 0.0))
-    count = 16 if detail else 10
+    count = 18 if detail else 10
     for i in range(count):
         s_ = i / (count - 1)
-        r = 1.8 + 15.0 * s_ ** 0.85
-        at = source + along * (length * s_) + Vector((0.0, 0.0, rise * (1.0 - (1.0 - s_) ** 2)))
+        r = 2.6 + 15.0 * s_ ** 0.85
+        # out between the columns on the lee side, rising, then bending over downwind
+        at = (source + along * (3.0 + length * s_)
+              + Vector((0.0, 0.0, rise * (1.0 - (1.0 - s_) ** 2) + 4.0 * min(1.0, s_ * 6.0))))
         obj = lib.add(f"pharos_smoke_{i:02d}", puff, coll, loc=at,
                       rot=(rng.uniform(0, 6.28), rng.uniform(0, 6.28), rng.uniform(0, 6.28)),
                       scale=(r * 1.35, r, r * 0.8))
-        density = 2.2 / r * (1.0 - 0.6 * s_)         # about the same opacity across each puff
+        density = 1.4 / r * (1.0 - 0.6 * s_)         # about the same opacity across each puff
         obj.color = (density, density, density, 1.0)
 
 
