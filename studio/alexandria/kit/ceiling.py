@@ -12,7 +12,20 @@ import math
 
 import bpy
 
-from .masonry import Part, frame
+from . import masonry
+from .masonry import frame
+
+
+class Part(masonry.Part):
+    """masonry's Part, writing each face's random value (`current_rand`) to the face attribute
+    `ax_random`, the one the materials read: for blocks a module models itself they draw no
+    painted joints and give each block its own tone. masonry names its layer `ax_rand`, which
+    nothing reads. The shell builds every mesh with this class."""
+
+    def __init__(self, name, mirror_x=False):
+        super().__init__(name, mirror_x)
+        self.bm.faces.layers.float.remove(self.rand)
+        self.rand = self.bm.faces.layers.float.new("ax_random")
 
 
 def _cached(name):

@@ -25,7 +25,8 @@ from mathutils import Vector
 from .. import lib
 from ..config import D, niches
 from ..kit import ceiling, masonry
-from ..kit.masonry import Part, frame
+from ..kit.ceiling import Part           # masonry's Part, with the random value the materials read
+from ..kit.masonry import frame
 
 # --- our numbers (invention), derived from the shared ones where they can be ----------
 DECK = 0.30                 # gallery deck: boards on joists
@@ -41,6 +42,7 @@ NAVE_EAVE = 1.3             # nave eaves beyond the clerestory's outer face, cut
 NAVE_ROOF_PITCH = 13.0
 NAVE_ROOF_THICK = 0.30
 BAND = 0.6                  # width of the dark floor bands
+FAR_SPLAY = 0.6             # the far window's reveal opens this much each way toward the hall
 NEAR = 25.0                 # at detail 1 ashlar blocks are modelled within this distance of the
                             # door; at detail 2 along the whole wall (the stacks shot is close)
 
@@ -698,8 +700,8 @@ def prism_y(part, outline, y0, y1, material):
 def end_walls(ctx, coll, g):
     hall = D.hall
     door_w, door_h = hall.entrance.door_width / 2, hall.entrance.door_height
-    far = hall.far_end
-    win = far.window_width / 2
+    rv = far_reveal(g)
+    win, sill, head = rv.xi, rv.z0i, rv.z1i          # the far wall is cut at the splayed inner opening
     z0 = -0.006
     part = Part("end_walls")
     # entrance wall, y from -t to 0
@@ -709,9 +711,8 @@ def end_walls(ctx, coll, g):
     # far wall, y from L to L + t
     prism_y(part, end_outline(g, -g.outer, -win, z0), g.L, g.L + g.t, "limestone_ashlar")
     prism_y(part, end_outline(g, win, g.outer, z0), g.L, g.L + g.t, "limestone_ashlar")
-    prism_y(part, [(-win, z0), (win, z0), (win, far.window_sill), (-win, far.window_sill)],
-            g.L, g.L + g.t, "limestone_ashlar")
-    prism_y(part, end_outline(g, -win, win, far.window_head), g.L, g.L + g.t, "limestone_ashlar")
+    prism_y(part, [(-win, z0), (win, z0), (win, sill), (-win, sill)], g.L, g.L + g.t, "limestone_ashlar")
+    prism_y(part, end_outline(g, -win, win, head), g.L, g.L + g.t, "limestone_ashlar")
     lib.add("end_walls", part.mesh(), coll)
 
 
@@ -805,22 +806,42 @@ def door_leaf(width, height, detail):
 # --------------------------------------------------------------------------------------
 # The far wall: great opening with its grille, deep reveal, and the shrine
 # --------------------------------------------------------------------------------------
-def far_opening(ctx, coll, g):
+def far_reveal(g):
+    """The far window's reveal. The clear opening of dimensions.json (9 x 18 m) is kept at the
+    back, where the grille sits; from there to the hall the reveal splays FAR_SPLAY each way,
+    so seen down the nave its linings show as a frame of light round the lattice."""
     far = D.hall.far_end
     w = far.window_width / 2
-    z0, z1 = far.window_sill, far.window_head
+    return G(xg=w, z0g=far.window_sill, z1g=far.window_head,                  # at the grille
+              xi=w + FAR_SPLAY, z0i=far.window_sill - FAR_SPLAY, z1i=far.window_head + FAR_SPLAY,
+              ys=g.L + g.t - 0.55)                                          # where the splay ends
+
+
+def far_opening(ctx, coll, g):
+    rv = far_reveal(g)
     part = Part("far_opening")
-    # a deep stepped frame on the inner face: with the 2.4 m wall it makes a 3 m reveal
+    # the splayed linings, mitred at the corners, from the hall face back to the grille
+    L, yo = g.L, g.L + g.t
+    bl, br = (-rv.xi, L, rv.z0i), (rv.xi, L, rv.z0i)
+    tr, tl = (rv.xi, L, rv.z1i), (-rv.xi, L, rv.z1i)
+    blg, brg = (-rv.xg, rv.ys, rv.z0g), (rv.xg, rv.ys, rv.z0g)
+    trg, tlg = (rv.xg, rv.ys, rv.z1g), (-rv.xg, rv.ys, rv.z1g)
+    for k, quad in enumerate(((bl, blg, tlg, tl), (br, tr, trg, brg), (bl, br, brg, blg), (tl, tlg, trg, tr))):
+        part.current_rand = (0.21, 0.43, 0.67, 0.89)[k]                       # a slab of its own
+        part.poly(quad, "marble_white")
+    part.current_rand = 0.0
+    # behind the splay, round the grille, the wall closes in to the clear opening
+    part.box(-rv.xi, -rv.xg, rv.ys, yo, rv.z0i, rv.z1i, "marble_white", skip="x")
+    part.box(rv.xg, rv.xi, rv.ys, yo, rv.z0i, rv.z1i, "marble_white", skip="X")
+    part.box(-rv.xg, rv.xg, rv.ys, yo, rv.z0i, rv.z0g, "marble_white", skip="z")
+    part.box(-rv.xg, rv.xg, rv.ys, yo, rv.z1g, rv.z1i, "marble_white", skip="Z")
+    # an architrave of three fasciae round the inner opening, on the hall face
+    w, z0, z1 = rv.xi, rv.z0i, rv.z1i
     inside = frame((0.0, g.L, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))      # normal -y, into the hall
     path = [(-w, z0), (-w, z1), (w, z1), (w, z0)]
-    profile = [(-0.03, 0.0), (-0.03, 0.62), (0.42, 0.62), (0.42, 0.50), (0.85, 0.50), (0.85, 0.36),
-               (1.25, 0.36), (1.25, 0.0)]
+    profile = [(-0.03, 0.0), (-0.03, 0.50), (0.30, 0.50), (0.30, 0.40), (0.58, 0.40), (0.58, 0.30),
+               (0.85, 0.30), (0.85, 0.0)]
     part.sweep(inside, path, profile, "marble_white", closed=True)
-    # reveal linings
-    part.box(-w, -w + 0.03, g.L, g.L + g.t, z0, z1, "marble_white", skip="x")
-    part.box(w - 0.03, w, g.L, g.L + g.t, z0, z1, "marble_white", skip="X")
-    part.box(-w, w, g.L, g.L + g.t, z1 - 0.03, z1, "marble_white", skip="Z")
-    part.box(-w, w, g.L, g.L + g.t, z0, z0 + 0.03, "marble_white", skip="z")
     # a hood over the frame: frieze band and cornice, projecting into the hall
     top = z1 + profile[-1][0]
     span = w + profile[-1][0] + 0.45
@@ -835,11 +856,13 @@ def far_opening(ctx, coll, g):
 
     # the grille, set near the outer face at the back of the reveal: a dark bronze lattice of
     # square cells, ten across, each with a lozenge linking the midpoints of its sides, so the
-    # far window reads as a pattern of light (about half open). Analogy: Roman bronze transennae.
+    # far window reads as a pattern of light (about 40% open). The bars are heavy enough (2 px
+    # in S5 at 1920) not to dissolve into the light. Analogy: Roman bronze transennae.
     grille = Part("far_grille")
     metal = "bronze_patina"
+    w, z0, z1 = rv.xg, rv.z0g, rv.z1g
     y0, y1 = g.L + g.t - 0.45, g.L + g.t - 0.18
-    border, bar, thin = 0.26, 0.15, 0.06
+    border, bar, thin = 0.32, 0.20, 0.09
     cols = 10
     rows = max(1, round((z1 - z0 - 2 * border) / ((2 * w - 2 * border) / cols)))
     xs = [-w + border + i * (2 * w - 2 * border) / cols for i in range(cols + 1)]
