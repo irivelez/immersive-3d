@@ -25,7 +25,7 @@ DEFAULTS = dict(
     target=(0.5, 0.5, 0.5), rough=0.6, rough_var=0.08, metallic=0.0,
     asset=None, tile=None, chroma=0.6, contrast=1.0, rough_contrast=0.6, relief=0.002,
     grain=3.0, grain_amp=0.18, breakup=False, objvar=0.04, macro=0.06,
-    joints=None, bevel=0.004, grime=0.3, grime_dist=0.12, floor_grime=0.0, dust=0.0,
+    joints=None, bevel=None, grime=0.3, grime_dist=0.12, floor_grime=0.0, dust=0.0,
     dust_where="up", polish=0.0, sss=0.0, sss_radius=(1.0, 0.8, 0.6), sss_scale=0.01,
     sheen=0.0, specular=0.5, space="object",
     blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
@@ -37,7 +37,7 @@ RECIPES = {
     # stone
     # columns: fine white marble, faint grey veins, honed rather than polished, drum to drum tone
     "marble_white": dict(target=(0.58, 0.535, 0.475), rough=0.41, rough_var=0.07, asset="marble021",
-                         tile=3.2, chroma=0.4, contrast=0.4, relief=0.0004, joints="drums", grime=0.4,
+                         tile=3.2, chroma=0.4, contrast=0.4, relief=0.0, joints="drums", grime=0.4,
                          grime_dist=0.08, grime_tint=(0.42, 0.39, 0.34), floor_grime=0.1, dust=0.0,
                          sss=0.08, objvar=0.035, macro=0.05, blockvar=0.06, blockhue=0.02, normal=0.0,
                          veins=0.14, broad=0.07),
