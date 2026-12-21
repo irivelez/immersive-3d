@@ -862,17 +862,18 @@ def far_opening(ctx, coll, g):
     lib.add("far_frame", part.mesh(), coll)
 
     # the grille, set near the outer face at the back of the reveal: a bronze lattice held in a
-    # heavy frame of posts and rails that divides the opening into three bays and four tiers, as
-    # the Pantheon's bronze door grille is divided. Every panel is square-ish cells with a lozenge
-    # linking the midpoints of their sides, about 20 % open. From the door, 160 m away, the cells
-    # blur into one light; the 0.5 m posts and rails (4 px in S5 at 1920) still read, so the far
-    # window reads as a framed grille, not a lit screen. Analogy: Roman bronze transennae.
+    # heavy frame of two posts and a mid rail, so the opening reads as three tall bays (as the
+    # Erechtheion's west front was screened between its columns; analogy), not as the small
+    # panes of a sash window. Every panel is square-ish cells with a lozenge linking the
+    # midpoints of their sides, about 20 % open. From the door, 160 m away, the cells blur into
+    # one light; the 0.5 m posts and rail (4 px in S5 at 1920) still read, so the far window
+    # reads as a framed grille, not a lit screen. Analogy: Roman bronze transennae.
     grille = Part("far_grille")
     metal = "bronze_patina"
     w, z0, z1 = rv.xg, rv.z0g, rv.z1g
     y0, y1 = g.L + g.t - 0.45, g.L + g.t - 0.18
     border, heavy, bar, thin = 0.40, 0.50, 0.22, 0.09
-    cols, rows, bays, tiers = 12, 24, 3, 4
+    cols, rows, bays, tiers = 12, 24, 3, 2
     xs = [-w + border + i * (2 * w - 2 * border) / cols for i in range(cols + 1)]
     zs = [z0 + border + i * (z1 - z0 - 2 * border) / rows for i in range(rows + 1)]
 
