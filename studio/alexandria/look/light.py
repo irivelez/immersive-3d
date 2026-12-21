@@ -78,6 +78,13 @@ def apply(ctx):
     background.inputs["Strength"].default_value = air.get("sky_strength", 1.0)
     tree.links.new(sky.outputs[0], background.inputs["Color"])
     tree.links.new(background.outputs[0], output.inputs["Surface"])
+    if shot.get("sky"):                    # a photographed sky for the camera (look/sky.py)
+        from . import sky as photo_sky
+        try:
+            photo_sky.apply(ctx, tree, sky, background, output, to_sun)
+        except Exception as error:         # never lose a render to a download
+            tree.links.new(background.outputs[0], output.inputs["Surface"])
+            print(f"[sky] warning: {error}; the camera sees the physical sky")
 
     if use_lamp:
         if any(air.get(key, 1.0) != 1.0 for key in ("air", "dust", "ozone")):
