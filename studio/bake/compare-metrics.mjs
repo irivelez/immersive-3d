@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+
 // Rectangles in the original 1920 × 1080 reviews, from top left, [x0,y0,x1,y1).
 // Keep these fixed across shader iterations. They don't affect the full-frame score.
 export const regions = {
@@ -16,6 +18,22 @@ export const regions = {
     farFloor: [399, 716, 487, 734],
     nearFloor: [290, 930, 760, 1040],
   },
+}
+
+export function checkMatched(bake, reference, pose, actual) {
+  for (const field of ['shot', 'clearHeight', 'detail', 'only', 'look', 'whiteBalance', 'finish']) {
+    if (!(field in reference) || !isDeepStrictEqual(bake[field], reference[field])) {
+      throw new Error('Mismatched bake and Cycles reference for ' + field)
+    }
+  }
+  if (!isDeepStrictEqual(bake.camera, reference.views.s5.camera) ||
+      !isDeepStrictEqual(actual.camera, reference.views[pose].camera)) {
+    throw new Error(pose + ': browser and reference cameras differ')
+  }
+  if (![bake.exposure, actual.exposure].every(ev =>
+    Number.isFinite(ev) && Number.isFinite(reference.exposure) && Math.abs(ev - reference.exposure) <= 1e-4)) {
+    throw new Error('Exposure mismatch. Re-render using --bake: ' + actual.exposure + ' vs ' + reference.exposure)
+  }
 }
 
 // This function also runs in the browser. All inputs are RGBA8, and only

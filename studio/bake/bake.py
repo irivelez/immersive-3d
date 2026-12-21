@@ -17,6 +17,7 @@ import air
 import surfaces
 import tiles
 from geometry import adapt, clean
+from source_id import object_random
 from partition import split
 from sun import write_sky
 from colour import write_look
@@ -108,9 +109,7 @@ def geometry():
         world = inst.matrix_world.copy()
         normal_matrix = world.to_3x3().inverted_safe().transposed()
         inverse = world.inverted_safe()
-        # Object Info.Random is zero on non-instanced depsgraph entries.
-        # Keep the sample stable across page cuts and scene traversal order.
-        seed = int.from_bytes(hashlib.sha256(obj.name.encode()).digest()[:3], "little") / 2**24
+        seed = object_random(obj.name, inst.random_id if inst.is_instance else None)
         blocks = mesh.attributes.get("ax_random")
         mirrored = world.is_negative
         base = len(vertices)

@@ -26,6 +26,7 @@ def arguments():
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--bake", type=pathlib.Path)
     parser.add_argument("--only", choices=["hall"], help="architecture-only diagnostic")
+    parser.add_argument("--up", action="store_true", help="also capture the clerestory using the S6 lens")
     parser.add_argument("--detail", type=int, choices=[0, 1, 2], default=PRESETS.review.detail)
     parser.add_argument("--samples", type=int, default=PRESETS.review.samples)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -42,8 +43,9 @@ def main():
     if args.bake:
         bake = load_json(args.bake / "bay.json" if args.bake.is_dir() else args.bake)
         if (bake.shot != "S5_reveal" or bake.camera != shot.camera or
+                bake.clearHeight != D.hall.ceiling.clear_height or
                 bake.detail != args.detail or bake.get("only") != args.only):
-            raise ValueError("S5 camera, detail or module selection differs from the bake")
+            raise ValueError("S5 camera, height, detail or module selection differs from the bake")
         overrides.append(f"exposure={bake.exposure}")
     # Some studio modules depend on the camera position at build time. Construct
     # S5 exactly once, then move only the camera, leaving even distant LODs fixed.
@@ -61,10 +63,13 @@ def main():
         "detail": args.detail, "samples": args.samples, "only": args.only, "textureK": materials.texture_k(),
         "views": {},
     }
-    for name, lens in (("s5", shot.camera), ("mid", load_json(HERE / "mid.json"))):
-        if name == "mid":
+    views = [("s5", shot.camera), ("mid", load_json(HERE / "mid.json"))]
+    if args.up:
+        views.append(("up", SHOTS.S6_looking_up.camera))
+    for name, lens in views:
+        if name != "s5":
             camera.apply(NS(shot=NS(camera=lens)))
-        final = args.out / ("S5_reveal.jpg" if name == "s5" else "mid.jpg")
+        final = args.out / ("S5_reveal.jpg" if name == "s5" else f"{name}.jpg")
         linear = str(final) + ".linear.exr"
         render.output(linear if settings else str(final))
         bpy.ops.render.render(write_still=True)
@@ -74,7 +79,7 @@ def main():
         record["views"][name] = {"camera": lens, "file": final.name,
                                  "sha256": hashlib.sha256(final.read_bytes()).hexdigest()}
     (args.out / "views.json").write_text(json.dumps(record, indent=2) + "\n")
-    print(f"[bay] {record['clearHeight']} m, {record['exposure']:+.6f} EV, two review views")
+    print(f"[bay] {record['clearHeight']} m, {record['exposure']:+.6f} EV, {len(views)} views")
 
 
 if __name__ == "__main__":

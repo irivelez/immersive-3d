@@ -7,14 +7,13 @@
  *
  * "auto" builds and serves a temporary static bay. Append a query (auto?...) for
  * variants. A capture always uses the authored shot, 1920 × 1080, DPR 1.
- * Only comparison.jpg is sized for Git. Keep the lossless images and JSON local.
+ * Only the JPEGs are sized for Git. Keep the lossless images and JSON local.
  */
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
-import { measure, regions } from './compare-metrics.mjs'
+import { checkMatched, measure, regions } from './compare-metrics.mjs'
 import { chromium } from '@playwright/test'
 import { build, preview as serve } from 'vite'
 
@@ -46,6 +45,12 @@ async function launch() {
 
 async function capture(page, url) {
   const errors = []
+  const manifestURL = new URL('./bake/bay.json', url).href
+  let manifest
+  page.on('response', response => {
+    // Save this small response before large streamed assets can evict its body.
+    if (response.url() === manifestURL) manifest = response.body().catch(() => null)
+  })
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text())
@@ -79,7 +84,7 @@ async function capture(page, url) {
   }
   const frame = await page.screenshot({ type: 'png', timeout: 120_000 })
   if (errors.length) throw new Error(errors.join('\n'))
-  return { frame, metrics }
+  return { frame, metrics, manifest: await manifest }
 }
 
 // Decode both images with the same browser and compare the display-referred
@@ -142,8 +147,8 @@ async function run(browser, base, pose) {
   const url = new URL(base)
   const view = pair?.views[pose]
   if (pair) {
-    if (pose === 'mid') url.searchParams.set('view', pose)
-    else url.searchParams.delete('view')
+    if (pose === 's5') url.searchParams.delete('view')
+    else url.searchParams.set('view', pose)
   }
   const title = { s5: 'S5 entrance', mid: 'Bay 15', up: 'Clerestory' }[pose] ?? 'Diagnostic'
   const reference = await readFile(pair ? join(source, view.file) : source)
@@ -151,12 +156,11 @@ async function run(browser, base, pose) {
   if (pair && hashes.cycles !== view.sha256) throw new Error('Cycles review file does not match views.json')
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' })
   try {
-    const { frame, metrics } = await capture(page, url)
-    if (pair && !isDeepStrictEqual(metrics.bay.camera, view.camera)) {
-      throw new Error(pose + ': browser and reference cameras differ')
-    }
-    if (pair && Math.abs(metrics.bay.exposure - pair.exposure) > 1e-4) {
-      throw new Error('Exposure mismatch. Re-render using --bake: ' + metrics.bay.exposure + ' vs ' + pair.exposure)
+    const { frame, metrics, manifest } = await capture(page, url)
+    if (pair) {
+      if (!manifest) throw new Error('Could not verify the manifest served to the viewer')
+      hashes.manifest = sha256(manifest)
+      checkMatched(JSON.parse(manifest.toString()), pair, pose, metrics.bay)
     }
     await page.goto('about:blank')
     // Install the same pure measurement function exercised by the Node tests.
@@ -164,7 +168,7 @@ async function run(browser, base, pose) {
     const { stats, difference, preview, review } = await page.evaluate(compare, {
       cycles: 'data:image/jpeg;base64,' + reference.toString('base64'),
       browser: 'data:image/png;base64,' + frame.toString('base64'),
-      title, boxes: pair ? regions[pose] : {}, reviewOnly, ...viewport,
+      title, boxes: pair ? regions[pose] ?? {} : {}, reviewOnly, ...viewport,
     })
     const fromUrl = data => Buffer.from(data.split(',')[1], 'base64')
     const files = { 'comparison.jpg': fromUrl(preview), 'browser.jpg': fromUrl(review) }
@@ -201,7 +205,9 @@ try {
   url.searchParams.set('capture', '1')
   browser = await launch()
   await mkdir(output, { recursive: true })
-  for (const pose of pair ? ['s5', 'mid'] : [url.searchParams.get('view') ?? 's5']) {
+  const poses = pair ? ['s5', 'mid'] : [url.searchParams.get('view') ?? 's5']
+  if (pair?.views.up) poses.push('up')
+  for (const pose of poses) {
     await run(browser, url, pose)
   }
 } finally {
