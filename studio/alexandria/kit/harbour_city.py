@@ -21,6 +21,7 @@ from mathutils import Matrix, Vector
 
 from .. import lib, materials
 from ..config import D
+from . import harbour_weather
 from .harbour_masonry import Mesher, faces_of
 
 # land outlines in the hall frame (x, y); invention guided by the harbour's topography
@@ -113,6 +114,44 @@ def house(kit, w, d, h, rows, variant):
             tiles = None
         return mesh, tiles
     return kit.get(("house", w, d, h, rows, variant), make)
+
+
+def crown(kit, w, d, h, variant):
+    """What rises above a palace block's main cornice, so that the royal quarter reads from
+    the sea as stepped masses under tiled roofs rather than as boxes (invention, after the
+    stepped, roofed palace blocks of Hellenistic Pella and Vergina): a set-back upper
+    storey under its own roof beside a hall roof, a pedimented roof over the whole block,
+    or a corner belvedere over a roof terrace. Returns (walls, roof) meshes centred like
+    the block, standing on z = 0 at its roof; walls may be None."""
+    def make():
+        rng = random.Random(variant * 131 + int(w) * 7 + int(d))
+        walls, roof = Mesher(), Mesher()
+        kind = variant % 3
+        if kind == 0:
+            uw, ud, uh = w * 0.42, d * 0.6, 5.5
+            ux = -w / 2 + uw / 2 + 2.0
+            _walls(walls, uw, ud, uh, 1, rng, detail=kit.detail)
+            walls.box(-uw / 2, uw / 2, -ud / 2, ud / 2, uh - 0.05, uh)
+            bmesh.ops.translate(walls.bm, verts=walls.bm.verts[:], vec=(ux, 0.0, 0.0))
+            _gable(roof, ux - uw / 2, ux + uw / 2, -ud / 2, ud / 2, uh, ud * 0.16, overhang=0.6)
+            _gable(roof, ux + uw / 2 + 1.5, w / 2 - 1.0, -d / 2 + 2.0, d / 2 - 2.0, 0.4, (d - 4.0) * 0.14,
+                   overhang=0.4)
+        elif kind == 1:
+            _gable(roof, -w / 2 + 0.6, w / 2 - 0.6, -d / 2 + 0.6, d / 2 - 0.6, 0.4, d * 0.15, overhang=0.8)
+        else:
+            bw = min(9.0, w * 0.25)
+            bx, by = w / 2 - bw / 2 - 1.0, -d / 2 + bw / 2 + 1.0
+            _walls(walls, bw, bw, 8.0, 2, rng, detail=kit.detail)
+            walls.box(-bw / 2, bw / 2, -bw / 2, bw / 2, 7.95, 8.0)
+            bmesh.ops.translate(walls.bm, verts=walls.bm.verts[:], vec=(bx, by, 0.0))
+            _gable(roof, bx - bw / 2, bx + bw / 2, by - bw / 2, by + bw / 2, 8.0, bw * 0.3, overhang=0.6)
+        if len(walls.bm.faces):
+            walls_mesh = walls.mesh(f"hb_crown_walls_{w:.0f}_{d:.0f}_{variant}", materials.get("stucco_white"))
+        else:
+            walls.bm.free()
+            walls_mesh = None
+        return walls_mesh, roof.mesh(f"hb_crown_roof_{w:.0f}_{d:.0f}_{variant}", materials.get("terracotta"))
+    return kit.get(("crown", w, d, h, variant), make)
 
 
 def warehouse(kit, length, depth, h):
@@ -355,9 +394,14 @@ def build(ctx, coll, at, hall_built, approach_built):
     lib.add("harbour_boat_stairs", steps.mesh("harbour_boat_stairs", materials.get("limestone_ashlar")), coll)
 
     # the cape (royal quarter), its breakwater, Pharos island and the Heptastadion
-    _land("harbour_cape", CAPE, ground - 0.02, sea - 6.0, 18.0, coll, "earth", detail)
-    lib.add("harbour_breakwater", _strip_mesh("harbour_breakwater", BREAKWATER, 16.0, sea + 2.2, sea - 6.0), coll)
-    _land("harbour_island", ISLAND, sea + 2.4, sea - 6.0, 22.0, coll, "sand", detail)
+    # their shores carry the waterline: foam where the swell breaks, the wet band above
+    cape = _land("harbour_cape", CAPE, ground - 0.02, sea - 6.0, 18.0, coll, "earth", detail)
+    cape.data.materials[0] = harbour_weather.shore("earth", 0.6)
+    breakwater = _strip_mesh("harbour_breakwater", BREAKWATER, 16.0, sea + 2.2, sea - 6.0)
+    breakwater.materials[0] = harbour_weather.shore("limestone_rough")
+    lib.add("harbour_breakwater", breakwater, coll)
+    island = _land("harbour_island", ISLAND, sea + 2.4, sea - 6.0, 22.0, coll, "sand", detail)
+    island.data.materials[0] = harbour_weather.shore("sand", 0.8)
     lib.add("harbour_heptastadion", _strip_mesh("harbour_heptastadion", HEPTASTADION, 26.0, sea + 3.2, sea - 6.0), coll)
 
     # waterfront: a stoa along the quay and warehouses behind it, broken by cross streets
@@ -432,6 +476,8 @@ def build(ctx, coll, at, hall_built, approach_built):
         terrace.add(px - w / 2 - 6.0, px + w / 2 + 6.0, py - d / 2 - 6.0, py + d / 2 + 6.0, ground - 1.0, ground + 4.0)
         meshes = house(kit, round(w), round(d), round(h), 4, 2 + i)
         _place(f"hb_palace_{i}", meshes, coll, loc=(px, py, ground + 4.0))
+        _place(f"hb_palace_crown_{i}", crown(kit, round(w), round(d), round(h), i), coll,
+               loc=(px, py, ground + 4.0 + round(h)))
         if i >= 4:
             continue
         if i < 3:
@@ -469,7 +515,8 @@ def build(ctx, coll, at, hall_built, approach_built):
     quay = Mesher()
     q = Matrix.Translation((555.0, -1742.8, 0.0)) @ Matrix.Rotation(math.atan2(-27.2, 170.0), 4, 'Z')
     quay.box(-85.0, 85.0, -6.0, 6.0, sea - 4.0, sea + 1.6, matrix=q)
-    lib.add("harbour_island_quay", quay.mesh("harbour_island_quay", materials.get("limestone_ashlar")), coll)
+    lib.add("harbour_island_quay", quay.mesh("harbour_island_quay", harbour_weather.shore("limestone_ashlar", 0.8)),
+            coll)
 
     # houses on Pharos island and a sea wall at its east end
     for i in range(40 if detail else 16):

@@ -21,6 +21,7 @@ from mathutils import Matrix, Vector
 
 from .. import lib, materials
 from ..config import D
+from . import harbour_weather
 from .harbour_masonry import Mesher
 
 
@@ -163,6 +164,37 @@ def _rope_material():
     return materials.get(name)
 
 
+def _wake(name, length, beam, fullness, height, detail, oars=None):
+    """Foam a hull under way throws up: the bow wave standing against each bow and spreading
+    aft on the water, the broken water of the wake astern, and with `oars` (a list of blade
+    positions) a splash where each blade bites. `height` is the bow wave's crest, about
+    V^2 / 2g (0.3 m at 4 knots)."""
+    m = Mesher()
+    n = 8 if detail else 4
+    for sgn in (-1.0, 1.0):
+        rows = []
+        for i in range(n + 1):
+            t = i / n                                   # 0 at the stem, 1 a fifth of the length aft
+            s = 1.0 - 0.2 * t
+            b = max(beam / 2 * math.sin(math.pi * s) ** fullness, 0.05)
+            crest = height * (1.0 - t) ** 0.6
+            spread = (0.25 + 2.0 * t) * (0.6 + 2.0 * height)
+            x = s * length + 0.3 * (1.0 - t)
+            rows.append([(x, sgn * (b + 0.02), 0.9 * crest), (x - 0.15 * spread, sgn * (b + 0.4 * spread), 0.5 * crest),
+                         (x - 0.3 * spread, sgn * (b + spread), 0.03)])
+        for r0, r1 in zip(rows, rows[1:]):
+            for k in range(2):
+                m.quad(r0[k], r1[k], r1[k + 1], r0[k + 1])
+    w0 = beam * 0.3
+    m.quad((0.8, -w0, 0.04), (0.8, w0, 0.04), (-length * 0.7, w0 * 2.4, 0.03), (-length * 0.7, -w0 * 2.4, 0.03))
+    for (x, y) in (oars or ()):
+        r = 0.55
+        ring = [(x + r * math.cos(2 * math.pi * k / 6), y + r * 0.7 * math.sin(2 * math.pi * k / 6), 0.05)
+                for k in range(6)]
+        m.poly(ring)
+    return m.mesh(f"{name}_foam", harbour_weather.foam())
+
+
 def merchantman(detail, length=24.0, under_sail=False, name="hb_merchant"):
     """Hull, deckhouse, goose-neck sternpost, steering oars, mast, yard and sail."""
     beam, depth, draft = length * 0.31, length * 0.15, length * 0.085
@@ -209,9 +241,12 @@ def merchantman(detail, length=24.0, under_sail=False, name="hb_merchant"):
     # forestay and backstay as thin lines
     _tube(spars, [(length + 0.3, 0.0, deck + 1.6), (mast_x, 0.0, deck + mast_h - 0.2)], 0.035, 4)
     _tube(spars, [(0.6, 0.0, deck + 3.8), (mast_x, 0.0, deck + mast_h - 0.2)], 0.035, 4)
-    return (hull, gear.mesh(f"{name}_gear", materials.get("wood_oak")),
-            spars.mesh(f"{name}_spars", materials.get("wood_dark")),
-            sail.mesh(f"{name}_sail", materials.get("linen")))
+    meshes = (hull, gear.mesh(f"{name}_gear", materials.get("wood_oak")),
+              spars.mesh(f"{name}_spars", materials.get("wood_dark")),
+              sail.mesh(f"{name}_sail", materials.get("linen")))
+    if under_sail:
+        meshes += (_wake(name, length, beam, 0.55, 0.3, detail),)
+    return meshes
 
 
 def galley(detail, length=38.0, name="hb_galley", oars=False):
@@ -230,6 +265,7 @@ def galley(detail, length=38.0, name="hb_galley", oars=False):
     _tube(gear, pts, 0.2, 6)
     # a deck canopy rail
     gear.box(length * 0.2, length * 0.8, -0.3, 0.3, deck, deck + 0.5)
+    blades = []
     if oars:
         # one bank of oars a side from the outriggers, swept aft, blades just under the water
         n = 22 if detail else 12
@@ -238,14 +274,18 @@ def galley(detail, length=38.0, name="hb_galley", oars=False):
                 x = length * (0.2 + 0.6 * i / (n - 1))
                 _tube(gear, [(x, sgn * (beam * 0.5 + 0.8), deck - 0.35), (x - 1.4, sgn * (beam * 0.5 + 6.4), -0.3)],
                       0.06, 4)
+                blades.append((x - 1.3, sgn * (beam * 0.5 + 6.0)))
     spars = Mesher()
     _tube(spars, [(length * 0.55, 0.0, deck - 0.3), (length * 0.55, 0.0, deck + 13.0)], 0.17, 8)
     _tube(spars, [(length * 0.55 + 0.25, -7.0, deck + 12.2), (length * 0.55 + 0.25, 7.0, deck + 12.2)], 0.11, 6)
     sail = Mesher()
     _tube(sail, [(length * 0.55 + 0.25, -6.4, deck + 11.9), (length * 0.55 + 0.25, 6.4, deck + 11.9)], 0.34, 8)
-    return (hull, gear.mesh(f"{name}_gear", materials.get("wood_oak")),
-            spars.mesh(f"{name}_spars", materials.get("wood_dark")),
-            sail.mesh(f"{name}_sail", materials.get("linen")))
+    meshes = (hull, gear.mesh(f"{name}_gear", materials.get("wood_oak")),
+              spars.mesh(f"{name}_spars", materials.get("wood_dark")),
+              sail.mesh(f"{name}_sail", materials.get("linen")))
+    if oars:
+        meshes += (_wake(name, length, beam, 0.35, 0.45, detail, oars=blades),)
+    return meshes
 
 
 def boat(detail, length=7.0, name="hb_boat", sail=False, oars=False):
@@ -257,7 +297,7 @@ def boat(detail, length=7.0, name="hb_boat", sail=False, oars=False):
         for x in (length * 0.38, length * 0.6):
             for sgn in (-1, 1):
                 _tube(gear, [(x, sgn * 0.95, 0.75), (x - 0.7, sgn * 3.6, -0.15)], 0.04, 4)
-        return (hull, gear.mesh(f"{name}_oars", materials.get("wood_oak")))
+        return (hull, gear.mesh(f"{name}_oars", materials.get("wood_oak")), _wake(name, length, 2.2, 0.6, 0.12, detail))
     if not sail:
         return (hull,)
     spars = Mesher()
@@ -276,7 +316,7 @@ def boat(detail, length=7.0, name="hb_boat", sail=False, oars=False):
                 return (mx + 0.18 + belly, u, deck + 4.8 + (1.2 - 4.8) * v)
             cloth.quad(p(r, c), p(r, c + 1), p(r + 1, c + 1), p(r + 1, c))
     return (hull, spars.mesh(f"{name}_spars", materials.get("wood_dark")),
-            cloth.mesh(f"{name}_sail", materials.get("linen")))
+            cloth.mesh(f"{name}_sail", materials.get("linen")), _wake(name, length, 2.2, 0.6, 0.15, detail))
 
 
 def _place(prefix, meshes, coll, loc, heading, sea):

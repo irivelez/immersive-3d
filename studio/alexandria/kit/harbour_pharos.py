@@ -27,6 +27,7 @@ from mathutils import Matrix, Vector
 
 from .. import lib, materials
 from ..config import D
+from . import harbour_weather
 from .harbour_masonry import Mesher, faces_of
 
 COURSE = D.kit.ashlar.course_height        # 0.62 m
@@ -97,15 +98,22 @@ def _pale_stone(name, colour, **changes):
     return materials.get(name)
 
 
+# a century of salt wind on a sea front: blocks from different beds, tone drifting over tens of
+# metres, blotches of salt and lichen, dirt in every joint and recess (the mean stays within
+# the director's 0.45-0.65 for this stone)
+WEATHERED = dict(joint_dark=0.7, grime=0.65, blockvar=0.12, blockhue=0.035, macro=0.08, vast=0.12,
+                 stains=0.14, bedding=0.03)
+
+
 def _white_stone():
     """Strabo's "white stone" (leukos lithos, 17.1.6): a pale limestone, between the library's
     limestone (0.28-0.38) and white marble (0.50-0.60) albedos, weathered harder by the sea."""
-    return _pale_stone("limestone_white", (0.56, 0.535, 0.48), joint_dark=0.72, grime=0.5)
+    return _pale_stone("limestone_white", (0.56, 0.535, 0.48), **WEATHERED)
 
 
 def _stained_stone():
     """The same stone where rain off the sills has run dirt down the face."""
-    return _pale_stone("limestone_white_stained", (0.36, 0.345, 0.31), joint_dark=0.72, grime=0.6)
+    return _pale_stone("limestone_white_stained", (0.36, 0.345, 0.31), **dict(WEATHERED, grime=0.75))
 
 
 def _lower_tier(m, z0, height, w0, w1, door_face, door_band, rng, detail, streaks=None):
@@ -238,7 +246,7 @@ def _ramp(coll, base, z_door, face_n, face_w, length, detail):
     deck.box(-half_len, half_len, -width / 2, width / 2, -0.45, 0.0, matrix=m)
     for sgn in (-1, 1):
         deck.box(-half_len, half_len, sgn * width / 2 - 0.1 * sgn - 0.1, sgn * width / 2 - 0.1 * sgn + 0.1, 0.0, 1.0, matrix=m)
-    lib.add("pharos_ramp_piers", piers.mesh("pharos_ramp_piers", materials.get("limestone_rough")), coll,
+    lib.add("pharos_ramp_piers", piers.mesh("pharos_ramp_piers", harbour_weather.shore("limestone_rough")), coll,
             loc=base, rot=(0.0, 0.0, YAW))
     lib.add("pharos_ramp_deck", deck.mesh("pharos_ramp_deck", materials.get("wood_dark")), coll,
             loc=base, rot=(0.0, 0.0, YAW))
@@ -265,7 +273,7 @@ def _islet(coll, base, sea_drop, detail, seed):
         for i in range(segments):
             j = (i + 1) % segments
             bm.faces.new((ring_b[i], ring_b[j], ring_a[j], ring_a[i]))
-    rock = lib.finish(bm, "pharos_islet", materials.get("limestone_rough"), smooth_angle=50.0)
+    rock = lib.finish(bm, "pharos_islet", harbour_weather.shore("limestone_rough"), smooth_angle=50.0)
     lib.add("pharos_islet", rock, coll, loc=base, rot=(0.0, 0.0, YAW))
 
     # boulders: a few shared shapes, many instances, half drowned at the waterline
@@ -278,7 +286,7 @@ def _islet(coll, base, sea_drop, detail, seed):
             v.co.y *= rng.uniform(0.7, 1.1)
             v.co.z *= rng.uniform(0.5, 0.8)
             v.co += Vector((rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), rng.uniform(-0.1, 0.1)))
-        shapes.append(lib.finish(b, f"pharos_boulder_{s}", materials.get("limestone_rough")))
+        shapes.append(lib.finish(b, f"pharos_boulder_{s}", harbour_weather.shore("limestone_rough")))
     count = 160 if detail else 60
     for i in range(count):
         a = rng.uniform(0.0, 2.0 * math.pi)
@@ -446,7 +454,12 @@ def build(ctx, coll, base):
                 loc=base, rot=(0.0, 0.0, YAW))
     lib.add("pharos_walls", walls.mesh("pharos_walls", _white_stone()), coll,
             loc=base, rot=(0.0, 0.0, YAW))
-    lib.add("pharos_trim", trim.mesh("pharos_trim", materials.get("marble_white")), coll,
+    # the trim's marble gets the lantern's soot, so it takes a copy of the shared material
+    marble = bpy.data.materials.get("hb_marble_white_pharos")
+    if marble is None:
+        marble = materials.get("marble_white").copy()
+        marble.name = "hb_marble_white_pharos"
+    lib.add("pharos_trim", trim.mesh("pharos_trim", marble), coll,
             loc=base, rot=(0.0, 0.0, YAW))
 
     figure = _figure("pharos_figure", materials.get("bronze"), detail)
@@ -475,12 +488,15 @@ def build(ctx, coll, base):
     # the columns from the water below; tongues of flame of different heights
     hearth = Mesher()
     hearth.prism(8, 1.5, 1.5, fire_z, fire_z + 0.7, rot=math.pi / 8.0)
-    lib.add("pharos_hearth", hearth.mesh("pharos_hearth", materials.get("marble_white")), coll, loc=base,
+    lib.add("pharos_hearth", hearth.mesh("pharos_hearth", marble), coll, loc=base,
             rot=(0.0, 0.0, YAW))
     brazier = Mesher()
     brazier.prism(12, 1.2, 1.75, fire_z + 0.7, fire_z + 1.3, flat=False)
     lib.add("pharos_brazier", brazier.mesh("pharos_brazier", materials.get("bronze")), coll, loc=base,
             rot=(0.0, 0.0, YAW))
+    # soot from the fire on the lantern, its columns and the top of the drum, in drifts
+    for stone in (_white_stone(), marble):
+        harbour_weather.soot(stone, base[2] + fire_z - 16.0, base[2] + fire_z + 1.5)
     fire_z += 1.2
     for i in range(9):
         a = i * 2.4
