@@ -3,6 +3,7 @@
 
   "S1_sea_arrival": {
     "title": "Arrival by sea, the Pharos to starboard",
+    "sky": { "hdri": "rocky_ridge_puresky" },
     "modules": ["harbour"],
     "sun": "arrival",
     "haze": 0.00018, "haze_where": "site",
@@ -14,7 +15,8 @@
     "modules": ["approach", "hall", "people"],
     "sun": "forecourt",
     "haze": 0.0002, "haze_where": "site",
-    "camera": { "pos": [-14.0, -66.0, -0.8], "look_at": [2.0, -12.0, -0.8], "focal": 24.0, "shift_y": 0.2 },
+    "sky": { "hdri": "rocky_ridge_puresky" },
+    "camera": { "pos": [-7.0, -62.0, -0.821], "look_at": [-1.05, -12.0, -0.821], "focal": 24.0, "shift_y": 0.194 },
     "exposure_bias": 0.0
   },
   "S3_walk": {
@@ -22,42 +24,48 @@
     "modules": ["approach", "hall", "people"],
     "sun": "walk",
     "haze": 0.0002, "haze_where": "site",
-    "camera": { "pos": [1.2, -190.0, -0.8], "look_at": [0.0, -60.0, 3.5], "focal": 35.0 },
+    "sky": { "hdri": "rocky_ridge_puresky" },
+    "camera": { "pos": [0.45, -190.0, -0.83], "look_at": [-0.3, -60.0, 3.5], "focal": 28.0 },
     "exposure_bias": 0.0
   },
   "S4_threshold": {
     "title": "The threshold",
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
-    "camera": { "pos": [1.4, -21.1, 0.55], "look_at": [0.0, -2.4, 0.55], "focal": 20.0, "shift_y": 0.2 },
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "air": { "sun_size": 0.22 },
+    "camera": { "pos": [0.6, -21.1, 0.55], "look_at": [0.0, -2.4, 0.55], "focal": 20.0, "shift_y": 0.2 },
     "white_balance": 8200,
-    "exposure_bias": -1.0
+    "exposure_bias": -0.5
   },
   "S5_reveal": {
     "title": "The reveal",
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
-    "haze_anisotropy": 0.35,
-    "camera": { "pos": [1.4, 4.0, 1.6], "look_at": [1.4, 95.0, 1.6], "focal": 24.0, "shift_y": 0.13 },
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "air": { "sun_size": 0.22 },
+    "camera": { "pos": [1.4, 4.0, 1.6], "look_at": [1.4, 95.0, 12.77], "focal": 20.0 },
+    "look": "AgX - Base Contrast",
     "white_balance": 8200,
-    "exposure_bias": -1.0
+    "exposure_bias": -1.5
   },
   "S6_looking_up": {
     "title": "Looking up",
     "modules": ["hall", "dressing"],
     "sun": "hall",
-    "haze": 0.0045,
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "air": { "sun_size": 0.22 },
     "camera": { "pos": [4.5, 56.0, 1.6], "look_at": [-6.0, 72.0, 22.0], "focal": 18.0 },
     "white_balance": 8200,
-    "exposure_bias": -0.65
+    "exposure_bias": -0.65,
+    "finish": { "glow": 0.02 }
   },
   "S7_stacks": {
     "title": "The stacks",
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "air": { "sun_size": 0.22 },
     "camera": { "pos": [11.2, 66.0, 1.6], "look_at": [15.8, 84.0, 3.2], "focal": 40.0, "fstop": 4.0 },
     "white_balance": 8200,
     "exposure_bias": 0.0
@@ -66,9 +74,10 @@
     "title": "The reading floor from the upper gallery",
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
-    "haze": 0.0045,
-    "camera": { "pos": [-14.6, 43.2, 15.8], "look_at": [2.0, 62.0, 0.0], "focal": 24.0 },
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "air": { "sun_size": 0.22 },
+    "camera": { "pos": [-14.6, 54.0, 15.8], "look_at": [5.55, 62.1, 0.74], "focal": 28.0 },
     "white_balance": 8200,
-    "exposure_bias": 0.0
+    "exposure_bias": -0.8
   }
 }
