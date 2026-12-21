@@ -39,7 +39,11 @@ The pinned Blender exporter uses one 12-bit exponential mantissa for normals
 and positions. It collapsed vertices on the far side of the hall. Use a
 scoped wrapper to preserve 24 bits for positions, leave unit normals at the
 stock precision and snap UVs only where the winding and areas survive.
-Restore the exporter in a finally block. The verifier checks the actual
+Restore the exporter in a finally block. Deflate compresses each finished meshopt GLB and the lighting fields for
+transfer when it saves space. The manifest records the original byte count
+and the hash and byte count of the packed file. The browser checks both
+lengths before passing the unchanged binary to the loader. The verifier
+checks the hash as well as the actual
 meshopt decode, including triangle area, UV bounds, winding and floor extent.
 
 ## Surface maps and provenance

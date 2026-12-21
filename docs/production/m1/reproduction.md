@@ -37,7 +37,11 @@ The manifest, report, camera metrics and JPEGs come back to
 `studio/out/farm/BAKE/`. The returned folder alone is insufficient for a walk.
 To fetch the complete bake while the same pod is available, use a separate
 job that copies only manifest files and `bay.json` into its output folder.
-On a fresh pod regenerate the bake. A camera or studio change invalidates
+To repack a previous bake without rendering, run
+`python3 studio/bake/pack.py /workspace/BAKE /workspace/NEW_DIRECTORY` on
+the farm. The destination must be new. The command verifies the source
+digests and only copies files named in the manifest. New bakes already do
+this packing. On a fresh pod regenerate the bake. A camera or studio change invalidates
 prior matches. For faster development use `--only hall` on **both** commands,
 `--samples 48` on the reference and `--samples 16` on the bake. A short run
 has visible sampling noise, especially on the fluted shafts and mouldings.
@@ -103,7 +107,7 @@ the requested refinements have settled. Check `failed` as well.
 ```sh
 node studio/bake/compare.mjs auto "$PWD/studio/out/farm/REF" studio/out/comparison
 node --test studio/bake/compare.test.mjs
-python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id studio.bake.test_projection studio.bake.test_tiles studio.bake.test_detail studio.bake.test_dressing
+python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id studio.bake.test_projection studio.bake.test_tiles studio.bake.test_detail studio.bake.test_dressing studio.bake.test_pack
 npm run check
 npm exec -- vite build --config apps/web/vite.bay.config.mjs
 ```
