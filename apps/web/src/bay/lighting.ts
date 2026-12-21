@@ -13,7 +13,7 @@ type XYZ = [number, number, number]
 export type Asset = { file: string, bytes: number, sha256: string }
 export interface Bake {
   schema: number
-  encoding?: 'AXT1'
+  encoding?: 'AXT1' | 'AXT2'
   finish?: import('./finish').Finish | null
   exposure: number
   sun: XYZ

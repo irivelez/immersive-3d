@@ -390,7 +390,7 @@ def main():
     manifest = {
         "solar": solar, "lut": lut, "volume": volume,
         "studioRevision": studio_revision(), "textureK": materials.texture_k(),
-        "schema": 1, "encoding": "AXT1", "dressing": props, "scans": scans, "only": args.only,
+        "schema": 1, "encoding": tiles.ENCODING, "dressing": props, "scans": scans, "only": args.only,
         "clearHeight": D.hall.ceiling.clear_height, "whiteBalance": shot.get("white_balance"),
         "finish": finish.settings(shot), "shot": "S5_reveal", "camera": shot.camera, "sun": list(vector),
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,

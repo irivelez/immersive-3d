@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackDressing } from '../../apps/web/src/bay/dressing-codec.ts'
-import { unpackTile } from '../../apps/web/src/bay/tiles.ts'
+import { tileEncoding, unpackTile } from '../../apps/web/src/bay/tiles.ts'
 import dimensions from '../dimensions.json' with { type: 'json' }
 
 const { hall } = dimensions
@@ -33,7 +33,8 @@ function halfFloatPeak(data, stride) {
 }
 
 async function verifyTexture(key, buffer, bake, atlas) {
-  if ((key === 'light' || key === 'preview') && bake.encoding === 'AXT1') {
+  if ((key === 'light' || key === 'preview') && bake.encoding) {
+    requireValid(tileEncoding(buffer) === bake.encoding, 'Surface map and manifest encoding differ')
     const { data, width, height } = await unpackTile(buffer)
     requireValid(key === 'light' ? width === atlas.size : width < atlas.size &&
       atlas.size % width === 0 && atlas.size / width <= atlas.margin, 'Bad material map dimensions or padding')
@@ -190,7 +191,7 @@ async function verify(dir) {
   const pages = bake.pages ?? [{ mesh: 'mesh', light: 'light', atlas: bake.atlas, geometry: bake.geometry }]
   requireValid(Array.isArray(pages) && pages.length, 'No lightmap pages')
   if (bake.encoding) {
-    requireValid(bake.encoding === 'AXT1' && bake.assets.density, 'Bad surface encoding or missing haze')
+    requireValid(['AXT1', 'AXT2'].includes(bake.encoding) && bake.assets.density, 'Bad surface encoding or missing haze')
     requireValid(bake.clearHeight === hall.ceiling.clear_height, 'Bake and hall dimensions differ')
     for (const material of ['marble_white', 'paving_marble', 'limestone_ashlar', 'cedar']) {
       const scan = bake.scans?.[material]

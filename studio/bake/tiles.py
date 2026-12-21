@@ -4,14 +4,17 @@ import zlib
 
 import numpy as np
 
+ENCODING = "AXT2"
+
 
 def encode(path, light, colour, factors):
     """Two stacked RGBA8 planes. The colour transform precedes lossless deflate.
 
     Log irradiance holds the blue shadows and the sunlit paving at once. Square
     root encoding of the linear base colour spends more codes on dark stone.
-    Split and horizontally difference the channels for compression. Row zero
-    is still the lower edge of the atlas.
+    Store R−G and B−G alongside G, then difference each row. Both transforms
+    wrap modulo 256, preserving every encoded byte including the two factors.
+    Row zero is still the lower edge of the atlas.
     """
     h, w, _ = light.shape
     if not (light.shape == colour.shape == factors.shape == (h, w, 3) and h == w):
@@ -26,8 +29,10 @@ def encode(path, light, colour, factors):
         store(4 + i, np.sqrt(np.maximum(0., colour[:, :, i])))
     store(3, factors[:, :, 1])
     store(7, factors[:, :, 0])
+    planes[0::4] -= planes[1::4]
+    planes[2::4] -= planes[1::4]
     planes[:, :, 1:] -= planes[:, :, :-1]
-    path.write_bytes(struct.pack("<4sI", b"AXT1", w) + zlib.compress(planes, level=6))
+    path.write_bytes(struct.pack("<4sI", ENCODING.encode("ascii"), w) + zlib.compress(planes, level=6))
 
 
 def write(out, suffix, light, colour, factors, margin):
