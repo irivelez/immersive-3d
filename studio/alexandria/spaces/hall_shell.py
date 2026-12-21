@@ -839,7 +839,7 @@ def far_opening(ctx, coll, g):
     # heavy frame of posts and rails that divides the opening into three bays and four tiers, as
     # the Pantheon's bronze door grille is divided. Every panel is square-ish cells with a lozenge
     # linking the midpoints of their sides, about 20 % open. From the door, 160 m away, the cells
-    # blur into one light; the 0.5 m posts and rails (7 px in S5 at 1920) still read, so the far
+    # blur into one light; the 0.5 m posts and rails (4 px in S5 at 1920) still read, so the far
     # window reads as a framed grille, not a lit screen. Analogy: Roman bronze transennae.
     grille = Part("far_grille")
     metal = "bronze_patina"
