@@ -106,20 +106,14 @@ vec4 honed(float cosine, float width, vec3 p, vec3 direction) {
   float lod = log2(max(1., mirrorFocal * spread * (2. * spread + 1.5 * cosine)));
   float scale = radius / float(textureSize(reflected, 0).y);
   vec4 sum = vec4(0.);
-  float clipped = 0.;
   for (int i = -6; i <= 6; ++i) {
     float x = float(i) * .45;
     vec2 coord = uv + vec2(0., x * scale);
+    if (coord.y < 0. || coord.y > 1.) continue;
     float weight = 1. / pow(1. + .5 * x * x, 1.5);
-    if (coord.y < 0. || coord.y > 1.) {
-      clipped += weight;
-      continue;
-    }
     sum += weight * textureLod(reflected, coord, lod);
   }
-  // Rays below the physical floor cannot contribute to an upper
-  // hemisphere reflection. Only missing screen coverage needs a fallback.
-  return sum / max(.001, sum.a + clipped);
+  return sum;
 }
 #endif
 
@@ -174,8 +168,7 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
       vec4 sampleSum = honed(cosine, width, p, reflect(ray, n));
       // At two GGX slope widths the integrated distribution has 80% of
       // its mass. Use the local probe for the unresolved wide-angle tail.
-      // The premultiplied alpha excludes the portion outside the screen.
-      glossy = glossy * (1. - .8 * sampleSum.a) + .8 * sampleSum.rgb;
+      if (sampleSum.a > .001) glossy = mix(sampleSum.rgb / sampleSum.a, glossy, .2);
     }
   #endif
   vec3 lit = diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;
