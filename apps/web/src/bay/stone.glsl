@@ -9,6 +9,23 @@ uniform vec3 halfCell;
 // the open door. The far lattice occludes itself, so it keeps probe gloss.
 uniform vec4 entrance;
 
+// The signed GGX slope CDF is x/sqrt(1+x²), ranging from -1 to 1.
+// Sample uniformly in probability rather than in wall coordinates.
+float slopeQuantile(float q) {
+  return q * inversesqrt(max(1. - q*q, 1e-7));
+}
+
+vec3 skyIntegral(vec3 centre, float spread, float lo, float hi) {
+  if (hi <= lo) return vec3(0.);
+  // Three-point Gauss-Legendre integral over a clipped marginal.
+  float q = .5 * (hi + lo);
+  float r = .387298335 * (hi - lo);
+  vec3 stepZ = vec3(0., 0., spread);
+  vec3 a = daylight(normalize(centre + stepZ * slopeQuantile(q - r)));
+  vec3 b = daylight(normalize(centre + stepZ * slopeQuantile(q)));
+  vec3 c = daylight(normalize(centre + stepZ * slopeQuantile(q + r)));
+  return (5.*(a+c) + 8.*b) * ((hi - lo) / 18.);
+}
 
 vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) {
   if (direction.y >= -.001 || p.y > entrance.y * 2.) return field;
@@ -20,22 +37,19 @@ vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) 
   vec2 highEdge = vec2(hole.y, hole.w);
   float spread = 2. * width * width * distanceToWall;
   vec4 edge = (vec4(lowEdge, highEdge) - hit.xyxy) / max(spread, .001);
-  vec4 cdf = .5 * edge * inversesqrt(1. + edge * edge);
+  vec4 cdf = edge * inversesqrt(1. + edge * edge);
   vec2 coverage = cdf.zw - cdf.xy;
-  vec2 aperture = clamp(hit, lowEdge, highEdge);
-  vec3 ray = normalize(vec3(aperture.x, hole.x, aperture.y) - p);
-  float fraction = coverage.x * coverage.y * smoothstep(0., .15, dot(n, ray));
-  // The horizon crosses the opening. Sample the visible span of the
-  // rough lobe, including the near-ground sky on downward reflections.
-  vec2 upper = clamp(hit + spread, lowEdge, highEdge);
-  vec2 lower = clamp(hit - spread, lowEdge, highEdge);
-  vec2 centre = (upper + lower) * .5;
-  vec2 radius = (upper - lower) * .32;
-  vec3 dc = vec3(centre.x, hole.x, centre.y) - p;
-  vec3 dx = vec3(radius.x, 0., radius.y);
-  vec3 dy = vec3(radius.x, 0., -radius.y);
-  vec3 skyMean = .25 * (daylight(normalize(dc + dx)) + daylight(normalize(dc - dx))
-                       + daylight(normalize(dc + dy)) + daylight(normalize(dc - dy)));
+  if (min(coverage.x, coverage.y) < 1e-5) return field;
+  // Preserve the bright horizon even when the lobe straddles the abrupt
+  // falloff into the lower hemisphere. Integrate each side separately.
+  float x = hit.x + spread * slopeQuantile(.5 * (cdf.x + cdf.z));
+  vec3 centre = vec3(x, hole.x, hit.y) - p;
+  float z = -centre.z / max(spread, .001);
+  float horizon = clamp(z * inversesqrt(1. + z*z), cdf.y, cdf.w);
+  vec3 skyMean = (skyIntegral(centre, spread, cdf.y, horizon)
+                + skyIntegral(centre, spread, horizon, cdf.w)) / coverage.y;
+  vec3 ray = normalize(vec3(x, hole.x, clamp(hit.y, hole.z, hole.w)) - p);
+  float fraction = .25 * coverage.x * coverage.y * smoothstep(0., .15, dot(n, ray));
   return mix(field, skyMean * exp(-extinction * distanceToWall), fraction);
 }
 #endif
