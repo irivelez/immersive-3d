@@ -325,7 +325,7 @@ def build(ctx, coll, at):
         count += 1
     # fishing boats coming in at dawn, outside the mouth (two of them cross the glitter path)
     skiff = boat(detail, 7.5, name="hb_skiff", sail=True)
-    for i, (px, py, hd) in enumerate(((500.0, -1982.0, 95.0), (286.0, -1795.0, 60.0), (707.0, -1795.0, 120.0),
+    for i, (px, py, hd) in enumerate(((500.0, -1982.0, 95.0), (770.6, -1816.3, 100.0), (560.0, -2080.0, 120.0),
                                       (-420.0, -1880.0, 75.0))):
         _place(f"hb_skiff_{i}", skiff, coll, (px, py), math.radians(hd), sea)
         count += 1
@@ -333,19 +333,19 @@ def build(ctx, coll, at):
     sailing = merchantman(detail, 26.0, under_sail=True, name="hb_merchant_sail")
     _place("hb_sailing", sailing, coll, (-60.0, at.quay - 1330.0), math.radians(70.0), sea)
     # another, nearer, running before the north-westerly for the mouth: in S1 it stands dark
-    # against the bright water beside the glitter path
-    _place("hb_sailing_near", sailing, coll, (404.0, -1940.0), math.radians(128.0), sea)
-    # the harbour at work in S1, looking east past the Pharos into the mouth: a merchantman
-    # under sail entering, galleys under oar going out (one close by, side-on), another
-    # merchantman under sail inside, ships at anchor deeper in, two boats close by, and one
-    # ship moored at the quay on Pharos island under the tower
+    # in the glitter of the sunrise, its linen sail lit through from behind
+    _place("hb_sailing_near", sailing, coll, (77.7, -1831.0), math.radians(115.0), sea)
+    # the harbour at work in S1, looking east along Pharos island to the tower and the mouth:
+    # merchantmen under sail making for the mouth, a galley under oar going out side-on, a
+    # boat rowing close by, one ship moored at the quay on the island under the tower, and
+    # behind the island the masts of ships under sail, at anchor and under oar in the harbour
     rowed_galley = galley(detail, 38.0, name="hb_galley_oars", oars=True)
     rowed = boat(detail, 7.0, name="hb_boat_oars", oars=True)
     work = ((sailing, (374.0, -1677.0), 90.0), (rowed_galley, (117.0, -1488.0), 240.0),
-            (sailing, (8.0, -1378.0), 200.0), (kinds[0], (-267.0, -1348.0), -100.0),
+            (sailing, (-51.0, -1448.5), 200.0), (kinds[0], (-267.0, -1348.0), -100.0),
             (kinds[1], (-386.0, -1156.0), -96.0), (kinds[0], (-581.0, -1091.0), -104.0),
-            (rowed, (571.0, -1805.0), 35.0), (skiff, (457.0, -1778.0), 75.0),
-            (rowed_galley, (-120.0, -1250.0), 170.0), (rowed_galley, (408.5, -1726.0), 246.0))
+            (rowed, (655.4, -1815.9), -110.0), (rowed_galley, (-120.0, -1250.0), 170.0),
+            (rowed_galley, (-3.9, -1694.1), -101.7))
     for i, (meshes, (px, py), hd) in enumerate(work):
         _place(f"hb_work_{i}", meshes, coll, (px, py), math.radians(hd), sea)
     count += len(work)
@@ -381,7 +381,7 @@ def foreground(ctx, coll):
     eye = D.visitor.eye_height
     detail = int(ctx.detail)
     heading = yaw - turn
-    breadth, sheer, bulwark, freeboard = 3.5, 0.55, 0.95, 1.9
+    breadth, sheer, bulwark, freeboard = 3.5, 0.25, 0.95, 1.9
     aft = -7.0
     n = 32 if detail else 16
     # stations closer together towards the stem, where the rails curve
