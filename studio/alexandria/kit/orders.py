@@ -79,6 +79,37 @@ def column_mesh(spec, style="ionic", detail=0):
     return mesh
 
 
+# Weathered variants for long rows, so neighbouring columns are not clones: each has its own
+# drum steps and joint widths, a plinth whose top arris is worn and chipped in its own places,
+# and (at detail 2) fillet arrises worn rounder at the foot. Variant 0 is column_mesh itself.
+VARIANTS = {1: (11, 0.55), 2: (23, 0.85), 3: (37, 0.40), 4: (53, 1.0), 5: (71, 0.70), 6: (89, 0.50)}
+
+
+def column_variant_mesh(spec, style="ionic", detail=0, variant=0):
+    """Like column_mesh, but variant n >= 1 is a slightly weathered sibling (see VARIANTS).
+    At detail 0 every variant is the plain column."""
+    if variant == 0 or detail == 0:
+        return column_mesh(spec, style, detail)
+    seed, wear = VARIANTS[1 + (variant - 1) % len(VARIANTS)]
+    key = f"AX_column_{style}_{spec.height:.2f}_{spec.lower_diameter:.2f}_d{detail}_w{variant}_{VERSION}"
+    mesh = bpy.data.meshes.get(key)
+    if mesh is not None:
+        return mesh
+    if style == "ionic":
+        g = geo.ionic_column(spec.height, spec.lower_diameter, spec.upper_diameter,
+                             int(spec.get("flutes", 24)), int(spec.get("drums", 13)),
+                             spec.get("base_height", 1.05), spec.capital_height,
+                             spec.get("plinth_side", spec.lower_diameter * 1.375), detail,
+                             seed=seed, wear=wear)
+    else:
+        g = geo.doric_column(spec.height, spec.lower_diameter, spec.upper_diameter,
+                             int(spec.get("flutes", 20)), int(spec.get("drums", 9)),
+                             spec.capital_height, detail, seed=seed, wear=wear)
+    mesh = _mesh(key, g, [materials.get("marble_white")])
+    print(f"[orders] {key}: {g.triangles()} triangles")
+    return mesh
+
+
 def entablature_mesh(length, spec, width, style="ionic", detail=0):
     """An entablature run along +Y from y = 0 to `length`, centred on x = 0, rising from z = 0.
 

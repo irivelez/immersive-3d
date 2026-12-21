@@ -32,7 +32,7 @@
   },
 
   "hall": {
-    "_label": "Interpretation. Column height after Didyma (19.7 m, analogy); bay after Didyma's axial spacing; length after the stoas 'longer than a stadion' that Strabo gives the Gymnasium (17.1.10, analogy); roofed nave span kept near the largest Greek timber spans (about 16 to 17 m, analogy).",
+    "_label": "Interpretation. Column height after Didyma (19.7 m, analogy); length after the stoas 'longer than a stadion' that Strabo gives the Gymnasium (17.1.10, analogy). The 5.4 m bay is our design, close to the average spacing that Didyma's flank allows (at most about 5.45 m; not yet checked against the excavation reports). The 16 m nave span is our design: the largest Greek clear timber spans recorded are about 11 to 13 m; Roman trusses spanned 25.75 m by 15 BC.",
     "bays": 30,
     "bay": 5.4,
     "length": 162.0,
@@ -58,9 +58,9 @@
     "entablature": { "architrave": 1.55, "frieze": 1.25, "cornice": 1.2, "top": 23.7 },
     "clerestory": {
       "_note": "Basilican section: the nave wall rises above the aisle roofs. One opening per bay on each side, centred between columns, no glass, bronze lattice allowed.",
-      "sill": 24.2, "head": 29.4, "opening_width": 3.0, "pier_depth": 1.2, "reveal_splay": 0.3, "_light_note": "Sized for the 62 degree sun: through a 1.6 m wall with 4.4 m openings only a 0.8 m slit of direct sun got through. A 1.2 m wall, 5.2 m openings and inner reveals splayed 0.3 m a side let about 2.6 m by 2.4 m of sun into each bay."
+      "sill": 25.4, "head": 32.6, "opening_width": 3.0, "pier_depth": 1.2, "reveal_splay": 0.3, "_light_note": "Sized for the 62 degree sun. Crossing the 1.2 m wall that sun drops 2.7 m, so light entering lower than that above the level sill never reaches the nave, and the nave eaves, 1.3 m beyond the wall, shade the 2.9 m of wall below them. With the 30 m ceiling the 5.2 m openings passed about 1.9 m of sun, which the grilles thinned until the integrated hall lost its pools; at 36 m the 7.2 m openings pass about 4.5 m and the eaves clear them. Inner reveals splay 0.3 m a side."
     },
-    "ceiling": { "clear_height": 30.0, "beam_depth": 1.3, "coffer_module": 2.7, "material": "cedar" },
+    "ceiling": { "clear_height": 36.0, "beam_depth": 1.3, "coffer_module": 2.7, "material": "cedar", "_clear_height_note": "The brief asks for 35 to 45 m. At 36 m the columns rise to 55% of the clear height, as Milan's nave piers do (about 24.5 of 45 m; a reference for the feeling, not evidence)." },
     "aisle": {
       "clear_height": 21.0,
       "gallery_levels": [7.2, 14.2],
@@ -68,7 +68,7 @@
       "niche": { "tier_height": 2.9, "bay_width": 3.6, "depth": 0.75, "cell": 0.46, "first_sill": 0.9, "_note": "Tiers of pigeonhole cupboards for rolls, after the niche tiers and galleries of later libraries (Celsus, analogy)." }
     },
     "entrance": { "door_width": 6.2, "door_height": 13.6, "porch_depth": 14.0, "_label": "Great door after Didyma's (about 5.6 by 14 m, analogy)." },
-    "far_end": { "window_sill": 12.0, "window_head": 27.0, "window_width": 9.0, "shrine_depth": 12.0, "_note": "The far end holds the shrine of the Muses (Strabo attests a Mouseion with a priest; the statues are our design) below a great latticed opening." }
+    "far_end": { "window_sill": 13.0, "window_head": 31.0, "window_width": 9.0, "shrine_depth": 12.0, "_note": "The far end holds the shrine of the Muses (Strabo attests a Mouseion with a priest; the statues are our design) below a great latticed opening." }
   },
 
   "approach": {
