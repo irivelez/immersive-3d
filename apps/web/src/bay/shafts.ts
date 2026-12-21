@@ -103,6 +103,8 @@ export function shaftsPass(renderer: WebGLRenderer, shared: Shared, finish: Fini
     for (const target of [lowDepth, raw, ...history]) target.setSize(lowSize.x, lowSize.y)
     valid = false
   }
+  // A restored context brings the targets back empty, at the same size.
+  renderer.domElement.addEventListener('webglcontextrestored', () => { valid = false })
 
   // Keep averaging a still view after the walk stops drawing. Wait one frame
   // to see whether the walk draws again, so a moving view never draws twice.
@@ -140,12 +142,15 @@ export function shaftsPass(renderer: WebGLRenderer, shared: Shared, finish: Fini
       for (let i = 0; i < iterations; i++) {
         const still = valid && (i > 0 || viewProjection.equals(previous))
         let blend: number
+        // A still view restarts its average, so no reprojected history (and no
+        // haze dragged across a silhouette while moving) survives into it.
         if (!valid) [blend, accumulated] = [1, 1]
         else if (still) {
           accumulated = Math.min(accumulated + 1, tier.frames)
           blend = 1 / accumulated
-        } else [blend, accumulated] = [tier.moving, Math.round(1 / tier.moving)]
-        march.material.uniforms.serial!.value = serial++
+        } else [blend, accumulated] = [tier.moving, 0]
+        march.material.uniforms.serial!.value = serial
+        serial = (serial + 1) % 1024
         draw(raw, march)
         const uniforms = resolve.material.uniforms
         uniforms.history!.value = history[read]!.texture

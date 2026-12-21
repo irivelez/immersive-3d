@@ -114,7 +114,7 @@ vec4 shafts(vec3 origin, vec3 ray, float reach, float jitter, float spin) {
       float z = start.z + t * ray.z;
       // A Vogel spiral over the disc, turned every frame.
       float k = float(i * STEPS + j);
-      float r = sqrt((k + .5) / float(INTERVALS * STEPS));
+      float r = sqrt(fract((k + .5) / float(INTERVALS * STEPS) + spin * .159154943));
       float angle = k * 2.39996323 + spin;
       vec3 lean = tanSun * r * (cos(angle) * across + sin(angle) * upward);
       float lever = max(0., occluder - z) / sun.z;
