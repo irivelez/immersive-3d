@@ -753,14 +753,16 @@ def build(ctx):
         try:
             if "spots" in spec:   # someone else's places: the harbour team's quay
                 rng = random.Random(spec["seed"])
-                for x, y, z, turn in quay_spots(spec["count"], spec["seed"]):
+                for x, y, z, _ in quay_spots(spec["count"], spec["seed"]):
                     fid = rng.choice(spec["figures"])
                     if fid not in meshes:
                         skipped.add(fid)
                         continue
+                    # side-on to the camera, towards the ships or the land: a profile reads best at 10 px
+                    heading = (math.degrees(math.atan2(x - cam.x, y - cam.y)) + rng.choice((-90.0, 90.0))
+                               + rng.uniform(-20.0, 20.0))
                     skin, hair = rng.choice(CROWD_PEOPLE)
-                    put(fid, x, y, z, math.degrees(turn), dict(rng.choice(spec["dress"]), skin=("skin", skin),
-                                                               hair=("hair", hair)),
+                    put(fid, x, y, z, heading, dict(rng.choice(spec["dress"]), skin=("skin", skin), hair=("hair", hair)),
                         mirrored=rng.random() < 0.5, size=rng.uniform(0.95, 1.04))
             elif "seats" in spec:
                 if "sitter" not in meshes:
