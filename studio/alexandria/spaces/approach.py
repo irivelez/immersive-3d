@@ -191,13 +191,39 @@ def kerbs(b, lip, width, y0, y1, top, bottom, rng, detail):
                                             yb - j - 0.0005, yb + j + 0.0005)
     return b
 
-def gable(b, x0, x1, y0, y1, eave, pitch, thick=0.3):
-    """A gabled roof slab running along Y between x0 and x1 (ridge in the middle)."""
+def gable(b, x0, x1, y0, y1, eave, pitch, thick=0.3, lip=None):
+    """A gabled roof slab running along Y between x0 and x1 (ridge in the middle). With `lip`,
+    the slab is only as thick as a tile for that depth in from each eave, so the eave shows
+    the edge of the tiles and a shadow line over the cornice, not the slab."""
     xm = (x0 + x1) / 2
-    ridge = eave + abs(xm - x0) * math.tan(math.radians(pitch))
-    outline = [(x0, eave), (xm, ridge), (x1, eave), (x1, eave - thick), (xm, ridge - thick), (x0, eave - thick)]
+    t = math.tan(math.radians(pitch))
+    ridge = eave + abs(xm - x0) * t
+    if lip is None:
+        outline = [(x0, eave), (xm, ridge), (x1, eave), (x1, eave - thick), (xm, ridge - thick), (x0, eave - thick)]
+    else:
+        d, e, zl = math.copysign(lip, xm - x0), 0.06, eave + lip * t
+        outline = [(x0, eave), (xm, ridge), (x1, eave), (x1, eave - e), (x1 - d, zl - e), (x1 - d, zl - thick),
+                   (xm, ridge - thick), (x0 + d, zl - thick), (x0 + d, zl - e), (x0, eave - e)]
     b.block().prism(outline, "y", y0, y1)
     return ridge
+
+
+def tiles(b, x0, x1, y0, y1, eave, pitch, step=0.62, r=0.075):
+    """Pan-and-cover tiling on a gable from `gable`: a row of cover tiles down each slope over
+    every joint between the pans, in step with the antefixes, and a ridge of cover tiles."""
+    xm = (x0 + x1) / 2
+    t = math.tan(math.radians(pitch))
+    ridge = eave + abs(xm - x0) * t
+    y = y0 + step / 2
+    while y < y1:
+        for xe in (x0, x1):
+            # the foot of each row starts inside its antefix, the head inside the ridge
+            xs = xe + math.copysign(0.06, xm - xe)
+            rod(b, (xs, y, eave + 0.06 * t), (xm, y, ridge), r, 6)
+        y += step
+    b.block().lathe([(0.001, y0), (1.5 * r, y0), (1.5 * r, y1), (0.001, y1)], 8, centre=(xm, 0.0, ridge),
+                    axis="y", smooth=False)
+    return b
 
 
 def gable_end(b, x0, x1, y0, y1, eave, pitch):
@@ -207,12 +233,15 @@ def gable_end(b, x0, x1, y0, y1, eave, pitch):
     b.plain().prism([(x0, eave - 0.05), (x1, eave - 0.05), (xm, ridge - 0.1)], "y", y0, y1)
 
 
-def antefixes(b, x, y0, y1, z, step=0.62, height=0.34, width=0.24):
-    """A row of upright terracotta antefixes along an eave (seen against the sky)."""
+def antefixes(b, x, y0, y1, z, step=0.62, height=0.38, width=0.26):
+    """A row of upright terracotta antefixes along an eave (seen against the sky), one at the
+    foot of each row of cover tiles: a palmette's rounded fan on a short base."""
+    fan = [(0.5, 0.45), (0.47, 0.62), (0.38, 0.78), (0.22, 0.93), (0.0, 1.0)]
+    half = [(0.5, 0.0)] + fan
+    shape = half + [(-u, v) for u, v in reversed(fan[:-1])] + [(-0.5, 0.0)]
     y = y0 + step / 2
     while y < y1:
-        b.block().prism([(y - width / 2, z), (y + width / 2, z), (y + width / 2, z + height * 0.6),
-                         (y, z + height), (y - width / 2, z + height * 0.6)], "x", x - 0.03, x + 0.03)
+        b.block().prism([(y + u * width, z + v * height) for u, v in shape], "x", x - 0.03, x + 0.03)
         y += step
 
 
@@ -621,7 +650,9 @@ def forecourt(ctx, coll, at):
     pitch = 15.0
     over = cornice + 0.3
     for x0, x1 in ((axis - over, half + 1.2), (-axis + over, -half - over)):
-        gable(st, x0, x1, y_n - 0.9, y_s, eave + 0.02, pitch)
+        gable(st, x0, x1, y_n - 0.9, y_s, eave + 0.02, pitch, lip=0.42 if detail else None)
+        if detail:
+            tiles(st, x0, x1, y_n - 0.9, y_s, eave + 0.02, pitch)
     st.use(ASHLAR)
     for x0, x1 in ((axis - over, half + 1.2), (-axis + over, -half - over)):
         gable_end(st, x0, x1, y_n - 0.9, y_n - 0.6, eave, pitch)
@@ -634,8 +665,8 @@ def forecourt(ctx, coll, at):
             st.block().box(x0, x1, y - 0.18, y + 0.18, zc - 0.42, zc)
     if detail:
         st.use("terracotta")
-        antefixes(st, axis - over + 0.05, y_n, y_s, eave - 0.05)
-        antefixes(st, -axis + over - 0.05, y_n, y_s, eave - 0.05)
+        antefixes(st, axis - over + 0.05, y_n - 0.9, y_s, eave - 0.015)
+        antefixes(st, -axis + over - 0.05, y_n - 0.9, y_s, eave - 0.015)
     lib.add("forecourt_stoas", st.mesh(), coll)
 
     furniture(ctx, coll, at, g, detail)
@@ -924,7 +955,9 @@ def walk(ctx, coll, at):
     spans = ((ax - over, outer + 1.2), (-ax + over, -east - over))
     st.use("terracotta")
     for x0, x1 in spans:
-        gable(st, x0, x1, y_n, y_s, eave + 0.02, pitch)
+        gable(st, x0, x1, y_n, y_s, eave + 0.02, pitch, lip=0.42 if detail else None)
+        if detail:
+            tiles(st, x0, x1, y_n, y_s, eave + 0.02, pitch)
     st.use(ASHLAR)
     for x0, x1 in spans:
         gable_end(st, x0, x1, y_n, y_n + 0.3, eave, pitch)
@@ -938,9 +971,9 @@ def walk(ctx, coll, at):
             st.block().box(x0, x1, y - 0.22, y + 0.22, zc - 0.55, zc)
     if detail:
         st.use("terracotta")
-        antefixes(st, ax - over + 0.05, y_n, y_s, eave - 0.05)
-        antefixes(st, -ax + over - 0.05, y_n, y_s, eave - 0.05)
-        antefixes(st, -east - over + 0.05, y_n, y_s, eave - 0.05)
+        antefixes(st, ax - over + 0.05, y_n, y_s, eave - 0.015)
+        antefixes(st, -ax + over - 0.05, y_n, y_s, eave - 0.015)
+        antefixes(st, -east - over + 0.05, y_n, y_s, eave - 0.015)
     lib.add("walk_stoas", st.mesh(), coll)
 
 
