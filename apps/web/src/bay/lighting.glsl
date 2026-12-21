@@ -37,10 +37,14 @@ vec3 display(vec3 radiance) {
   return texture(agx, (unit * (lutRange.z - 1.) + .5) / lutRange.z).rgb;
 }
 
-vec3 background(vec3 viewRay) {
+vec3 daylight(vec3 viewRay) {
   vec2 uv = vec2(.5 + atan(viewRay.x, viewRay.y) / (2. * pi),
                  .5 + asin(clamp(viewRay.z, -1., 1.)) / pi);
-  vec3 colour = texture(sky, uv).rgb;
+  return textureLod(sky, uv, 0.).rgb;
+}
+
+vec3 background(vec3 viewRay) {
+  vec3 colour = daylight(viewRay);
   if (dot(viewRay, sun) > cos(discRadius)) {
     colour += solarIrradiance / (pi * sin(discRadius) * sin(discRadius));
   }

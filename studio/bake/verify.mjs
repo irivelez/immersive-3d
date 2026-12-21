@@ -37,12 +37,11 @@ function halfFloatPeak(data, stride) {
 
 async function verifyTexture(key, buffer, bake, atlas) {
   if (key === 'marble') {
-    const patches = bake.pages.filter(page => page.marble)
-    requireValid(patches.length === 1, 'Expected one close-range marble page')
-    const width = patches[0].marble.size
+    const width = bake.pages.find(page => page.marble).marble.size
     requireValid(Number.isInteger(width) && width >= 512 && width <= 4096, 'Bad marble size')
     const values = inflateSync(new Uint8Array(buffer), { maxOutputLength: width ** 2 })
-    requireValid(values.length === width ** 2 && values.some(v => v), 'Missing marble detail')
+    requireValid(values.length === width ** 2 && values.reduce((n, v) => n + Number(v > 0), 0) >= values.length * .05,
+      'Missing marble detail')
     return { width, height: width, bytes: values.length }
   }
   if ((key === 'light' || key === 'preview') && bake.encoding) {
@@ -101,7 +100,9 @@ function floorMetres(floor) {
   }
 }
 
-async function verifyGeometry(buffer, expected, assembledFloor, file) {
+async function verifyGeometry(buffer, page, assembledFloor, file, hasMarble) {
+  const { geometry: expected, marble } = page
+  const detail = marble ? { triangles: 0, leftArea: 0, rightArea: 0 } : undefined
   const header = new DataView(buffer)
   requireValid(header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 &&
     header.getUint32(8, true) === buffer.byteLength, 'Expected a complete glTF 2.0 binary')
@@ -119,7 +120,7 @@ async function verifyGeometry(buffer, expected, assembledFloor, file) {
     const name = mesh.material.name
     requireValid(name && mesh.material.isMeshStandardMaterial, 'Expected named PBR material')
     const geo = mesh.geometry
-    const { position, normal, uv1 } = geo.attributes
+    const { position, normal, uv, uv1 } = geo.attributes
     for (const [attr, size] of Object.entries({ position: 3, normal: 3, uv: 2, uv1: 2 })) {
       const a = geo.getAttribute(attr)
       requireValid(a?.itemSize === size && a.count === position.count, `${name}: missing or malformed ${attr}`)
@@ -170,6 +171,25 @@ async function verifyGeometry(buffer, expected, assembledFloor, file) {
       a.applyMatrix4(mesh.matrixWorld)
       b.applyMatrix4(mesh.matrixWorld)
       c.applyMatrix4(mesh.matrixWorld)
+      if (hasMarble && name === 'AX_marble_white') {
+        // The shader uses U = 0 to disable the close map. A triangle must
+        // be wholly inactive or have three valid coordinates on a low shaft.
+        const x = uv.getX(i), y = uv.getX(j), z = uv.getX(k)
+        if (x || y || z) {
+          const s = uv.getY(i), t = uv.getY(j), r = uv.getY(k)
+          const area = Math.abs((y - x) * (r - s) - (z - x) * (t - s)) / 2
+          requireValid(detail && Math.min(x, y, z) > 0 && Math.min(s, t, r) >= 0 &&
+            Math.max(x, y, z, s, t, r) <= 1 && area > 0, `${file}: invalid marble TEXCOORD_0`)
+          // Mirror detail.py's patch selection in the exported Y-up frame.
+          const reach = hall.column.lower_diameter + .001
+          const station = (page.start + page.end) / 2
+          requireValid([a, b, c].every(p => p.y < 5.001 && Math.abs(p.z + station) < reach &&
+            Math.abs(Math.abs(p.x) - hall.nave_width / 2) < reach), `${file}: misplaced marble patch`)
+          detail.triangles++
+          if (a.x < 0) detail.leftArea += area
+          else detail.rightArea += area
+        }
+      }
       if (Math.abs(a.y - hall.floor_level) < .05 && a.y === b.y && a.y === c.y) {
         floor.expandByPoint(a).expandByPoint(b).expandByPoint(c)
       }
@@ -182,6 +202,14 @@ async function verifyGeometry(buffer, expected, assembledFloor, file) {
   })
   requireValid(materials.length === primitives.length && triangles === expected.triangles,
     'Decoded scene differs from the exported primitive or triangle count')
+  if (detail) {
+    // Export triangulates polygons. Check both shafts and the area of
+    // their UV triangles against the pre-export atlas, allowing rounding.
+    const area = detail.leftArea + detail.rightArea
+    requireValid(Number.isInteger(marble.faces) && marble.faces > 0 && detail.triangles >= marble.faces &&
+      detail.leftArea > 0 && detail.rightArea > 0 && Number.isFinite(marble.occupancy) &&
+      Math.abs(area - marble.occupancy) <= .01 * marble.occupancy, `${file}: missing or incomplete marble UV coverage`)
+  }
   if (collapsed) errors.push(`${file}: ${collapsed} zero-area triangles after decoding`)
   if (collapsedUV) errors.push(`${file}: ${collapsedUV} collapsed lightmap triangles`)
   if (inverted) warnings.push(`${file}: ${inverted} triangles oppose their averaged vertex normal`)
@@ -189,7 +217,7 @@ async function verifyGeometry(buffer, expected, assembledFloor, file) {
   if (maxBoundsError > .001) warnings.push(`${file}: decoded positions differ from accessor bounds by more than 1 mm`)
   assembledFloor.union(floor)
   return {
-    materials, triangles, collapsed, inverted, collapsedUV, uvMin, uvMax, maxBoundsError,
+    materials, triangles, collapsed, inverted, collapsedUV, uvMin, uvMax, maxBoundsError, detail,
     floorMetres: floorMetres(floor),
     bytes: [...buffers].reduce((sum, attr) => sum + attr.array.byteLength, 0),
   }
@@ -234,6 +262,8 @@ async function verify(dir) {
   let sharedDownloadBytes = manifest.byteLength, sharedTextureBytes = 0
   let dressing
   requireValid(!!bake.dressing === !!bake.assets.dressing, 'Missing dressing data or metadata')
+  requireValid(pages.filter(page => page.marble).length === (bake.assets.marble ? 1 : 0),
+    'Close-range marble needs both one declared page and one texture asset')
   const textures = {}, meshes = new Map(), floor = new Box3()
   // Decode one asset at a time. Keep only counts, bounds and byte sizes.
   for (const [key, asset] of Object.entries(bake.assets)) {
@@ -255,7 +285,7 @@ async function verify(dir) {
       sharedDownloadBytes += bytes.byteLength
       sharedTextureBytes += dressing.textureBytes
     } else if (ref?.role === 'mesh') {
-      meshes.set(key, await verifyGeometry(data, ref.page.geometry, floor, asset.file))
+      meshes.set(key, await verifyGeometry(data, ref.page, floor, asset.file, !!bake.assets.marble))
     } else {
       textures[key] = await verifyTexture(ref?.role ?? key, data, bake, ref?.page.atlas)
       if (!ref) {
@@ -299,7 +329,10 @@ async function verify(dir) {
     const downloadBytes = bytes.reduce((a, b) => a + b, firstFrameDownloadBytes)
     const limit = (mobile ? 59 : 149) * 1_000_000
     if (downloadBytes > limit) errors.push('First frame exceeds the walk transfer budget')
-    return { downloadBytes, refinements: allowed, largestUpgradeBytes: Math.max(0, ...bytes) }
+    // One retained compressed body per upgrade, plus at most one transient
+    // copy of the largest map while the serial worker owns its input.
+    return { downloadBytes, refinements: allowed, compressedCacheBytes: downloadBytes - firstFrameDownloadBytes,
+      largestUpgradeBytes: Math.max(0, ...bytes) }
   }
   const previews = reports.filter(page => page.preview).reduce((n, page) => n + page.coarseTextureBytes, 0)
   return {

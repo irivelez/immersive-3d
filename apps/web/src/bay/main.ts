@@ -29,7 +29,7 @@ async function start() {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })
   if (!gl) throw new Error('This study needs WebGL 2. Enable hardware acceleration and reload.')
   const renderer = new WebGLRenderer({ canvas, context: gl, antialias: true })
-  const response = await fetch('./bake/bay.json')
+  const response = await fetch('./bake/bay.json', { cache: 'no-cache' })
   if (!response.ok) throw new Error('The hall bake is missing. Set BAY_ASSETS to the folder containing bay.json.')
   const manifest = await response.arrayBuffer()
   const bake: Bake = JSON.parse(new TextDecoder().decode(manifest))

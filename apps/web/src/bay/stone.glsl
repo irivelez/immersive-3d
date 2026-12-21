@@ -3,6 +3,32 @@ uniform sampler2D dfgLUT;
 uniform float roughness;
 uniform vec3 halfCell;
 
+#ifdef BRONZE
+// The first angular moment cannot resolve the open sky in the reflected
+// ray of a door leaf. Integrate a separable GGX slope distribution across
+// the actual outer edge of either end opening. The sky excludes the lamp.
+uniform vec4 entrance;
+uniform vec4 farOpening;
+
+vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) {
+  vec4 hole = direction.y < 0. ? entrance : farOpening;
+  if (abs(direction.y) < .001) return field;
+  float distanceToWall = (hole.x - p.y) / direction.y;
+  if (distanceToWall <= 0.) return field;
+  vec2 hit = p.xz + distanceToWall * direction.xz;
+  vec2 lowEdge = vec2(-hole.y, hole.z);
+  vec2 highEdge = vec2(hole.y, hole.w);
+  float spread = 2. * width * width * distanceToWall;
+  vec4 edge = (vec4(lowEdge, highEdge) - hit.xyxy) / max(spread, .001);
+  vec4 cdf = .5 * edge * inversesqrt(1. + edge * edge);
+  vec2 coverage = cdf.zw - cdf.xy;
+  vec2 patch = clamp(hit, lowEdge, highEdge);
+  vec3 ray = normalize(vec3(patch.x, hole.x, patch.y) - p);
+  float fraction = coverage.x * coverage.y * smoothstep(0., .15, dot(n, ray));
+  return mix(field, daylight(ray) * exp(-extinction * distanceToWall), fraction);
+}
+#endif
+
 #ifdef PAVING
 uniform sampler2D reflected;
 uniform vec2 viewport;
@@ -77,6 +103,9 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
   vec3 fresnel = f0 * dfg.x + dfg.y;
   vec3 uvw = (p - minimum) / (maximum - minimum) + halfCell * n;
   vec3 glossy = incident(uvw, reflect(ray, n) * (1. - width * width), false);
+  #ifdef BRONZE
+    glossy = openingReflection(glossy, p, n, reflect(ray, n), width);
+  #endif
   #ifdef PAVING
     if (reflectionEnabled && abs(p.z - planeHeight) < .02 && n.z > .99) {
       vec4 sampleSum = honed(cosine, width, p, reflect(ray, n));

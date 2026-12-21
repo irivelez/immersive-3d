@@ -60,6 +60,21 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
   sizes in `scans`, linked to the [CC0 records](../../../studio/assets/manifest.json).
   Keep the baked maps, scans, full-resolution PNGs and server logs out of Git.
 
+## Inspect three other surfaces
+
+To test the entrance masonry, polished bands and bronze lattice separately,
+make the following companion set from the same S5 meter. All cameras are
+at 1.60 m. The grille uses a long lens to see individual bars. Their
+[locations and lenses](../../../studio/bake/details.json) are shared with the
+viewer. Set REF to the new companion job for this comparison only.
+
+```sh
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/compare-views.py -- --out "$OUT" --bake /workspace/BAKE --details --samples 192'
+```
+
+Use `?view=ashlar`, `?view=paving` and `?view=grille` for manual inspection.
+These additional scores are separate from the two principal eye-level views.
+
 ## Compare a shader change without rebaking
 
 ```sh
@@ -113,6 +128,14 @@ npm exec -- vite build --config apps/web/vite.bay.config.mjs
 ```
 
 The comparison accepts a server URL ending in `bay.html` in place of `auto`.
+Run `python3 -m compileall -q studio/bake` before starting a farm job to
+catch syntax errors even in modules that import Blender. To compare texture
+axis handling against the native renderer, run the following farm check.
+
+```sh
+.bridge/farm run '"$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/check-projection.py'
+```
+
 With BAY_ASSETS set, the checks include a live WebGL walk, decoder delivery,
 reflection and page refinement. The static build emits `studio/out/web-bay`.
 Without a manifest it emits a shell with a missing-bake message. Serve the

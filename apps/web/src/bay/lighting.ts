@@ -4,10 +4,12 @@ import {
   type Color,
 } from 'three'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
 import type { Page } from './stream'
 import { readAsset } from './asset'
 import type { Reflection } from './reflection'
 import stone from './stone.glsl?raw'
+import joints from './joints.glsl?raw'
 import lighting from './lighting.glsl?raw'
 
 type XYZ = [number, number, number]
@@ -113,10 +115,20 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
   environment.renderOrder = 100
 
   function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
+    const { wall_thickness: depth, length, entrance, far_end: far } = dimensions.hall
+    const { ashlar, paving } = dimensions.kit
+    const limestone = name === 'AX_limestone_ashlar'
+    const pavingSlab = name === 'AX_paving_marble'
     return new ShaderMaterial({
       name, defines: { USE_UV1: 1, ...(floor && { PAVING: 1 }), ...(bake.encoding && { SURFACE_MAP: 1 }),
+        ...(name.startsWith('AX_bronze') && { BRONZE: 1 }),
+        ...(limestone && { ASHLAR_JOINTS: 1 }), ...(pavingSlab && { PAVING_JOINTS: 1 }),
         ...(marble && name === 'AX_marble_white' && { MARBLE: 1 }) },
       uniforms: { ...shared, dfgLUT, albedo: { value: colour }, roughness: { value: roughness }, irradiance,
+        entrance: { value: [-depth, entrance.door_width / 2, 0, entrance.door_height] },
+        jointKit: { value: limestone ? [ashlar.block_length, ashlar.course_height, ashlar.joint, length]
+          : [paving.slab, paving.slab, paving.joint, length] },
+        farOpening: { value: [length + depth, far.window_width / 2, far.window_sill, far.window_head] },
         marble: { value: marble } },
       vertexShader: `
         varying vec2 detailUV;
@@ -133,7 +145,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
           detailUV = vec2(uv.x, 1. - uv.y);
           gl_Position = projectionMatrix * viewMatrix * world;
         }`,
-      fragmentShader: lighting + stone + `
+      fragmentShader: lighting + stone + joints + `
         varying vec2 detailUV;
         uniform sampler2D marble;
         varying vec3 point;
@@ -165,6 +177,8 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
             #endif
             float metal = light.a;
             float width = max(material.a, .04);
+            fineJoints(studio(point), studio(normalize(outward)), chart, vec2(float(textureSize(irradiance, 0).x)),
+                       base, width);
           #else
             vec3 energy = texture(irradiance, chart).rgb;
             vec3 base = albedo;
