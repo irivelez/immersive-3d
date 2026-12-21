@@ -358,18 +358,21 @@ def tympanum(b, base, zb, apex, slope, face, rng, course=1.04, joint=0.006, deep
 
 
 def acroteria(b, y, z_mid, places, z_sides):
-    """Palmette acroteria: a fan of lobes on a pair of volute scrolls, cut from a slab."""
-    for (x, scale), z in zip(places, [z_mid] + list(z_sides)):
+    """Palmette acroteria: a fan of lobes on a pair of volute scrolls, cut from a slab. The
+    corner ones are not copies of the central one: fewer, taller lobes, as lateral
+    acroteria often differed from the central one (analogy)."""
+    for k, ((x, scale), z) in enumerate(zip(places, [z_mid] + list(z_sides))):
         pts = []
-        lobes = 9
+        lobes = 9 if k == 0 else 7
+        tall = 1.3 if k == 0 else 1.55
         steps = lobes * 8
         for i in range(steps + 1):
             a = math.pi * i / steps
             phase = (lobes * a / math.pi) % 1.0
             # separate leaves with deep notches between them, the middle ones longest
-            leaf = 0.42 + 0.58 * math.sin(math.pi * phase) ** 0.55
+            leaf = 0.42 + 0.58 * math.sin(math.pi * phase) ** (0.55 if k == 0 else 0.8)
             r = 1.55 * scale * leaf * (0.8 + 0.2 * math.sin(a))
-            pts.append((x + r * math.cos(a), z + 0.35 * scale + r * math.sin(a) * 1.3))
+            pts.append((x + r * math.cos(a), z + 0.35 * scale + r * math.sin(a) * tall))
         pts.append((x - 0.75 * scale, z))
         pts.append((x + 0.75 * scale, z))
         pts = [pts[-1]] + pts[:-2] + [pts[-2]]
@@ -415,6 +418,22 @@ def podium(ctx, coll, at):
             dz = rng.uniform(-0.003, 0.0015) if detail else 0.0
             steps.block().prism([(u, v + dz) for u, v in outline], "x", x + 0.003, xb - 0.003)
             x = xb
+    if detail:
+        # grit swept into the inner corner of each tread: blown sand and dirt, thin in the
+        # middle where feet pass and thicker towards the ends of the flight
+        for j in range(1, risers):
+            z = -j * rise
+            yb = edge - j * tread + tread
+            x = -half
+            while x < half - 1e-3:
+                xb = min(half, x + rng.uniform(0.6, 1.8))
+                f = rng.uniform(0.3, 1.0) * (0.25 + 0.75 * (abs(x + xb) / 2 / half) ** 2)
+                if f > 0.12:
+                    steps.use("sand" if rng.random() < 0.45 else "earth").block()
+                    steps.prism([(yb + 0.002, z - 0.004), (yb - 0.06 * f, z - 0.004), (yb + 0.002, z + 0.035 * f)],
+                                "x", x, xb)
+                x = xb
+        steps.use(MARBLE)
     lib.add("porch_steps", steps.mesh(), coll)
 
     body = Builder("podium", seed=22)
@@ -431,7 +450,25 @@ def podium(ctx, coll, at):
         ya, yb = at.steps_foot - pl.front, edge + 0.6
         flush = (1, 0, 1, 1) if s < 0 else (0, 1, 1, 1)      # the side against the flight stays flush
         body.use(MARBLE).block().loft(x0, x1, ya, yb, base_profile(g - 0.08, 0.3), mask=flush)
-        body.use(GRANITE).block().cbox(x0, x1, ya, yb, g + 0.66, pl.top - 0.6, 0.03)
+        body.use(GRANITE)
+        if detail:
+            # two courses of big granite blocks with staggered joints and unequally worn arrises
+            za, zm, zt = g + 0.66, (g + 0.66 + pl.top - 0.6) / 2 + rng.uniform(-0.15, 0.15), pl.top - 0.6
+            for k, (z0, z1) in enumerate(((za, zm), (zm, zt))):
+                xs = [x0, x0 + (x1 - x0) * (0.42 if k == 0 else 0.58), x1]
+                y = ya
+                first = True
+                while y < yb - 1e-3:
+                    y1 = min(yb, y + (rng.uniform(1.1, 2.0) if first and k == 1 else rng.uniform(2.0, 2.9)))
+                    first = False
+                    if yb - y1 < 1.0:
+                        y1 = yb
+                    for xa, xb in zip(xs, xs[1:]):
+                        body.block().cbox(xa + 0.003, xb - 0.003, y + 0.003, y1 - 0.003, z0 + 0.003, z1 - 0.003,
+                                          rng.uniform(0.015, 0.045))
+                    y = y1
+        else:
+            body.block().cbox(x0, x1, ya, yb, g + 0.66, pl.top - 0.6, 0.03)
         body.use(MARBLE).block().loft(x0, x1, ya, yb, crown_profile(pl.top - 0.6, 0.33))
         body.block().cbox(x0 - 0.12, x1 + 0.12, ya - 0.12, yb + 0.12, pl.top, pl.top + 0.16, 0.02)
     lib.add("podium", body.mesh(), coll)
