@@ -24,7 +24,12 @@ For every figure in figures.CAST:
      a finished garment becomes a collider for the next.
   4. Body, hair, garments and held things are joined into one static mesh per figure
      (`fig_<id>`, full detail) plus a decimated copy (`fig_<id>_lo`, detail 0).
-A close render of every figure (three views) is written to --out for judging.
+A close render of every figure (three views, in the studio's own materials, climbers on a
+studio ladder) is written to --out for judging. To try other cloth settings on a few figures,
+bake them as a part with overrides and compare the close renders, e.g.
+    ... bake_cast.py -- --out $OUT --part g --only talker_a --frames 90 --cloth self=0,air=1,bending=6
+and merge only the figures you keep: --merge g:talker_a,v4 (v4: a published library copied
+into the parts folder).
 """
 import argparse
 import math
@@ -51,7 +56,8 @@ parser.add_argument("--version", default="v1")
 parser.add_argument("--only", default="")
 parser.add_argument("--no-library", action="store_true")
 parser.add_argument("--part", help="write the figures to studio/.cache/people/parts/PART.blend (shared on the pod)")
-parser.add_argument("--merge", help="comma-separated parts to join into cast-VERSION.blend, then stop")
+parser.add_argument("--merge", help="comma-separated parts to join into cast-VERSION.blend, then stop; "
+                    "an earlier part wins, and part:fig1+fig2 takes only those figures from it")
 parser.add_argument("--frames", type=int, default=70)
 parser.add_argument("--cloth", default="", help="cloth overrides for every garment, e.g. "
                     "self=0,air=1,bending=6 (also pleats=K and ease=K scale the loft's folds and ease)")
@@ -1068,13 +1074,16 @@ def merge(parts):
     lib_coll = bpy.data.collections.new("cast")
     bpy.context.scene.collection.children.link(lib_coll)
     have = set()
-    for part in parts:
+    for part in parts:   # "g" takes every figure of part g; "h:climber+looker" only those two
+        part, _, only = part.partition(":")
+        keep = set(only.split("+")) if only else None
         path = PARTS / f"{part}.blend"
         if not path.exists():
             log("missing part", path.name)
             continue
         with bpy.data.libraries.load(str(path), link=False) as (src, dst):
-            dst.objects = [n for n in src.objects if n.startswith("fig_") and n not in have]
+            dst.objects = [n for n in src.objects if n.startswith("fig_") and n not in have
+                           and (keep is None or n[4:].removesuffix("_lo") in keep)]
         have |= {o.name for o in dst.objects if o is not None}
         for obj in dst.objects:
             if obj is not None and obj.name not in lib_coll.objects:
