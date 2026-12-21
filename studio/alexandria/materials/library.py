@@ -448,7 +448,7 @@ def papyrus(g, name, colour, roughness):
     """Rolls: honey to light tan, cross-laid fibre strips, every roll its own shade and hue, a
     few much older ones darker and greyer, darker where shaded."""
     aged = name == "papyrus_aged"
-    target = (0.27, 0.18, 0.085) if aged else (0.38, 0.265, 0.13)
+    target = (0.28, 0.172, 0.074) if aged else (0.40, 0.255, 0.112)
     vec = coords(g, dict(DEFAULTS))
     along = g.wave(vec, 18.0, distortion=8.0, detail=4.0, direction='X')     # strips about 2 cm
     across = g.wave(vec, 14.0, distortion=8.0, detail=4.0, direction='Z')    # the cross-laid layer
@@ -459,7 +459,7 @@ def papyrus(g, name, colour, roughness):
     old = g.smooth(0.885, 0.895, g.fract(g.mul(g.random(), 13.0)))  # about one in nine much older
     blotch = g.madd(g.noise(vec, 18.0, detail=4.0), 0.24, 0.88)
     base = g.vscale(target, g.mul(g.mul(fibre, shade), blotch))
-    base = g.vmul(base, g.vlerp((1.04, 1.0, 0.86), (0.96, 1.0, 1.14), hue))
+    base = g.vmul(base, g.vlerp((1.06, 1.0, 0.85), (0.98, 1.0, 1.04), hue))
     base = g.vlerp(base, g.vmul(base, (0.6, 0.6, 0.75)), old)          # darker and greyer
     occl = g.smooth(0.05, 0.8, g.sub(1.0, g.ao(0.12)))
     base = g.vscale(base, g.madd(occl, -0.5, 1.0))
