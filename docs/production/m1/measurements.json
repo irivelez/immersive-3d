@@ -1,0 +1,947 @@
+{
+  "units": "Absolute difference per 8-bit sRGB channel, decoded Cycles review JPEG versus lossless WebGL screenshot",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "runs": {
+    "automatic": {
+      "job": "astra-140226-17572",
+      "revision": "0706cd3784d698c95450860b561d51bd753ba816",
+      "manifestSha256": "d413b557a67e3861bdd377b530727a9183617d4729518da50d939bfed610a332",
+      "referenceJob": "astra-122742-25911",
+      "studioRevision": "e60963139fc563ce74991be1ec981d5b56dbb0e834bd6b40079e37e77ec6f592",
+      "samples": 512,
+      "clearHeight": 36.0,
+      "exposure": -0.29100227,
+      "look": "AgX - Medium High Contrast",
+      "whiteBalance": 8200,
+      "textureK": 2,
+      "firstFrameDownloadBytes": 24941492,
+      "fullDownloadBytes": 70289602,
+      "desktop": {
+        "downloadBytes": 82769404,
+        "refinements": [
+          "light-3",
+          "light",
+          "light-1",
+          "light-2",
+          "light-4",
+          "light-5"
+        ],
+        "compressedCacheBytes": 57827912,
+        "largestUpgradeBytes": 11752176
+      },
+      "phone": {
+        "downloadBytes": 51191287,
+        "refinements": [
+          "light-3",
+          "light",
+          "light-1"
+        ],
+        "compressedCacheBytes": 26249795,
+        "largestUpgradeBytes": 11200058
+      },
+      "warnings": [
+        "hall-3-glb.bin: 6 triangles oppose their averaged vertex normal",
+        "hall-4-glb.bin: 7 triangles oppose their averaged vertex normal"
+      ],
+      "errors": [],
+      "views": {
+        "s5": {
+          "query": "?tier=auto&capture=1",
+          "camera": {
+            "pos": [
+              1.4,
+              4,
+              1.6
+            ],
+            "look_at": [
+              1.4,
+              95,
+              1.6
+            ],
+            "focal": 24,
+            "shift_y": 0.13
+          },
+          "referenceSamples": 384,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 24941492,
+          "residentAssetBytes": 36141550,
+          "textureBytes": 86134825,
+          "refined": 1,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 5.6515318,
+            "rmse": 7.5450199,
+            "meanWebGLMinusCycles": -2.82477061,
+            "regions": {
+              "upperNave": {
+                "rect": [
+                  875,
+                  20,
+                  1010,
+                  165
+                ],
+                "mae": 3.89139208,
+                "rmse": 5.02439515,
+                "meanWebGLMinusCycles": -0.47693487
+              },
+              "leftColumn": {
+                "rect": [
+                  250,
+                  360,
+                  312,
+                  690
+                ],
+                "mae": 7.32052786,
+                "rmse": 8.95735707,
+                "meanWebGLMinusCycles": 2.3979798
+              },
+              "rightColumn": {
+                "rect": [
+                  1600,
+                  265,
+                  1710,
+                  680
+                ],
+                "mae": 5.78628697,
+                "rmse": 7.6569607,
+                "meanWebGLMinusCycles": -3.39166119
+              },
+              "rightAisle": {
+                "rect": [
+                  1810,
+                  450,
+                  1890,
+                  730
+                ],
+                "mae": 5.22886905,
+                "rmse": 6.20493275,
+                "meanWebGLMinusCycles": -4.77982143
+              },
+              "farFloor": {
+                "rect": [
+                  890,
+                  814,
+                  1000,
+                  838
+                ],
+                "mae": 6.77348485,
+                "rmse": 8.48294486,
+                "meanWebGLMinusCycles": -2.35429293
+              },
+              "nearFloor": {
+                "rect": [
+                  460,
+                  965,
+                  1180,
+                  1050
+                ],
+                "mae": 5.77404684,
+                "rmse": 6.98278579,
+                "meanWebGLMinusCycles": -0.37807734
+              }
+            }
+          },
+          "sha256": {
+            "cycles": "90ca877eb37452848bec89557c646d36c3cd93307a943cedc073e5994e84cccf",
+            "browser.png": "773701011f95e723c87df347597cb752f2297d9e5c95c1a601ed8ddabc27ecfc",
+            "manifest": "d413b557a67e3861bdd377b530727a9183617d4729518da50d939bfed610a332",
+            "comparison.jpg": "673efa1bd5d360fef60516ce90a642afdb7c484863453e316d5cc5be3467c9c4",
+            "browser.jpg": "40213b596547829123425cab15f7720abc022306d5e681bdbd7ee8d83c532ae2"
+          }
+        },
+        "mid": {
+          "query": "?tier=auto&capture=1&view=mid",
+          "camera": {
+            "pos": [
+              4.7,
+              78.65,
+              1.6
+            ],
+            "look_at": [
+              8.6,
+              88,
+              1.6
+            ],
+            "focal": 23,
+            "shift_y": 0.075
+          },
+          "referenceSamples": 384,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 24941492,
+          "residentAssetBytes": 58538890,
+          "textureBytes": 153243689,
+          "refined": 3,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 5.06210375,
+            "rmse": 7.34638362,
+            "meanWebGLMinusCycles": -0.11376238,
+            "regions": {
+              "upperNave": {
+                "rect": [
+                  200,
+                  50,
+                  485,
+                  260
+                ],
+                "mae": 5.85031468,
+                "rmse": 9.21901828,
+                "meanWebGLMinusCycles": 1.78534113
+              },
+              "rightColumn": {
+                "rect": [
+                  1480,
+                  145,
+                  1780,
+                  640
+                ],
+                "mae": 5.2885275,
+                "rmse": 6.94287594,
+                "meanWebGLMinusCycles": 2.43313805
+              },
+              "rightAisle": {
+                "rect": [
+                  1150,
+                  355,
+                  1260,
+                  620
+                ],
+                "mae": 3.30790166,
+                "rmse": 4.60707438,
+                "meanWebGLMinusCycles": -0.65710692
+              },
+              "farFloor": {
+                "rect": [
+                  399,
+                  716,
+                  487,
+                  734
+                ],
+                "mae": 6.85648148,
+                "rmse": 10.29323844,
+                "meanWebGLMinusCycles": -3.44234007
+              },
+              "nearFloor": {
+                "rect": [
+                  290,
+                  930,
+                  760,
+                  1040
+                ],
+                "mae": 8.52745326,
+                "rmse": 13.95519495,
+                "meanWebGLMinusCycles": -4.42363636
+              },
+              "farPaving": {
+                "rect": [
+                  204,
+                  729,
+                  342,
+                  753
+                ],
+                "mae": 3.73842593,
+                "rmse": 4.78493804,
+                "meanWebGLMinusCycles": -0.40529388
+              },
+              "nearPaving": {
+                "rect": [
+                  86,
+                  926,
+                  260,
+                  1048
+                ],
+                "mae": 3.81434897,
+                "rmse": 4.71592186,
+                "meanWebGLMinusCycles": -2.54495635
+              },
+              "beam": {
+                "rect": [
+                  330,
+                  512,
+                  435,
+                  689
+                ],
+                "mae": 2.91364003,
+                "rmse": 3.75671222,
+                "meanWebGLMinusCycles": 1.51444713
+              },
+              "desk": {
+                "rect": [
+                  589,
+                  882,
+                  788,
+                  973
+                ],
+                "mae": 5.31453973,
+                "rmse": 6.54273556,
+                "meanWebGLMinusCycles": -4.42290206
+              },
+              "fluteStops": {
+                "rect": [
+                  1375,
+                  761,
+                  1850,
+                  889
+                ],
+                "mae": 6.31737939,
+                "rmse": 8.73085311,
+                "meanWebGLMinusCycles": -1.64823465
+              },
+              "marbleBase": {
+                "rect": [
+                  1318,
+                  899,
+                  1841,
+                  1040
+                ],
+                "mae": 5.50391224,
+                "rmse": 6.83779291,
+                "meanWebGLMinusCycles": -4.26826049
+              }
+            }
+          },
+          "sha256": {
+            "cycles": "175c5cc746b4ed87fb1057f667cfbc177529bbbb66f62cf462f80819fb552476",
+            "browser.png": "32f7a8ea7976d33353e71381fc887642e6a43d0c14d1bd18a38c9efacfa5cce8",
+            "manifest": "d413b557a67e3861bdd377b530727a9183617d4729518da50d939bfed610a332",
+            "comparison.jpg": "8821a376e389c172678bcc1dade011201c9a5431bbf26eed471dac814d4a7b26",
+            "browser.jpg": "925e9a5393b92c40556ab095ff057c5bebd0f02b9f4c4594879d27681bd0d74e"
+          }
+        },
+        "up": {
+          "query": "?tier=auto&capture=1&view=up",
+          "camera": {
+            "pos": [
+              1.5,
+              58,
+              1.6
+            ],
+            "look_at": [
+              -4.5,
+              76,
+              30
+            ],
+            "focal": 18
+          },
+          "referenceSamples": 384,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 24941492,
+          "residentAssetBytes": 36416135,
+          "textureBytes": 86134825,
+          "refined": 1,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 4.6850942,
+            "rmse": 6.83621613,
+            "meanWebGLMinusCycles": -0.99754662,
+            "regions": {}
+          },
+          "sha256": {
+            "cycles": "f766a7dc4034b7c74e9bfdc97ff397cb6444844510b73d510cb03ea476096651",
+            "browser.png": "df6f8fb5a0e5369a757dbe9bf2eb11a23f73440644c26e47653330bcd9ecc604",
+            "manifest": "d413b557a67e3861bdd377b530727a9183617d4729518da50d939bfed610a332",
+            "comparison.jpg": "c733488f9496fc8077ed416569adf896d072e00d4c707a7a84932e8d10c296ec",
+            "browser.jpg": "56d2cf81db9e1a4209b12505da7ef96ba49c13d53624a1ea15af8e31f6f08e71"
+          }
+        }
+      },
+      "browser": "158.0.8127.0",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "full": {
+      "job": "astra-134530-7224",
+      "revision": "3b5930ecf1723571d3cf2d663b4e4a420c2c5865",
+      "manifestSha256": "07dc1f11a3eaa6201846e4d0ac0fd850438624c90d473812556e3dfa32091719",
+      "referenceJob": "astra-122742-25911",
+      "studioRevision": "e60963139fc563ce74991be1ec981d5b56dbb0e834bd6b40079e37e77ec6f592",
+      "samples": 512,
+      "clearHeight": 36.0,
+      "exposure": -0.29100227,
+      "look": "AgX - Medium High Contrast",
+      "whiteBalance": 8200,
+      "textureK": 2,
+      "firstFrameDownloadBytes": 30711258,
+      "fullDownloadBytes": 70280483,
+      "desktop": {
+        "downloadBytes": 88539170,
+        "refinements": [
+          "light-3",
+          "light",
+          "light-1",
+          "light-2",
+          "light-4",
+          "light-5"
+        ],
+        "compressedCacheBytes": 57827912,
+        "largestUpgradeBytes": 11752176
+      },
+      "phone": {
+        "downloadBytes": 56961053,
+        "refinements": [
+          "light-3",
+          "light",
+          "light-1"
+        ],
+        "compressedCacheBytes": 26249795,
+        "largestUpgradeBytes": 11200058
+      },
+      "warnings": [
+        "hall-3-glb.bin: 6 triangles oppose their averaged vertex normal",
+        "hall-4-glb.bin: 7 triangles oppose their averaged vertex normal"
+      ],
+      "errors": [],
+      "views": {
+        "s5": {
+          "query": "?capture=1",
+          "camera": {
+            "pos": [
+              1.4,
+              4,
+              1.6
+            ],
+            "look_at": [
+              1.4,
+              95,
+              1.6
+            ],
+            "focal": 24,
+            "shift_y": 0.13
+          },
+          "referenceSamples": 384,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 70280483,
+          "residentAssetBytes": 70280483,
+          "textureBytes": 182340329,
+          "refined": 0,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 5.56355453,
+            "rmse": 7.44547282,
+            "meanWebGLMinusCycles": -2.6675389,
+            "regions": {
+              "upperNave": {
+                "rect": [
+                  875,
+                  20,
+                  1010,
+                  165
+                ],
+                "mae": 3.63812686,
+                "rmse": 4.63837988,
+                "meanWebGLMinusCycles": -0.28384845
+              },
+              "leftColumn": {
+                "rect": [
+                  250,
+                  360,
+                  312,
+                  690
+                ],
+                "mae": 7.32052786,
+                "rmse": 8.95735707,
+                "meanWebGLMinusCycles": 2.3979798
+              },
+              "rightColumn": {
+                "rect": [
+                  1600,
+                  265,
+                  1710,
+                  680
+                ],
+                "mae": 5.78628697,
+                "rmse": 7.6569607,
+                "meanWebGLMinusCycles": -3.39166119
+              },
+              "rightAisle": {
+                "rect": [
+                  1810,
+                  450,
+                  1890,
+                  730
+                ],
+                "mae": 4.92479167,
+                "rmse": 5.83439106,
+                "meanWebGLMinusCycles": -4.38372024
+              },
+              "farFloor": {
+                "rect": [
+                  890,
+                  814,
+                  1000,
+                  838
+                ],
+                "mae": 6.71401515,
+                "rmse": 8.41971142,
+                "meanWebGLMinusCycles": -2.20340909
+              },
+              "nearFloor": {
+                "rect": [
+                  460,
+                  965,
+                  1180,
+                  1050
+                ],
+                "mae": 5.75759804,
+                "rmse": 6.96433609,
+                "meanWebGLMinusCycles": -0.34101852
+              }
+            }
+          },
+          "sha256": {
+            "cycles": "90ca877eb37452848bec89557c646d36c3cd93307a943cedc073e5994e84cccf",
+            "manifest": "07dc1f11a3eaa6201846e4d0ac0fd850438624c90d473812556e3dfa32091719",
+            "comparison.jpg": "43c274c9f7d8b42ddcbec485598dac27f3fbc34176a21b03e769f9a0656e4ec1",
+            "browser.jpg": "7696f539d8a5c9c290a2993e937dd01c6d7c244f75b34274350b597c403cec84"
+          }
+        },
+        "mid": {
+          "query": "?capture=1&view=mid",
+          "camera": {
+            "pos": [
+              4.7,
+              78.65,
+              1.6
+            ],
+            "look_at": [
+              8.6,
+              88,
+              1.6
+            ],
+            "focal": 23,
+            "shift_y": 0.075
+          },
+          "referenceSamples": 384,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 70280483,
+          "residentAssetBytes": 70280483,
+          "textureBytes": 182340329,
+          "refined": 0,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 5.0591014,
+            "rmse": 7.34461223,
+            "meanWebGLMinusCycles": -0.08891911,
+            "regions": {
+              "upperNave": {
+                "rect": [
+                  200,
+                  50,
+                  485,
+                  260
+                ],
+                "mae": 5.91008633,
+                "rmse": 9.26590334,
+                "meanWebGLMinusCycles": 2.18832637
+              },
+              "rightColumn": {
+                "rect": [
+                  1480,
+                  145,
+                  1780,
+                  640
+                ],
+                "mae": 5.2885275,
+                "rmse": 6.94287594,
+                "meanWebGLMinusCycles": 2.43313805
+              },
+              "rightAisle": {
+                "rect": [
+                  1150,
+                  355,
+                  1260,
+                  620
+                ],
+                "mae": 3.30790166,
+                "rmse": 4.60707438,
+                "meanWebGLMinusCycles": -0.65710692
+              },
+              "farFloor": {
+                "rect": [
+                  399,
+                  716,
+                  487,
+                  734
+                ],
+                "mae": 7.04271886,
+                "rmse": 10.52873053,
+                "meanWebGLMinusCycles": -3.63068182
+              },
+              "nearFloor": {
+                "rect": [
+                  290,
+                  930,
+                  760,
+                  1040
+                ],
+                "mae": 8.52838169,
+                "rmse": 13.95592953,
+                "meanWebGLMinusCycles": -4.42410058
+              },
+              "farPaving": {
+                "rect": [
+                  204,
+                  729,
+                  342,
+                  753
+                ],
+                "mae": 3.72443639,
+                "rmse": 4.76557959,
+                "meanWebGLMinusCycles": -0.43075684
+              },
+              "nearPaving": {
+                "rect": [
+                  86,
+                  926,
+                  260,
+                  1048
+                ],
+                "mae": 3.81872998,
+                "rmse": 4.72110167,
+                "meanWebGLMinusCycles": -2.55473902
+              },
+              "beam": {
+                "rect": [
+                  330,
+                  512,
+                  435,
+                  689
+                ],
+                "mae": 2.94142229,
+                "rmse": 3.79467411,
+                "meanWebGLMinusCycles": 1.57967895
+              },
+              "desk": {
+                "rect": [
+                  589,
+                  882,
+                  788,
+                  973
+                ],
+                "mae": 5.31453973,
+                "rmse": 6.54273556,
+                "meanWebGLMinusCycles": -4.42290206
+              },
+              "fluteStops": {
+                "rect": [
+                  1375,
+                  761,
+                  1850,
+                  889
+                ],
+                "mae": 6.31737939,
+                "rmse": 8.73085311,
+                "meanWebGLMinusCycles": -1.64823465
+              },
+              "marbleBase": {
+                "rect": [
+                  1318,
+                  899,
+                  1841,
+                  1040
+                ],
+                "mae": 5.50391224,
+                "rmse": 6.83779291,
+                "meanWebGLMinusCycles": -4.26826049
+              }
+            }
+          },
+          "sha256": {
+            "cycles": "175c5cc746b4ed87fb1057f667cfbc177529bbbb66f62cf462f80819fb552476",
+            "manifest": "07dc1f11a3eaa6201846e4d0ac0fd850438624c90d473812556e3dfa32091719",
+            "comparison.jpg": "23e6060cd3f8f22c837e5b2f9706397437dad20b51a7f4d6eda556d1c1c868d2",
+            "browser.jpg": "e4a76421811fb010c5d3e0b3f686168d6b4135ea9955ec7ec530d3684d7ad2f3"
+          }
+        },
+        "up": {
+          "query": "?capture=1&view=up",
+          "camera": {
+            "pos": [
+              1.5,
+              58,
+              1.6
+            ],
+            "look_at": [
+              -4.5,
+              76,
+              30
+            ],
+            "focal": 18
+          },
+          "referenceSamples": 384,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 70280483,
+          "residentAssetBytes": 70280483,
+          "textureBytes": 182340329,
+          "refined": 0,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 4.68324058,
+            "rmse": 6.84873775,
+            "meanWebGLMinusCycles": -0.95242396,
+            "regions": {}
+          },
+          "sha256": {
+            "cycles": "f766a7dc4034b7c74e9bfdc97ff397cb6444844510b73d510cb03ea476096651",
+            "manifest": "07dc1f11a3eaa6201846e4d0ac0fd850438624c90d473812556e3dfa32091719",
+            "comparison.jpg": "57b58a089d088d79a53594f2c4777787784441f0dba07264ed1486f84fe026a7",
+            "browser.jpg": "23aad19bdbf9d309a192b5b249ffbb9ab6cd29852443604a1047fe4138b15fcd"
+          }
+        }
+      },
+      "browser": "158.0.8127.0",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "materials": {
+      "job": "astra-140121-25957",
+      "revision": "12a29ff580a8682b1bc98f8d77211ce344cf5ae9",
+      "manifestSha256": "a12eb3ecb13980b39a5787c2e484044246d47f07bbbcc69547759f044df453d6",
+      "referenceJob": "astra-134306-29363",
+      "studioRevision": "e60963139fc563ce74991be1ec981d5b56dbb0e834bd6b40079e37e77ec6f592",
+      "samples": 512,
+      "clearHeight": 36.0,
+      "exposure": -0.29100227,
+      "look": "AgX - Medium High Contrast",
+      "whiteBalance": 8200,
+      "textureK": 2,
+      "firstFrameDownloadBytes": 24154099,
+      "fullDownloadBytes": 69367972,
+      "desktop": {
+        "downloadBytes": 81724353,
+        "refinements": [
+          "light-3",
+          "light",
+          "light-1",
+          "light-2",
+          "light-4",
+          "light-5"
+        ],
+        "compressedCacheBytes": 57570254,
+        "largestUpgradeBytes": 11616582
+      },
+      "phone": {
+        "downloadBytes": 58633412,
+        "refinements": [
+          "light-3",
+          "light",
+          "light-1",
+          "light-5"
+        ],
+        "compressedCacheBytes": 34479313,
+        "largestUpgradeBytes": 11200170
+      },
+      "warnings": [
+        "hall-3-glb.bin: 145 triangles oppose their averaged vertex normal"
+      ],
+      "errors": [],
+      "views": {
+        "ashlar": {
+          "query": "?capture=1&view=ashlar",
+          "camera": {
+            "pos": [
+              2.3,
+              6.4,
+              1.6
+            ],
+            "look_at": [
+              5.65,
+              0,
+              2.85
+            ],
+            "focal": 36
+          },
+          "referenceSamples": 192,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 69367972,
+          "residentAssetBytes": 69367972,
+          "textureBytes": 182341673,
+          "refined": 0,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 6.93048595,
+            "rmse": 15.86369129,
+            "meanWebGLMinusCycles": -1.55386204,
+            "regions": {
+              "wall": {
+                "rect": [
+                  686,
+                  148,
+                  990,
+                  882
+                ],
+                "mae": 3.39016116,
+                "rmse": 4.33220147,
+                "meanWebGLMinusCycles": -2.72745022
+              },
+              "door": {
+                "rect": [
+                  1260,
+                  162,
+                  1680,
+                  927
+                ],
+                "mae": 13.92210084,
+                "rmse": 27.72926024,
+                "meanWebGLMinusCycles": 1.85731196
+              }
+            }
+          },
+          "sha256": {
+            "cycles": "7ff9f46f77db3a472a6a92eb1a8bdc270d7f4e2a8ffada8fb8bc5d320a413ad3",
+            "browser.png": "c202626665635817c54afc695d4cca5c82ba2b8343649b19fc1e2b6559b780d8",
+            "manifest": "a12eb3ecb13980b39a5787c2e484044246d47f07bbbcc69547759f044df453d6",
+            "comparison.jpg": "5300e254e95f79d4ff16db8d88791e3e2cf6acfcbc60d5649239db45a003c3e5",
+            "browser.jpg": "e18e36e544f88cfabfff0e1be1c9650bcf482c931970f5c3a580bcef2d3cd773"
+          }
+        },
+        "courses": {
+          "query": "?capture=1&view=courses",
+          "camera": {
+            "pos": [
+              6.05,
+              3.25,
+              1.6
+            ],
+            "look_at": [
+              5.25,
+              0,
+              2.05
+            ],
+            "focal": 36
+          },
+          "referenceSamples": 192,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 69367972,
+          "residentAssetBytes": 69367972,
+          "textureBytes": 182341673,
+          "refined": 0,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 4.20947885,
+            "rmse": 5.35154037,
+            "meanWebGLMinusCycles": -2.43217625,
+            "regions": {}
+          },
+          "sha256": {
+            "cycles": "65535be0950a9405e082e2cc29547523f192627decc3642a7d9a69dce8c39c4b",
+            "browser.png": "127a3e6cfc1bdb9387faf199af03d6356759fef8e96a9c2bdeda2c8eb2136dbb",
+            "manifest": "a12eb3ecb13980b39a5787c2e484044246d47f07bbbcc69547759f044df453d6",
+            "comparison.jpg": "b316c9dbf36f82a77745192d206ebe97cffb74ecb83f51d93b09d99c97ad3c57",
+            "browser.jpg": "02e7f2b402a321f774b018e9b5360cf22bfcda23dadb9cd99d01c0861ba3e5c4"
+          }
+        },
+        "paving": {
+          "query": "?capture=1&view=paving",
+          "camera": {
+            "pos": [
+              1.6,
+              79.3,
+              1.6
+            ],
+            "look_at": [
+              3.35,
+              81.3,
+              0
+            ],
+            "focal": 30
+          },
+          "referenceSamples": 192,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 69367972,
+          "residentAssetBytes": 69367972,
+          "textureBytes": 182341673,
+          "refined": 0,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 5.43021187,
+            "rmse": 7.43892645,
+            "meanWebGLMinusCycles": -3.56810282,
+            "regions": {
+              "basalt": {
+                "rect": [
+                  910,
+                  642,
+                  1087,
+                  757
+                ],
+                "mae": 5.20610825,
+                "rmse": 5.73456797,
+                "meanWebGLMinusCycles": -4.9703267
+              },
+              "slab": {
+                "rect": [
+                  550,
+                  310,
+                  859,
+                  447
+                ],
+                "mae": 9.41120009,
+                "rmse": 9.99018763,
+                "meanWebGLMinusCycles": -9.38441248
+              }
+            }
+          },
+          "sha256": {
+            "cycles": "376517bbca5522b472a4b2d4f542a0a95975aa45725e2f0f63ba44be7484cf2c",
+            "browser.png": "4b040da05a862dc5fb3bf1fd899e208e7bbfbc1737633c734da0a3c566df57f3",
+            "manifest": "a12eb3ecb13980b39a5787c2e484044246d47f07bbbcc69547759f044df453d6",
+            "comparison.jpg": "1b17fb3a7c3c761e25f57b702e4d57b85c13980133a6e3564b92e121d7f5cf31",
+            "browser.jpg": "1f3c72eaf921d57c104c83c2f6f14c48335f04de432a3bbda936d5ae132f6a0e"
+          }
+        },
+        "grille": {
+          "query": "?capture=1&view=grille",
+          "camera": {
+            "pos": [
+              -2,
+              144.4,
+              1.6
+            ],
+            "look_at": [
+              2.75,
+              162,
+              15.35
+            ],
+            "focal": 96
+          },
+          "referenceSamples": 192,
+          "coarsePointer": false,
+          "firstFrameAssetBytes": 69367972,
+          "residentAssetBytes": 69367972,
+          "textureBytes": 182341673,
+          "refined": 0,
+          "stats": {
+            "units": "sRGB bytes per RGB channel (0–255)",
+            "mae": 11.70751366,
+            "rmse": 26.99007184,
+            "meanWebGLMinusCycles": -6.39273003,
+            "regions": {
+              "lattice": {
+                "rect": [
+                  49,
+                  31,
+                  1080,
+                  735
+                ],
+                "mae": 16.86847087,
+                "rmse": 37.33981568,
+                "meanWebGLMinusCycles": -13.30832314
+              }
+            }
+          },
+          "sha256": {
+            "cycles": "68aeb20406bd676af31bb0fb6c16a40b963acf6dde9e825bf8bce809aac1ee3f",
+            "browser.png": "3ca70df685092c3b422eb7265b80e5484c2ff91d527bf5915a22e58b1bb9a5f8",
+            "manifest": "a12eb3ecb13980b39a5787c2e484044246d47f07bbbcc69547759f044df453d6",
+            "comparison.jpg": "8f12b7580fd4a945e6469d046846202f8b62833afff817b9ec355c6437e1e3d3",
+            "browser.jpg": "bf4140a2a78a025f11bf03716a9943f506e7b405065fd11f609ecb45daf57c45"
+          }
+        }
+      },
+      "browser": "158.0.8127.0",
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    }
+  }
+}

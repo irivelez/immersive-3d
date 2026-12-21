@@ -61,6 +61,24 @@ vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) 
 }
 #endif
 
+#ifdef REVEAL
+uniform sampler2D revealProbe;
+uniform vec4 opening;
+
+// An ambient cube retains six independent measurements. A linear fit in
+// this reveal can cancel the whole hall-facing lobe against the bright sky.
+vec3 grilleLight(vec3 p, vec3 d) {
+  vec2 uv = vec2(.5 + p.x / opening.y, (p.z - opening.z) / (opening.w - opening.z));
+  float edge = 3. / float(textureSize(revealProbe, 0).y);
+  uv.y = clamp(uv.y, edge, 1. - edge);
+  vec3 w = d * d;
+  vec3 row = (uv.y + mix(vec3(5., 2., 0.), vec3(3., 4., 1.), greaterThan(d, vec3(0.)))) / 6.;
+  return w.x * texture(revealProbe, vec2(uv.x, row.x)).rgb
+       + w.y * texture(revealProbe, vec2(uv.x, row.y)).rgb
+       + w.z * texture(revealProbe, vec2(uv.x, row.z)).rgb;
+}
+#endif
+
 #ifdef PAVING
 uniform sampler2D reflected;
 uniform vec2 viewport;
@@ -88,16 +106,14 @@ vec4 honed(float cosine, float width, vec3 p, vec3 direction) {
   float lod = log2(max(1., mirrorFocal * spread * (2. * spread + 1.5 * cosine)));
   float scale = radius / float(textureSize(reflected, 0).y);
   vec4 sum = vec4(0.);
-  float total = 0.;
   for (int i = -6; i <= 6; ++i) {
     float x = float(i) * .45;
     vec2 coord = uv + vec2(0., x * scale);
-    float weight = 1. / pow(1. + .5 * x * x, 1.5);
-    total += weight;
     if (coord.y < 0. || coord.y > 1.) continue;
+    float weight = 1. / pow(1. + .5 * x * x, 1.5);
     sum += weight * textureLod(reflected, coord, lod);
   }
-  return sum / total;
+  return sum;
 }
 #endif
 
@@ -140,14 +156,19 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
   #ifdef BRONZE
     glossy = openingReflection(glossy, p, n, reflect(ray, n), width);
   #endif
+  #ifdef REVEAL
+    // Use this field on the room-facing sides. A ray reflected out
+    // through the lattice would have to trace the other bars as well.
+    if (p.y > opening.x && reflect(ray, n).y < 0.) {
+      glossy = grilleLight(p, normalize(mix(reflect(ray, n), n, width * width)));
+    }
+  #endif
   #ifdef PAVING
     if (reflectionEnabled && abs(p.z - planeHeight) < .02 && n.z > .99) {
       vec4 sampleSum = honed(cosine, width, p, reflect(ray, n));
       // At two GGX slope widths the integrated distribution has 80% of
       // its mass. Use the local probe for the unresolved wide-angle tail.
-      // The mirror also loses rays beyond the screen and below the wall.
-      // Its premultiplied alpha records how much of the lobe it can see.
-      glossy = glossy * (1. - .8 * sampleSum.a) + .8 * sampleSum.rgb;
+      if (sampleSum.a > .001) glossy = mix(sampleSum.rgb / sampleSum.a, glossy, .2);
     }
   #endif
   vec3 lit = diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;

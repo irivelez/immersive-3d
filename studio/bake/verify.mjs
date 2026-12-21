@@ -248,6 +248,19 @@ async function verify(dir) {
       requireValid(scan?.source && scan.license === 'CC0-1.0' && scan.id, 'Missing scan attribution for ' + material)
     }
   }
+  if (bake.volume.reveal) {
+    const { size: [w, h], rgb } = bake.volume.reveal
+    requireValid([w, h].every(n => Number.isInteger(n) && n > 0 && n <= 256) &&
+      rgb.length === 18 * w * h && rgb.some(v => v > 0) &&
+      rgb.every(v => Number.isFinite(v) && v >= 0 && v <= 65504), 'Invalid far grille light probes')
+  }
+  if (bake.reading) {
+    const { objects, obstacles } = bake.reading
+    requireValid(Number.isInteger(objects) && objects >= 0 && Array.isArray(obstacles) &&
+      obstacles.length <= objects && obstacles.every(({ minX, maxX, minZ, maxZ }) =>
+        [minX, maxX, minZ, maxZ].every(Number.isFinite) && minX < maxX && minZ < maxZ),
+    'Invalid reading set or floor bounds')
+  }
   const roles = new Map()
   let cursor = 0
   for (const page of pages) {
@@ -276,6 +289,11 @@ async function verify(dir) {
   requireValid(pages.filter(page => page.marble).length === (bake.assets.marble ? 1 : 0),
     'Close-range marble needs both one declared page and one texture asset')
   const textures = {}, meshes = new Map(), floor = new Box3()
+  if (bake.volume.reveal) {
+    const [width, height] = bake.volume.reveal.size
+    textures.reveal = { width, height: height * 6, bytes: width * height * 6 * 8 }
+    sharedTextureBytes += textures.reveal.bytes
+  }
   // Decode one asset at a time. Keep only counts, bounds and byte sizes.
   for (const [key, asset] of Object.entries(bake.assets)) {
     requireValid(/^[a-z0-9-]+\.(glb|exr|bin)$/.test(asset.file), `${key}: invalid file name`)

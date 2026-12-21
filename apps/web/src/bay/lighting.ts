@@ -1,5 +1,5 @@
 import {
-  BackSide, BoxGeometry, Data3DTexture, DataTexture, HalfFloatType, LinearFilter,
+  BackSide, BoxGeometry, Data3DTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter,
   Mesh, RedFormat, RepeatWrapping, ShaderMaterial, Vector3,
   type Color,
 } from 'three'
@@ -29,6 +29,7 @@ export interface Bake {
   solar: { irradiance: XYZ, angularDiameter: number }
   volume: {
     minimum: XYZ, maximum: XYZ, low: [number, number], span: [number, number],
+    reveal?: { size: [number, number], rgb: number[] }
     shadowSize: [number, number], gridSize: XYZ, bands?: 3,
   }
   haze: { density: number, anisotropy: number, colour: XYZ }
@@ -64,6 +65,19 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     : new Data3DTexture(new Uint16Array([0x3c00]), 1, 1, 1)
   hazeDensity.format = RedFormat
   hazeDensity.type = HalfFloatType
+  let reveal: DataTexture | undefined
+  if (volume.reveal) {
+    const { size: [w, h], rgb } = volume.reveal
+    if (![w, h].every(n => Number.isInteger(n) && n > 0 && n <= 256) || rgb.length !== 18 * w * h) {
+      throw new Error('Bad grille probe dimensions')
+    }
+    const rgba = new Uint16Array(w * h * 6 * 4)
+    for (let i = 0; i < rgb.length; i++) rgba[i + Math.floor(i / 3)] = DataUtils.toHalfFloat(rgb[i]!)
+    reveal = new DataTexture(rgba, w, h * 6)
+    reveal.type = HalfFloatType
+    reveal.minFilter = reveal.magFilter = LinearFilter
+    reveal.needsUpdate = true
+  }
   const shadowHeight = new DataTexture(new Uint16Array(shadow), ...volume.shadowSize, RedFormat, HalfFloatType)
   shadowHeight.needsUpdate = true
   sky.wrapS = RepeatWrapping
@@ -125,6 +139,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
 
   function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
     const { wall_thickness: depth, length, entrance } = dimensions.hall
+    const { window_width, window_sill, window_head } = dimensions.hall.far_end
     const { ashlar, paving } = dimensions.kit
     const finishGrain = grain && bake.grain?.[name]
     const limestone = name === 'AX_limestone_ashlar'
@@ -132,10 +147,13 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     return new ShaderMaterial({
       name, defines: { USE_UV1: 1, ...(floor && { PAVING: 1 }), ...(bake.encoding && { SURFACE_MAP: 1 }),
         ...(name.startsWith('AX_bronze') && { BRONZE: 1 }),
+        ...(name === 'AX_bronze_patina' && reveal && { REVEAL: 1 }),
         ...(finishGrain && { SCAN_GRAIN: 1 }),
         ...(limestone && { ASHLAR_JOINTS: 1 }), ...(pavingSlab && { PAVING_JOINTS: 1 }),
         ...(marble && name === 'AX_marble_white' && { MARBLE: 1 }) },
       uniforms: { ...shared, dfgLUT, albedo: { value: colour }, roughness: { value: roughness }, irradiance,
+        revealProbe: { value: reveal },
+        opening: { value: [length, window_width, window_sill, window_head] },
         entrance: { value: [-depth, entrance.door_width / 2, 0, entrance.door_height] },
         jointKit: { value: limestone ? [ashlar.block_length, ashlar.course_height, ashlar.joint, length]
           : [paving.slab, paving.slab, paving.joint, length] },
@@ -206,7 +224,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     })
   }
   const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
-    + (grain ? grainBytes : 0) + (densities?.byteLength ?? 2) + (marble?.image.data?.byteLength ?? 0) + 16 * 16 * 4
+    + (reveal?.image.data?.byteLength ?? 0) + (grain ? grainBytes : 0) + (densities?.byteLength ?? 2) + (marble?.image.data?.byteLength ?? 0) + 16 * 16 * 4
   const display = { shaftTint: shared.shaftTint, agx: shared.agx, exposure: shared.exposure, lutRange: shared.lutRange }
   return { environment, surface, textureBytes, display, shared }
 }

@@ -29,7 +29,7 @@ meter a different scene. To regenerate photographs from an existing bake,
 add `--bake /workspace/BAKE` to the reference command.
 
 ```sh
-.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 1792 --marble-size 1536 --size 3584 --page-bays 8 --margin 2 --samples 256; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 2048 --marble-size 2048 --fine-shafts --grain --reading --size 3840 --page-bays 8 --margin 2 --samples 512; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
 ```
 
 The large files stay under `/workspace/BAKE`, where BAKE is the job name.
@@ -37,12 +37,18 @@ The manifest, report, camera metrics and JPEGs come back to
 `studio/out/farm/BAKE/`. The returned folder alone is insufficient for a walk.
 To fetch the complete bake while the same pod is available, use a separate
 job that copies only manifest files and `bay.json` into its output folder.
+The packer verifies every file before it creates the copy.
+
+```sh
+.bridge/farm run 'set -e; python3 studio/bake/pack.py /workspace/BAKE "$OUT/export"; mv "$OUT/export/"* "$OUT/"; rmdir "$OUT/export"'
+```
+
 To repack a previous bake without rendering, run
 `python3 studio/bake/pack.py /workspace/BAKE /workspace/NEW_DIRECTORY` on
 the farm. The destination must be new. The command verifies the source
 digests and only copies files named in the manifest. New bakes already do
 this packing. On a fresh pod regenerate the bake. A camera or studio change invalidates
-prior matches. For faster development use `--only hall` on **both** commands,
+prior matches. For faster development use `--only hall` on **both** commands, omit `--reading`, use
 `--samples 48` on the reference and `--samples 16` on the bake. A short run
 has visible sampling noise, especially on the fluted shafts and mouldings.
 
@@ -51,7 +57,11 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
   Other pages have square widths scaled by the square root of their length
   fraction and rounded up to multiples of 256. Inspect each actual extent,
   density, coverage and padded area under `pages` in the manifest.
-- `--marble-size 1536` adds a close-range luminance layer for both column
+- `--fine-shafts` keeps the more detailed flute cuts on this pair.
+  `--reading` bakes both nave desk sets on one page. Choose a station
+  with reading furniture in S5 or omit that option. `--grain` adds high-frequency
+  detail from the four studio scans.
+- `--marble-size 2048` adds a close-range luminance layer for both column
   bases and lower drums on the focal page. Omit it to use paired maps only.
 - `--raw` skips the HDR denoiser. `--project` projects the source geometry
   onto the receivers through a 4 mm cage. This is a diagnostic and can miss
@@ -60,7 +70,7 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
   sizes in `scans`, linked to the [CC0 records](../../../studio/assets/manifest.json).
   Keep the baked maps, scans, full-resolution PNGs and server logs out of Git.
 
-## Inspect three other surfaces
+## Inspect the materials at four additional cameras
 
 To test the entrance masonry, polished bands and bronze lattice separately,
 make the following companion set from the same S5 meter. All cameras are
@@ -72,7 +82,9 @@ viewer. Set REF to the new companion job for this comparison only.
 .bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/compare-views.py -- --out "$OUT" --bake /workspace/BAKE --details --samples 192'
 ```
 
-Use `?view=ashlar`, `?view=paving` and `?view=grille` for manual inspection.
+Use `?view=courses` for the limestone alone, `?view=ashlar` to include the
+bronze door, `?view=paving` for the dark bands and `?view=grille` for the
+far window.
 These additional scores are separate from the two principal eye-level views.
 
 ## Compare a shader change without rebaking
@@ -101,6 +113,15 @@ of laptop or phone frame rates.
 With a complete returned export, point BAY_ASSETS at the directory containing
 both `bay.json` and its files. The default is `studio/out/bay`.
 
+In the original working copy `studio/out/m1-local` contains all 26 files
+of the material study. Their hashes match the manifest from
+`astra-140121-25957`. Substitute that folder for `farm/COMPLETE_JOB` to
+walk the earlier geometry with the current viewer. This export predates
+the focal desk lighting and the column repair, so it retains 145 normal
+warnings. The photo pairs are also available offline there at
+`studio/out/m1-review/index.html`. Neither folder travels with Git.
+Use the farm recipe for a new checkout or to verify the latest exporter.
+
 ```sh
 export BAY_ASSETS="$PWD/studio/out/farm/COMPLETE_JOB"
 node studio/bake/verify.mjs "$BAY_ASSETS"
@@ -122,7 +143,7 @@ the requested refinements have settled. Check `failed` as well.
 ```sh
 node studio/bake/compare.mjs auto "$PWD/studio/out/farm/REF" studio/out/comparison
 node --test studio/bake/compare.test.mjs
-python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id studio.bake.test_projection studio.bake.test_tiles studio.bake.test_detail studio.bake.test_dressing studio.bake.test_pack
+python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id studio.bake.test_projection studio.bake.test_tiles studio.bake.test_detail studio.bake.test_dressing studio.bake.test_pack studio.bake.test_grain
 npm run check
 npm exec -- vite build --config apps/web/vite.bay.config.mjs
 ```

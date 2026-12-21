@@ -129,7 +129,7 @@ def _density(sc, obj, image, count, base):
     return density
 
 
-def ambient(sc, bounds, out, haze):
+def _incident(sc, bounds, out=None, haze=None):
     """Low-frequency incident radiance, omitting only the unscattered disc.
 
     Capture all bounce light with the original sun. Then switch off both
@@ -149,14 +149,34 @@ def ambient(sc, bounds, out, haze):
             rgba = np.empty(int(count.prod() * 6 * 4), dtype=np.float32)
             image.pixels.foreach_get(rgba)
             field += rgba.reshape(*field.shape[:3], 6, 4)[..., :3]
-        relative = _density(sc, obj, image, count, haze)
-        relative.astype('<f2').tofile(out / "density.bin")
-        print(f"[air] relative haze density {np.percentile(relative, [0, 50, 100])}", flush=True)
+        if out is not None:
+            relative = _density(sc, obj, image, count, haze)
+            relative.astype('<f2').tofile(out / "density.bin")
+            print(f"[air] relative haze density {np.percentile(relative, [0, 50, 100])}", flush=True)
     finally:
         sc.cycles.samples = saved
         bpy.data.objects.remove(obj, do_unlink=True)
     if not np.isfinite(field).all() or field.max() <= 0.:
         raise ValueError("Invalid incident radiance field")
+    return field, count
+
+
+def reveal(sc):
+    """The far grille sits beyond the main volume. Probe inside its reveal."""
+    h = D.hall
+    half = h.far_end.window_width / 2
+    # The outer border of hall_shell.far_grille starts 0.49 m into the
+    # wall from outside. Stay 15 cm on the room side of that border.
+    y = h.length + h.wall_thickness - .64
+    field, count = _incident(sc, dict(minimum=[-half, y-.05, h.far_end.window_sill],
+                                      maximum=[half, y+.05, h.far_end.window_head]))
+    # Pack the six lib.Boxes faces in separate strips, bottom to top.
+    return dict(size=[int(count[0]), int(count[2])],
+                rgb=field[:, 0].transpose(2, 0, 1, 3).ravel().astype(float).round(6).tolist())
+
+
+def ambient(sc, bounds, out, haze):
+    field, count = _incident(sc, bounds, out, haze)
     # Outside probes see open sky over the aisle roofs. Extend the inside
     # field before filtering so daylight cannot bleed through solid slabs.
     lower, upper = np.array(bounds["minimum"]), np.array(bounds["maximum"])

@@ -20,6 +20,18 @@ def area(page):
 
 
 class PartitionTest(unittest.TestCase):
+    def test_whole_object_stays_on_its_designated_page(self):
+        mesh = fixture([(0, 1, 0), (1, 1, 0), (1, 5, 0), (0, 5, 0),
+                        (0, 4, 1), (1, 4, 1), (1, 5, 1)], [(0, 1, 2, 3), (4, 5, 6)])
+        front, back = split((*mesh, ["desk", "paper"]), [3], subdivisions=[2, 4],
+                            anchors={0: 1.5, 1: 1.5})
+        self.assertIsNone(back)
+        self.assertEqual(front[0], mesh[0])
+        self.assertEqual(front[1], mesh[1])
+        self.assertEqual(front[6], ["desk", "paper"])
+        with self.assertRaises(ValueError):
+            list(split(mesh, [3], anchors={2: 1.5}))
+
     def test_long_floor_no_cut_caps_or_empty_draw_calls(self):
         mesh = fixture([(0, 0, 0), (2, 0, 0), (2, 162, 0), (0, 162, 0)], [(0, 1, 2, 3)])
         before, first, bay, last, after = split(mesh, [0, 2.7, 8.1, 162])

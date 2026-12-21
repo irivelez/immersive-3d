@@ -28,12 +28,20 @@ Reserve extra samples around a fluted shaft, where lighting changes quickly
 across the grooves. Concentrate vertical samples in the first two drums and
 across the short profiles of the mouldings. Move each tiny V-shaped joint
 between texel centres. When a centre fell in such a gap, bilinear filtering
-turned 3.5 mm of dark marble into a band thirty or more screen pixels wide. Grow the other islands across near-planar
-edges with a projected overlap check. Align diagonal rails, then skyline-pack
+turned 3.5 mm of dark marble into a band thirty or more screen pixels wide.
+Grow the other islands across near-planar edges with a projected overlap check. Align diagonal rails, then skyline-pack
 the charts with a gutter on each side. The glTF mesh carries a named material
 slot for each studio surface, a UV0 for close marble detail and the
-shared light and material chart in UV1. UV0 is zero outside those patches. Blender glTF flips V. Reverse it once in the
-shader since both bake formats start at the lower left.
+shared light and material chart in UV1. UV0 is zero elsewhere.
+Blender glTF flips V. Reverse it once in the shader since both bake formats
+start at the lower left.
+
+For the focal pair, retain the review bases and capitals but replace the
+shaft grids with the studio's six-step flute ends and 1.5 mm bevels.
+On the two plain rings that meet a flute cut, align the angular samples
+with the cut, preserving radius and height. This keeps the first 3 mm
+from twisting when a quad is triangulated. Fan the large circular cap
+from its centre to keep tiny triangles out of its rim.
 
 The pinned Blender exporter uses one 12-bit exponential mantissa for normals
 and positions. It collapsed vertices on the far side of the hall. Use a
@@ -86,7 +94,11 @@ A baked colour chart cannot reproduce view-dependent subsurface transport.
    to 66,825,329 bytes. Every decoded byte was identical. The first RGB triplet
    encodes log2(1 + 4096 × irradiance/π) / 19. Alpha is metalness. The second
    triplet stores square root of linear base colour. Alpha is roughness.
-   Previews average linear inputs before encoding. There are no atlas mips.
+   Previews average linear inputs before encoding. To keep startup small
+   they round light chroma in steps of two codes, preserve light green, and
+   round surface green, surface chroma and the scalar factors in steps of
+   two, four and eight respectively. This reduction is lossy and affects
+   only preview pages. There are no atlas mips.
 4. A worker reverses compression and prediction directly into a double-height
    RGBA8 texture. Both layers arrive and leave together. The shader undoes the
    curves after bilinear sampling. That approximation loses some intensity at
@@ -98,6 +110,14 @@ A baked colour chart cannot reproduce view-dependent subsurface transport.
    from the page. Fade back to the page as the projected footprint grows
    and before the end of the detailed drums. This leaves the scan, grime
    and veins at their original world positions.
+6. A 512² RGBA tile stores calibrated luminance for marble, paving,
+   limestone and cedar in separate channels. Sample the difference between
+   the pixel and chart footprints to restore only detail a page misses.
+   The fine layer uses world coordinates. Per-block offsets, rotations and
+   anti-tiling still come from the coarser baked layer. A separate shader
+   integrates the ashlar and paving joints over the screen footprint and
+   restores only contrast lost below chart resolution. The continuous
+   basalt strips have no added grid.
 
 ## Air, reflections and finish
 
@@ -126,15 +146,34 @@ heights themselves can create blockers in open air. This is single scattering
 with a filtered point-sun mask. It omits moving shadows and the gradual solar penumbra.
 A disc-free Cycles panorama supplies the background.
 
+The main HDR sensor separates direct in-scattering into alpha and leaves
+its colour residual in RGB. A 5 × 5 filter averages shaft energy between
+pixels at similar depths. It leaves the lit surface intact and rejects
+samples across a foreground edge. Recombine before display and use the
+unfiltered sum for the highlight pyramid. Reflected views use alpha for
+coverage and keep the entire integral in RGB.
+
 The polished areas of both marble and dark paving use a reflected camera at
 one third of each screen dimension. Hide both floor materials, reject sky
 under the walls, and filter the linear HDR result according to roughness and
 view angle. Project the vertical reflection spread from the actual paving
 point to the hall envelope. Widen the horizontal filter for the elevated
-part of the lobe and use incident probes for its broad tail. Start air at
-the floor crossing in this pass. Other surfaces use the incident probes at
-their reflected direction plus the direct GGX highlight of the studio lamp. The renderer's GGX integral
-splits energy between the dielectric or conductor and its diffuse layer.
+part of the lobe. Normalise the visible part of the lobe by its sampled
+coverage. Use incident probes for the wide-angle tail and where no
+reflection ray is available. Start air at the floor crossing in this pass. Other surfaces use the incident probes at
+their reflected direction plus the direct GGX highlight of the studio lamp.
+For each bronze door leaf, project the rough reflection onto the opening,
+accounting for the narrowing lobe at grazing incidence. Integrate the
+sky on either side of the horizon with separate quadrature intervals.
+The renderer's GGX integral splits energy between the dielectric or
+conductor and its diffuse layer.
+
+The bronze screen sits behind the far end of the haze box. A second grid
+inside the window recess sits 15 cm in front of the bronze border. Keep its
+six directional measurements separate in a 4 × 7 ambient cube grid. For a
+reflection toward the hall, weight the three visible faces by the squared
+direction components. Rays aimed back into the screen still use broad
+hall light. The model misses some bounce between bars and the reveal.
 
 The camera finish approximates the studio's bright spill and warm halation
 using a quarter-resolution highlight pyramid. Fringe, vignette and fixed
@@ -146,15 +185,23 @@ probe gloss, air and AgX but omits the mirror and optical finish.
 
 ## Dressing and streaming
 
-Reading tables, seating, ladders, cupboards and lamps share indexed geometry
+At the focus, the two nearest nave reading sets use the same light,
+colour, roughness and metalness bake as the architecture. Their geometry
+leaves the instanced set. The page boundary runs through both tables,
+so assign all their faces to the focal page as a unit. Keep the studio
+triangulation of the curled papyrus and use the face normal at folds where
+the smooth normal points inward. The original world bounds keep the tables
+and seats solid during the walk.
+
+Other tables, seating, cupboards and lamps share indexed geometry
 and instance transforms. The roll ends use local, shelf-aligned cutouts of
 the studio's original variants in a single-channel atlas. This keeps the
 shelf layout without flattening half a million rolls. Their depth disappears
 at oblique angles. Furniture uses studio recipe colours, local incident
 probes and the same solar visibility and air. AXD2 adds a shared 512²
 luminance map from the calibrated oak scan for tables and seats. Project
-it on local axes at the studio scale and filter with mipmaps. The floor collision model covers
-the plinths and low furniture. Figures are outside this export.
+it on local axes at the studio scale and filter with mipmaps. The floor
+collision model covers the plinths and low furniture. Figures are outside this export.
 
 Automatic mode loads the shared data, geometry and one coarse map per page.
 At most two page requests decode in parallel, one on coarse pointers. After
@@ -167,8 +214,10 @@ and 32 MiB on coarse pointers, with a 12 MB individual request limit on the
 latter. A separate plan limits unique asset downloads over the entire walk
 to 149 MB or 59 MB respectively. This reserves 1 MB for the app. Prioritise
 the densest page and then the entrance. A page that does not fit stays
-coarse. Reuse cached maps with their content hash in the URL. Evictions
-from the browser HTTP cache can cause repeat transfers. Each paired map
+coarse. Keep the compressed bytes of each successful promotion in memory
+for the walk. Each decode receives a copy so a worker transfer cannot
+detach the cached buffer. Revisiting an evicted page therefore works
+even after an HTTP cache eviction. Each paired map
 costs eight decoded bytes per atlas texel. The verifier
 separates initial, full and all-files transfer costs from decoded storage.
 Render targets, retained CPU copies and transient decoder memory are separate.

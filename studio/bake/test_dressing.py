@@ -16,7 +16,8 @@ class DressingTest(unittest.TestCase):
     def test_focal_reading_objects_and_barriers(self):
         for name in ("table_NL15", "chair_NR15_02", "stool_NL15_-11", "open_NR15_0", "stack_NR15_020"):
             self.assertTrue(reading_set(name, 15))
-            self.assertTrue(reading_set(name, 14))
+            self.assertTrue(reading_set(name, 16))
+            self.assertFalse(reading_set(name, 14))
         for name in ("table_NR17", "table_L15", "rolls_hi", "table_NL150", "lamp_NL15", "dropped_b"):
             self.assertFalse(reading_set(name, 15))
         self.assertFalse(reading_set("table_NL15", None))

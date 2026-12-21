@@ -104,7 +104,7 @@ def attributes(mesh, vertices, faces, tags):
     xyz = np.asarray(vertices, dtype=np.float32)
     start = 0
     while start < len(faces):
-        transform, seed, _ = tags[start]
+        transform, seed = tags[start][:2]
         end = start
         indices = set()
         while end < len(faces) and tags[end][0] is transform:

@@ -19,7 +19,7 @@ import dressing
 import grain
 import surfaces
 import tiles
-from geometry import adapt, clean
+from geometry import adapt, clean, paper_normals
 from source_id import object_random
 from compact import gltf_precision
 from revision import studio_revision
@@ -145,7 +145,11 @@ def geometry(furniture=()):
         vertices.extend(tuple(world @ vertex.co) for vertex in mesh.vertices)
         materials = [slot.material.original if slot.material else None for slot in obj.material_slots]
         corner_normals = mesh.corner_normals
-        for poly in mesh.polygons:
+        reading = source in furniture
+        paper = reading and obj.name.startswith(("open_", "stack_"))
+        # Preserve Blender's diagonal on the curled paper. A folded tip can
+        # disagree with a smooth quad normal once transformed to hall metres.
+        for poly in (mesh.loop_triangles if paper else mesh.polygons):
             if poly.area < 1e-10:
                 continue
             material = materials[poly.material_index] if materials else None
@@ -154,12 +158,15 @@ def geometry(furniture=()):
             order = -1 if mirrored else 1
             face = tuple(base + i for i in list(poly.vertices)[::order])
             faces.append(face)
-            tags.append((inverse, seed, blocks.data[poly.index].value if blocks else 0.))
+            index = poly.polygon_index if paper else poly.index
+            tags.append((inverse, seed, blocks.data[index].value if blocks else 0., reading))
             indices.append(slots.setdefault(material, len(slots)))
-            normals.extend(tuple((normal_matrix @ corner_normals[i].vector).normalized())
-                           for i in list(poly.loop_indices)[::order])
+            loops = poly.loops if paper else poly.loop_indices
+            vectors = [tuple((normal_matrix @ corner_normals[i].vector).normalized())
+                       for i in list(loops)[::order]]
+            normals.extend(paper_normals([vertices[k] for k in face], vectors) if paper else vectors)
             # Bring the small, nearby reading surfaces above the chart floor.
-            weights.append(3. if source in furniture else density(
+            weights.append(3. if reading else density(
                 [vertices[i] for i in face], (normal_matrix @ poly.normal).normalized(), poly.use_smooth))
         sources.add(source)
     if not faces:
@@ -354,7 +361,11 @@ def prepare_pages(args, geometry, library):
             cuts.add(4.5)  # a separate high-density page for the S5 foreground
         cuts.update(k - .5 for k in range(args.page_bays, hall.bays + 1, args.page_bays))
     cuts = [k * hall.bay for k in sorted(cuts)]
-    sections = split(geometry, cuts, subdivisions=[(i + .5) * hall.bay for i in range(hall.bays)])
+    # The centre of a reading table lies on the architectural page cut.
+    # Keep each complete set on the focal page even on the one-map phone tier.
+    anchors = {i: args.focus * hall.bay for i, tag in enumerate(geometry[6]) if tag[3]}
+    sections = split(geometry, cuts, anchors=anchors,
+                     subdivisions=[(i + .5) * hall.bay for i in range(hall.bays)])
     bounds = [0., *cuts, hall.length]
     receivers = []
     for i, section in enumerate(sections):
@@ -387,6 +398,8 @@ def main():
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
     lut = write_look(sc, args.out)
     furniture, obstacles = dressing.focal(args.focus if args.reading else None)
+    if args.reading and not obstacles:
+        raise ValueError("No reading tables at this station. Choose a dressed bay or omit --reading.")
     with adapt(D.hall, args.focus, args.detail, fine_shafts=args.fine_shafts):
         architecture, sources = geometry(furniture)
     if not furniture <= sources:
@@ -425,6 +438,7 @@ def main():
             page[key] = key + suffix
             files[key + suffix] = f"hall{suffix}.glb" if key == "mesh" else f"{key}{suffix}.bin"
     air.ambient(sc, volume, args.out, shot.haze)
+    volume["reveal"] = air.reveal(sc)
     proxies = {}
     for i, (obj, page) in enumerate(receivers):
         obj.hide_render = False
