@@ -220,9 +220,11 @@ def reading_set(name, station):
     """
     if not station:
         return False
-    kind, tag, *_ = name.split("_") + [""]
+    kind, _, suffix = name.partition("_")
+    tag = suffix.partition("_")[0]
+    bay = station if station % 2 else station - 1
     return (kind in ("table", "stool", "chair", "open", "stack")
-            and tag in (f"NL{station | 1:02d}", f"NR{station | 1:02d}"))
+            and tag in (f"NL{bay:02d}", f"NR{bay:02d}"))
 
 
 def footprint(corners):

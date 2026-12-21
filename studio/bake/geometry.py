@@ -3,6 +3,20 @@ from contextlib import contextmanager
 from math import hypot
 
 
+def paper_normals(points, normals):
+    """Use the facet at a folded edge where smooth normals face into the roll."""
+    a, b, c = points
+    u = [x-y for x, y in zip(b, a)]
+    v = [x-y for x, y in zip(c, a)]
+    cross = tuple(u[i-2]*v[i-1] - u[i-1]*v[i-2] for i in range(3))
+    length = hypot(*cross)
+    if not length:
+        raise ValueError("Papyrus triangle collapsed in world space")
+    if sum(sum(x*y for x, y in zip(cross, n)) for n in normals) <= .001 * length:
+        return [tuple(x / length for x in cross)] * 3
+    return normals
+
+
 def _shaft_faces(order, base_height):
     """Find the studio's complete fluted grid and its independent top cap.
 

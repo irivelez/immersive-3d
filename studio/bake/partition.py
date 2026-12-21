@@ -92,7 +92,7 @@ def _slices(face, points, loops, low, high, subdivisions):
                 yield _clip(face, points, loops, ring, left, right)
 
 
-def _page(geometry, selected, offsets, snap, low, high, subdivisions):
+def _page(geometry, selected, offsets, snap, low, high, subdivisions, anchors):
     src, polys, corner, density, material, library, *attributes = geometry
     vertices, faces, normals, weights, indices, slots = [], [], [], [], [], []
     tags = []
@@ -104,7 +104,8 @@ def _page(geometry, selected, offsets, snap, low, high, subdivisions):
             p = src[k]
             points.append((p[0], snap[p[1]], p[2]) if p[1] in snap else p)
         loops = corner[offsets[i]:offsets[i] + len(face)]
-        for piece in _slices(face, points, loops, low, high, subdivisions):
+        pieces = (zip(face, points, loops),) if i in anchors else _slices(face, points, loops, low, high, subdivisions)
+        for piece in pieces:
             local = []
             for key, pos, normal in piece:
                 if key not in seen:
@@ -127,7 +128,7 @@ def _page(geometry, selected, offsets, snap, low, high, subdivisions):
     return None
 
 
-def split(geometry, cuts, *, subdivisions=()):
+def split(geometry, cuts, *, subdivisions=(), anchors=None):
     """Yield one geometry tuple or None per interval in increasing Y order.
 
     Coplanar faces belong to the interval starting at the cut. A crossing face
@@ -135,6 +136,8 @@ def split(geometry, cuts, *, subdivisions=()):
     axes, e.g. (bay_index + .5) * hall.bay, to keep their quad belts intact.
     Optional subdivisions split long triangles without splitting their page.
     An optional seventh array of opaque per-face attributes follows the cuts.
+    An anchor maps a face index to a station in metres. Give every face of
+    a small independent prop the same station to keep it on one page.
     """
     cuts = tuple(cuts)
     if any(not isfinite(y) for y in cuts) or any(a >= b for a, b in zip(cuts, cuts[1:])):
@@ -149,6 +152,9 @@ def split(geometry, cuts, *, subdivisions=()):
     if len(snap) != len(planes):
         raise ValueError("Two cuts coincide at mesh precision")
     vertices, faces, normals, weights, indices, _, *attributes = geometry
+    anchors = anchors or {}
+    if any(not (0 <= i < len(faces) and isfinite(y)) for i, y in anchors.items()):
+        raise ValueError("Invalid anchored face or station")
     if len(attributes) > 1 or (attributes and len(attributes[0]) != len(faces)):
         raise ValueError("Expected one attribute record per face")
     if planes:
@@ -168,8 +174,11 @@ def split(geometry, cuts, *, subdivisions=()):
     ends, offsets = array('I'), array('Q')
     offset = 0
     for i, face in enumerate(faces):
-        ys = [vertices[k][1] for k in face]
-        low, high = min(ys), max(ys)
+        if i in anchors:
+            low = high = anchors[i]
+        else:
+            ys = [vertices[k][1] for k in face]
+            low, high = min(ys), max(ys)
         first = bisect_right(cuts, snap.get(low, low))
         starts[first].append(i)
         ends.append(max(first, bisect_left(cuts, snap.get(high, high))))
@@ -183,4 +192,4 @@ def split(geometry, cuts, *, subdivisions=()):
     for page, group in enumerate(starts):
         current = array('I', merge(active, group))
         active = array('I', (i for i in current if ends[i] > page))
-        yield _page(geometry, current, offsets, snap, bounds[page], bounds[page + 1], subdivisions)
+        yield _page(geometry, current, offsets, snap, bounds[page], bounds[page + 1], subdivisions, anchors)

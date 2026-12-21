@@ -6,7 +6,7 @@ import unittest
 from studio.alexandria.config import D
 from studio.alexandria.kit import orders_geo
 from studio.alexandria.kit.orders_geo import ionic_column
-from studio.bake.geometry import _shaft_faces, clean, focal_column
+from studio.bake.geometry import _shaft_faces, clean, focal_column, paper_normals
 
 
 def ionic(detail):
@@ -16,6 +16,14 @@ def ionic(detail):
 
 
 class GeometryTest(unittest.TestCase):
+    def test_folded_paper_keeps_positions_and_valid_smooth_normals(self):
+        points = [(4, 81, .8), (4.01, 81, .8), (4.01, 81.01, .8)]
+        outward = [(0., 0., 1.)] * 3
+        self.assertIs(paper_normals(points, outward), outward)
+        self.assertEqual(paper_normals(points, [(0., 0., -1.)] * 3), outward)
+        with self.assertRaises(ValueError):
+            paper_normals([points[0]] * 3, outward)
+
     def test_fine_shaft_keeps_review_base_and_capital_at_float32_precision(self):
         from studio.bake.atlas import _topology, unwrap
 
