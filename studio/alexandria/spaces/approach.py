@@ -642,6 +642,55 @@ def exedra(b, cx, cy, g, detail, radius=4.2):
                        g + 0.2, g + 1.05, 0.03)
 
 
+def silt(b, x0, x1, y0, y1, top, rng, step=0.08):
+    """Sediment in a channel: a lumpy bed of damp earth, a little lower in the middle,
+    with drifts of sand where a slow noise rises above a threshold."""
+    nx = 6
+    ny = max(1, int((y1 - y0) / step))
+    lattice = 0.35
+    cells = int((y1 - y0) / lattice) + 2
+    lump = [[rng.uniform(-1.0, 1.0) for _ in range(4)] for _ in range(cells)]
+    drift = [rng.random() for _ in range(cells // 4 + 2)]
+
+    def noise(table, v, spacing, across):
+        k = min(int(v / spacing), len(table) - 2)
+        t = v / spacing - k
+        if across is None:
+            return table[k] * (1 - t) + table[k + 1] * t
+        a = across * 3
+        j = min(int(a), 2)
+        u = a - j
+        row0 = table[k][j] * (1 - u) + table[k][j + 1] * u
+        row1 = table[k + 1][j] * (1 - u) + table[k + 1][j + 1] * u
+        return row0 * (1 - t) + row1 * t
+
+    xs = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]
+    ys = [y0 + (y1 - y0) * j / ny for j in range(ny + 1)]
+    grid = []
+    for y in ys:
+        row = []
+        for i, x in enumerate(xs):
+            across = i / nx
+            trough = 0.008 * (1.0 - (2 * across - 1) ** 2)
+            z = top - trough + 0.006 * noise(lump, y - y0, lattice, across) + rng.uniform(-0.0015, 0.0015)
+            row.append(b.verts([(x, y, z)])[0])
+        grid.append(row)
+    b.block()
+    for j in range(ny):
+        sandy = noise(drift, ys[j] - y0, lattice * 4, None) > 0.62
+        for i in range(nx):
+            b.use("sand" if sandy and 0 < i < nx - 1 else "earth")
+            b.face((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    b.use("earth")
+    # close the bed's ends and sides down into the channel
+    for i in range(nx):
+        for row, z in ((grid[0], ys[0]), (grid[-1], ys[-1])):
+            a, c = row[i], row[i + 1]
+            low = b.verts([(a.co.x, z, top - 0.04), (c.co.x, z, top - 0.04)])
+            b.face((a, c, low[1], low[0]))
+    return b
+
+
 def rod(b, p0, p1, r, sides=6):
     """A round bar between two points."""
     from mathutils import Vector
@@ -726,22 +775,7 @@ def walk(ctx, coll, at):
     bed = fall(lip, 0) - 0.045
     run(floor, -lip, lip, y_n, y_s, g - 0.4, bed, rng, length=(1.0, 1.6))
     if detail:
-        y = y_n
-        za = (bed + rng.uniform(0.010, 0.026), bed + rng.uniform(0.010, 0.026))
-        while y < y_s - 1e-3:
-            y1 = min(y_s, y + rng.uniform(0.5, 1.4))
-            zb = (bed + rng.uniform(0.010, 0.026), bed + rng.uniform(0.010, 0.026))
-            floor.use("earth").block().slab(-lip + 0.02, lip - 0.02, y, y1, [za[0], za[1], zb[1], zb[0]], 0.03,
-                                            0.0)
-            if rng.random() < 0.4:
-                xa = rng.uniform(-lip + 0.03, 0.0)
-                xb = min(lip - 0.03, xa + rng.uniform(0.12, 0.3))
-                ya = rng.uniform(y, (y + y1) / 2)
-                yb = min(y1, ya + rng.uniform(0.2, 0.7))
-                top = max(za + zb) + 0.004
-                floor.use("sand").block().slab(xa, xb, ya, yb, [top + rng.uniform(0.0, 0.006) for _ in range(4)],
-                                               0.03, 0.004)
-            y, za = y1, zb
+        silt(floor, -lip - 0.01, lip + 0.01, y_n, y_s, bed + 0.024, rng, 0.08 if detail > 1 else 0.2)
         floor.use(PAVING)
     floor.use(ASHLAR)
     for s in (-1, 1):
@@ -871,7 +905,7 @@ def beyond(ctx, coll, at):
 
     def block(x0, x1, y0, y1, h, roof="flat"):
         # stuccoed and painted, as Alexandrian houses were; bare stone masses read unfinished
-        stone = rng.choice(("stucco_white", "stucco_white", "stucco_white", "stucco_ochre"))
+        stone = "stucco_white"
         b.use(stone).plain().box(x0, x1, y0, y1, g - 0.5, g + h)
         if detail:
             openings(x0, x1, y0, y1, h, stone)
