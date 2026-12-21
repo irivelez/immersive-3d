@@ -502,6 +502,21 @@ def _roll_lying(coll, kit, rng, name, at, yaw, z_bottom, radius=None):
     return r
 
 
+def _overlap(a, b, gap=0.03):
+    """Whether two footprints (x, y, half length, half width, angle) in one frame come closer
+    than `gap`: the separating-axis test for two rectangles."""
+    for axis in (a[4], a[4] + math.pi / 2, b[4], b[4] + math.pi / 2):
+        ax, ay = math.cos(axis), math.sin(axis)
+        spans = []
+        for x, y, hl, hw, angle in (a, b):
+            c = x * ax + y * ay
+            r = hl * abs(math.cos(angle - axis)) + hw * abs(math.sin(angle - axis))
+            spans.append((c - r, c + r))
+        if spans[0][1] + gap <= spans[1][0] or spans[1][1] + gap <= spans[0][0]:
+            return False
+    return True
+
+
 def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
     """A table at `centre` with its length along `yaw`, stools along both long sides, an open
     roll in front of most seats, closed rolls stacked down the middle."""
@@ -509,6 +524,12 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
     L, W = D.kit.table.length, D.kit.table.width
     count = 1
     _place(coll, f"table_{tag}", rng.choice(kit.tables), (centre[0], centre[1], 0.0), yaw)
+    # the lamp stand first, off a corner, clear of the table ends; the seats keep clear of it
+    if lamp:
+        lx = (lamp_end or rng.choice((-1, 1))) * (L / 2 + rng.uniform(0.12, 0.22))
+        ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.3, 0.42))
+        count += _lamp(coll, kit, f"lamp_{tag}", _local(centre, yaw, lx, ly), lit=(lamp == "lit"), rng=rng)
+    footprints = [(lx, ly, 0.2, 0.2, 0.0)] if lamp else []
     seats = []
     for side in (-1, 1):
         n = rng.choice((1, 2, 2, 3))
@@ -516,14 +537,23 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
             u = (i + 0.5) / n - 0.5
             x = u * (L - 0.55) + rng.uniform(-0.07, 0.07)
             y = side * (W / 2 + rng.uniform(0.16, 0.28))
+            chair = rng.random() < 0.12       # now and then a klismos chair, facing the table
+            # footprint half sizes and centre offset in the table's frame: a stool, or a chair
+            # with its splayed legs and back
+            half, off = ((0.26, 0.28), side * 0.05) if chair else ((0.23, 0.19), 0.0)
             turn = rng.uniform(-0.15, 0.15)
             pulled = rng.random() < 0.42
+            spot = (x, y, turn)
             if pulled:              # pushed back as someone got up, at any angle
-                y += side * rng.uniform(0.15, 0.5)
-                x += rng.uniform(-0.12, 0.12)
-                turn = rng.uniform(-1.1, 1.1)
-            if rng.random() < 0.12:     # now and then a klismos chair, facing the table
-                _place(coll, f"chair_{tag}_{side}{i}", kit.klismos, _local(centre, yaw, x, y + side * 0.05),
+                spot = (x + rng.uniform(-0.12, 0.12), y + side * rng.uniform(0.15, 0.5), rng.uniform(-1.1, 1.1))
+                if any(_overlap((spot[0], spot[1] + off, *half, spot[2]), f) for f in footprints):
+                    spot, pulled = (x, y, turn), False      # no room: left at the table
+            if any(_overlap((spot[0], spot[1] + off, *half, spot[2]), f) for f in footprints):
+                continue                                    # no room at all: no seat here
+            x, y, turn = spot
+            footprints.append((x, y + off, *half, turn))
+            if chair:
+                _place(coll, f"chair_{tag}_{side}{i}", kit.klismos, _local(centre, yaw, x, y + off),
                        yaw + (math.pi if side > 0 else 0.0) + turn)
             else:
                 _place(coll, f"stool_{tag}_{side}{i}", rng.choice(kit.stools), _local(centre, yaw, x, y), yaw + turn)
@@ -587,10 +617,6 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
             continue
         count += _pyramid(coll, kit, rng, f"stack_{tag}_{k}", _local(top, yaw, x, rng.uniform(-0.02, 0.02)),
                           H, yaw + rng.uniform(-0.15, 0.15), rng.choice((1, 2, 2, 3, 3)))
-    if lamp:            # off a corner, clear of the stools and of the table ends
-        lx = (lamp_end or rng.choice((-1, 1))) * (L / 2 + rng.uniform(0.12, 0.22))
-        ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.3, 0.42))
-        count += _lamp(coll, kit, f"lamp_{tag}", _local(centre, yaw, lx, ly), lit=(lamp == "lit"), rng=rng)
     return count
 
 
@@ -772,8 +798,10 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
                 wx = side * (hall.nave_width / 2 + hall.aisle_width - 0.55)
                 objects += _basket(coll, kit, rng, f"wbasket_{'LR'[side > 0]}{b:02d}",
                                    (wx, yc + rng.uniform(-1.5, 1.5), 0.0))
-            # nave edge: a table in most odd bays, along the nave, not quite in file
-            if b % 2 == 1 and rng.random() < 0.85:
+            # nave edge: a table in most odd bays, along the nave, not quite in file. The
+            # figures team seats readers at the ones nearest y 45 on the right and y 64 on the
+            # left (bays 7 and 11): those always stand.
+            if b % 2 == 1 and (rng.random() < 0.85 or (side, b) in ((1, 7), (-1, 11))):
                 x = side * (NAVE_CLEAR + 1.6 + rng.uniform(-0.03, 0.12))     # seats stay out of the clear 8 m
                 edge = Vector((x, yc + rng.uniform(-0.6, 0.6), 0.0))
                 yaw = math.pi / 2 + (rng.uniform(-0.1, 0.1) if rng.random() < 0.35 else rng.uniform(-0.03, 0.03))

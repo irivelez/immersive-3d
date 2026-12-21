@@ -25,6 +25,7 @@ LOD = {
     2: {"reach": 1e9, "hi": 13.0, "mid": 32.0},
 }
 EMPTY_CELL = 0.035          # share of pigeonholes left empty
+CAPSA = 0.025               # share of pigeonholes (in cupboards not kept full) holding a roll box
 TAGGED = 0.24               # share of rolls (with room below) that carry a title tag
 
 
@@ -58,6 +59,11 @@ def build(ctx):
     scatter.add_sources(mid_src, mid_meshes, "roll_mid")
     scatter.add_sources(pile_src, pile_meshes, "pile")
 
+    # a few pigeonholes hold a capsa, a cedar roll box bound in leather, standing on end
+    capsa = reading.roll_box_mesh(detail, 0.12, 0.3, "cedar")
+    capsa_lid = reading.lid_mesh(detail, 0.127, "cedar")
+    boxes = 0
+
     # piles sorted by height: some cupboards are kept well stocked, some have been thinned
     heights = [max((z + r for _, z, r in c), default=0.0) for c in piles]
     order = sorted(range(len(piles)), key=lambda i: heights[i])
@@ -90,10 +96,31 @@ def build(ctx):
             return (niche.x + side * (lx - proud), yc + side * ly, niche.z0 + lz)
 
         stock = crng.random()
-        stock = "full" if stock < 0.24 else "thin" if stock < 0.34 else "mixed"
+        stock = "full" if stock < 0.24 else "thin" if stock < 0.32 else "mixed"
         previous = -1
         for row, col, y0, y1, z0, z1 in cells:
             rng = random.Random(crng.getrandbits(48))
+            if stock != "full" and rng.random() < CAPSA:
+                ly = (y0 + y1) / 2 + rng.uniform(-0.04, 0.04)
+                spot = f"{'LR'[side > 0]}{niche.bay:02d}_{niche.level}{niche.tier}_{row}{col}"
+                lib.add(f"capsa_{spot}", capsa, coll, loc=world(0.19, ly, z0), rot=(0.0, 0.0, rng.uniform(0, 6.28)))
+                boxes += 1
+                if rng.random() < 0.7:      # lid on
+                    lib.add(f"capsa_lid_{spot}", capsa_lid, coll, loc=world(0.19, ly, z0 + 0.3 - 0.035),
+                            rot=(0.0, 0.0, rng.uniform(0, 6.28)))
+                else:                       # open: rolls standing in it, their tops showing
+                    pos, rot, scl, var = points["mid" if lod == "lo" else lod]
+                    for a in range(rng.randint(4, 7)):
+                        ang = rng.uniform(0, 2 * math.pi)
+                        rr = 0.0 if a == 0 else rng.uniform(0.035, 0.07)
+                        r = rng.uniform(0.018, 0.027)
+                        length = rng.uniform(0.27, 0.34)
+                        pos.append(world(0.19 + rr * math.cos(ang), ly + rr * math.sin(ang), z0 + 0.012 + length))
+                        rot.append((rng.uniform(0, 6.28), math.pi / 2 + rng.uniform(-0.08, 0.08),
+                                    rng.uniform(0, 6.28)))
+                        scl.append((length / rolls.L0, r / rolls.R0, r / rolls.R0))
+                        var.append(rng.choice(plain))
+                continue
             if rng.random() < EMPTY_CELL * (3.0 if stock == "thin" else 1.0):
                 continue
             if stock == "full" and rng.random() < 0.8:
@@ -163,7 +190,7 @@ def build(ctx):
     instanced = sum(sum(tris[key][v] for v in points[key][3]) for key in tris)
     cupboard_tris = _tris(cupboards[0][0]) * counts["niches"]
     unique = sum(sum(t) for t in tris.values()) + sum(_tris(m) for m, _ in cupboards)
-    print(f"[props] {counts['niches']} cupboards, {counts['cells']} pigeonholes, rolls: "
+    print(f"[props] {counts['niches']} cupboards, {counts['cells']} pigeonholes, {boxes} roll boxes, rolls: "
           f"{counts['rolls_hi']} hi + {counts['rolls_mid']} mid instances, {counts['rolls_lo']} in "
           f"{len(points['lo'][0])} stand-ins; {ladders} ladders; {floor}")
     print(f"[props] triangles: {(instanced + cupboard_tris) / 1e6:.1f} M rendered, "
