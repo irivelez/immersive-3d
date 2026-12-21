@@ -1,14 +1,54 @@
-"""Last step of the S5 bake. Split the shot's world into diffuse sky and solar disc."""
+"""Separate the studio sun from sky and bounced light for the atmosphere bake."""
+from contextlib import contextmanager
 import math
 from pathlib import Path
 import tempfile
 
-import bpy
 import numpy as np
+
+
+@contextmanager
+def probe_lighting(sc, component):
+    """Keep sun bounce, but exclude the direct beam from diffuse sky probes."""
+    if component == "INDIRECT":
+        yield
+        return
+    if component != "DIRECT":
+        raise ValueError(f"Unexpected probe pass: {component}")
+    sky = next(node for node in sc.world.node_tree.nodes if node.type == 'TEX_SKY')
+    lamp = sc.objects.get("AX_sun")
+    hidden = lamp.hide_render if lamp else None
+    disc = sky.sun_disc
+    try:
+        sky.sun_disc = False
+        if lamp:
+            lamp.hide_render = True
+        yield
+    finally:
+        if lamp:
+            lamp.hide_render = hidden
+        sky.sun_disc = disc
+
+
+def _lamp_reading(lamp, sky, sun):
+    """A SUN lamp's strength is independent of the sky background."""
+    if not lamp or lamp.hide_render:
+        if not sky.sun_disc:
+            raise ValueError("No active studio sun")
+        return None
+    if sky.sun_disc or lamp.type != 'LIGHT' or lamp.data.type != 'SUN':
+        raise ValueError("Expected one active studio sun")
+    axis = lamp.matrix_world.to_3x3().col[2].normalized()
+    if axis.dot(sun) < .99999:
+        raise ValueError("Lamp direction disagrees with the studio sun vector")
+    irradiance = [lamp.data.energy * c for c in lamp.data.color]
+    return {"irradiance": irradiance, "angularDiameter": lamp.data.angle}
 
 
 def _render(sc, path, width, height, depth):
     """Read the linear file back, bypassing the display transform and exposure."""
+    import bpy
+
     sc.render.resolution_x, sc.render.resolution_y = width, height
     sc.render.image_settings.color_depth = depth
     sc.render.filepath = str(path)
@@ -60,21 +100,11 @@ def write_sky(sc, out, sun):
     Consumes the assembled scene after the last geometry pass. With WebGL
     direction d, use u = .5 + atan(d.x, -d.z)/tau and v = .5 + asin(d.y)/pi.
     """
-    sky = next(node for node in sc.world.node_tree.nodes if node.bl_idname == 'ShaderNodeTexSky')
+    import bpy
+
+    sky = next(node for node in sc.world.node_tree.nodes if node.type == 'TEX_SKY')
     diameter = sky.sun_size
-    lamp = sc.objects.get("AX_sun")
-    if lamp and not lamp.hide_render:
-        # The current rig replaces the disc with a calibrated SUN. It has
-        # its own strength multiplier, independent of the sky background.
-        if sky.sun_disc or lamp.type != 'LIGHT' or lamp.data.type != 'SUN':
-            raise ValueError("Expected one active studio sun")
-        axis = lamp.matrix_world.to_3x3().col[2].normalized()
-        if axis.dot(sun) < .99999:
-            raise ValueError("Lamp direction disagrees with the studio sun vector")
-        diameter = lamp.data.angle
-        irradiance = [lamp.data.energy * c for c in lamp.data.color]
-    else:
-        irradiance = None
+    reading = _lamp_reading(sc.objects.get("AX_sun"), sky, sun)
     for obj in sc.objects:
         obj.hide_render = True
     data = bpy.data.cameras.new("Sky meter")
@@ -97,9 +127,9 @@ def write_sky(sc, out, sun):
     camera.rotation_euler = (math.pi / 2, 0, 0)
     sky.sun_disc = False
     sky_rgb = _render(sc, out / "sky.exr", 512, 256, '16')
-    if irradiance is not None:
-        print(f"[bay] AX_sun normal RGB irradiance {irradiance}", flush=True)
-        return {"irradiance": irradiance, "angularDiameter": diameter}
+    if reading is not None:
+        print(f"[bay] AX_sun normal RGB irradiance {reading['irradiance']}", flush=True)
+        return reading
     with tempfile.TemporaryDirectory(prefix="ax_solar_") as directory:
         tmp = Path(directory)
         # A sub-degree solar disc can exceed half-float range by orders of

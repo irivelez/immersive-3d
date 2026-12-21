@@ -74,6 +74,7 @@ if [[ "$1" == --check ]]; then
   mkdir -p "$shell_dir"
   ln -s "$BAY_CHROMIUM" "$shell_dir/chrome-headless-shell"
   echo "Using @sparticuz/chromium 158.0.1 for Playwright headless checks on Linux x64"
+  node --test studio/bake/compare.test.mjs
   npm run check
 else
   node studio/bake/compare.mjs "auto${3:-}" "$reference" "$output"

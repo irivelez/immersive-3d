@@ -16,7 +16,7 @@ import bpy
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from alexandria import scene
+from alexandria import materials, scene
 from alexandria.config import D, NS, PRESETS, SHOTS, load_json
 from alexandria.look import camera, finish, render
 
@@ -47,6 +47,7 @@ def main():
         overrides.append(f"exposure={bake.exposure}")
     # Some studio modules depend on the camera position at build time. Construct
     # S5 exactly once, then move only the camera, leaving even distant LODs fixed.
+    materials.set_texture_k(PRESETS.review.texture_k)
     scene.run(NS(shot="S5_reveal", preset="review", set=overrides, detail=args.detail,
                  only=args.only, samples=args.samples, no_render=True, clay=False, save=None,
                  out=str(args.out / "S5_reveal.jpg")))
@@ -57,7 +58,7 @@ def main():
         "shot": "S5_reveal", "exposure": sc.view_settings.exposure,
         "clearHeight": D.hall.ceiling.clear_height, "look": sc.view_settings.look,
         "whiteBalance": shot.get("white_balance"), "finish": settings,
-        "detail": args.detail, "samples": args.samples, "only": args.only,
+        "detail": args.detail, "samples": args.samples, "only": args.only, "textureK": materials.texture_k(),
         "views": {},
     }
     for name, lens in (("s5", shot.camera), ("mid", load_json(HERE / "mid.json"))):

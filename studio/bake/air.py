@@ -8,6 +8,7 @@ from mathutils.bvhtree import BVHTree
 
 from alexandria import lib
 from alexandria.config import D
+from sun import probe_lighting
 
 
 def sunlight(geometry, out, sun):
@@ -136,20 +137,15 @@ def ambient(sc, bounds, out, haze):
     sky. Otherwise we count the sun again in the shadowed scattering pass.
     """
     obj, image, count = probe_mesh(bounds)
-    sky = next(n for n in sc.world.node_tree.nodes if n.type == 'TEX_SKY')
-    lamp = sc.objects.get("AX_sun")
-    hidden = lamp.hide_render if lamp else None
-    saved = sc.cycles.samples, sky.sun_disc
+    saved = sc.cycles.samples
     sc.cycles.samples = max(128, min(sc.cycles.samples, 512))
     field = np.zeros((count[2], count[1], count[0], 6, 3), dtype=np.float32)
     try:
         for component in ("INDIRECT", "DIRECT"):
-            sky.sun_disc = component == "INDIRECT" and saved[1]
-            if lamp:
-                lamp.hide_render = hidden or component == "DIRECT"
-            bpy.context.view_layer.update()
-            bpy.ops.object.bake(type="DIFFUSE", pass_filter={component}, uv_layer="Probes",
-                                margin=0, use_clear=True, use_selected_to_active=False)
+            with probe_lighting(sc, component):
+                bpy.context.view_layer.update()
+                bpy.ops.object.bake(type="DIFFUSE", pass_filter={component}, uv_layer="Probes",
+                                    margin=0, use_clear=True, use_selected_to_active=False)
             rgba = np.empty(int(count.prod() * 6 * 4), dtype=np.float32)
             image.pixels.foreach_get(rgba)
             field += rgba.reshape(*field.shape[:3], 6, 4)[..., :3]
@@ -157,9 +153,7 @@ def ambient(sc, bounds, out, haze):
         relative.astype('<f2').tofile(out / "density.bin")
         print(f"[air] relative haze density {np.percentile(relative, [0, 50, 100])}", flush=True)
     finally:
-        if lamp:
-            lamp.hide_render = hidden
-        sc.cycles.samples, sky.sun_disc = saved
+        sc.cycles.samples = saved
         bpy.data.objects.remove(obj, do_unlink=True)
     if not np.isfinite(field).all() or field.max() <= 0.:
         raise ValueError("Invalid incident radiance field")

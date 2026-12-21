@@ -1,0 +1,53 @@
+// Rectangles in the original 1920 × 1080 reviews, from top left, [x0,y0,x1,y1).
+// Keep these fixed across shader iterations. They don't affect the full-frame score.
+export const regions = {
+  s5: {
+    upperNave: [875, 20, 1010, 165],
+    leftColumn: [250, 360, 312, 690],
+    rightColumn: [1600, 265, 1710, 680],
+    rightAisle: [1810, 450, 1890, 730],
+    farFloor: [890, 814, 1000, 838],
+    nearFloor: [460, 965, 1180, 1050],
+  },
+  mid: {
+    upperNave: [200, 50, 485, 260],
+    rightColumn: [1480, 145, 1780, 640],
+    rightAisle: [1150, 355, 1260, 620],
+    farFloor: [399, 716, 487, 734],
+    nearFloor: [290, 930, 760, 1040],
+  },
+}
+
+// This function also runs in the browser. All inputs are RGBA8, and only
+// the three colour channels count. The amplified panel uses a separate copy.
+export function measure(cycles, webgl, width, height, boxes, difference) {
+  if ([cycles, webgl, difference].some(data => data.length !== width * height * 4)) {
+    throw new Error('Expected complete RGBA frames of equal dimensions')
+  }
+  function sample([x0, y0, x1, y1], store = false) {
+    if (x0 < 0 || y0 < 0 || x1 > width || y1 > height || x0 >= x1 || y0 >= y1) {
+      throw new Error('Invalid measurement rectangle')
+    }
+    let absolute = 0, squared = 0, bias = 0
+    for (let y = y0; y < y1; y++) {
+      const end = (y * width + x1) * 4
+      for (let i = (y * width + x0) * 4; i < end; i += 4) {
+        for (let j = i; j < i + 3; j++) {
+          const delta = webgl[j] - cycles[j]
+          if (store) difference[j] = Math.abs(delta)
+          absolute += Math.abs(delta)
+          squared += delta * delta
+          bias += delta
+        }
+        if (store) difference[i + 3] = 255
+      }
+    }
+    const count = (x1 - x0) * (y1 - y0) * 3
+    return { mae: absolute / count, rmse: Math.sqrt(squared / count), meanWebGLMinusCycles: bias / count }
+  }
+  return {
+    units: 'sRGB bytes per RGB channel (0–255)',
+    ...sample([0, 0, width, height], true),
+    regions: Object.fromEntries(Object.entries(boxes).map(([name, rect]) => [name, { rect, ...sample(rect) }])),
+  }
+}
