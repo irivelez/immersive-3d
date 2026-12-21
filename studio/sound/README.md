@@ -19,7 +19,7 @@ takes under a minute on a laptop. Rendered audio stays out of git:
 |---|---|
 | Film mix (WAV 48 kHz 24-bit, AAC 256 kb/s, a JSON note of timeline version and loudness) | `.scratch/film/sound/arrival-mix.{wav,m4a,json}` |
 | Stems: harbour (on the quay), walk, threshold (one move from the podium steps into the hall), hall | `.scratch/sound/stems/*.wav` |
-| Loops (Ogg Opus, 48 kHz stereo, 633 kB in all) | `apps/web/public/sound/` with `loops.json` |
+| Loops (Ogg Opus, 48 kHz stereo, 632 kB in all) | `apps/web/public/sound/` with `loops.json` |
 
 `.scratch` is the one in the main checkout, also when run from a worktree.
 
@@ -39,7 +39,7 @@ takes under a minute on a laptop. Rendered audio stays out of git:
 
 - **Levels.** Each source gets a rough peak level at 1 m (`scenes.L`), then falls off with distance
   and air. Each place is then set to a loudness: harbour -23 LUFS, walk -27, threshold and hall -27
-  falling to about -37 once the steps stop.
+  falling to about -35 once the steps stop.
 - **Harbour.** Aboard, drifting in on a 6.8 s swell (film) or standing on the quay (stem and loop):
   slaps on our hull at the swell crests, laps, the wash on the quay, rowers at 24 strokes a minute
   with thole-pin creaks, rigging, shipwrights' mallets across the water, gulls, and the crew's calls
