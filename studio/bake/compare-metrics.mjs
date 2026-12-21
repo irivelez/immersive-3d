@@ -15,8 +15,13 @@ export const regions = {
     upperNave: [200, 50, 485, 260],
     rightColumn: [1480, 145, 1780, 640],
     rightAisle: [1150, 355, 1260, 620],
+    // Historical boxes include dressing. Keep them for comparisons with the
+    // blockout and measure clear paving to the left of the furniture as well.
     farFloor: [399, 716, 487, 734],
     nearFloor: [290, 930, 760, 1040],
+    farPaving: [204, 729, 342, 753],
+    nearPaving: [86, 926, 260, 1048],
+    beam: [330, 512, 435, 689],
   },
 }
 

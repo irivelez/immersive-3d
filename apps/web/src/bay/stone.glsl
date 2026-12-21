@@ -38,13 +38,40 @@ vec4 honed(float cosine, float width, vec3 p, vec3 direction) {
 }
 #endif
 
+// The probes omit the direct sun, and DIFFUSE does not include any of the
+// solar specular lobe. Evaluate that lobe once for non-planar reflectors.
+// The floor mirror already sees the disc. Keep that path separate.
+vec3 directGloss(vec3 f0, float width, vec3 p, vec3 ray, vec3 n, float nv) {
+  float nl = dot(n, sun);
+  if (nl <= 0. || nv <= 0.) return vec3(0.);
+  vec2 at = (p.xy - p.z * sun.xy / sun.z - low) / span;
+  // Offset the receiver by a fraction of the 12.5 cm solar grid cell.
+  if (p.z + .035 < textureLod(shadowHeight, at, 0.).r) return vec3(0.);
+  vec3 h = normalize(sun - ray);
+  float nh = clamp(dot(n, h), 0., 1.);
+  float vh = clamp(dot(-ray, h), 0., 1.);
+  float a2 = max(pow(width, 4.), discRadius * discRadius);
+  float d = (nh * a2 - nh) * nh + 1.;
+  float distribution = a2 / (pi * d * d);
+  float visibility = .5 / (nl * sqrt(nv * nv * (1. - a2) + a2)
+                          + nv * sqrt(nl * nl * (1. - a2) + a2));
+  vec3 f = f0 + (1. - f0) * pow(1. - vh, 5.);
+  vec3 boundary = mix(minimum, maximum, greaterThan(sun, vec3(0.)));
+  vec3 t = (boundary - p) / mix(sun, vec3(1e-7), lessThan(abs(sun), vec3(1e-7)));
+  float path = max(0., min(min(t.x, t.y), t.z));
+  vec3 uvw = (p + sun * (.5 * path) - minimum) / (maximum - minimum);
+  vec3 trans = exp(-extinction * path * textureLod(hazeDensity, uvw, 0.).r);
+  return f * (nl * distribution * visibility) * solarIrradiance * trans;
+}
+
 vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec3 ray, vec3 n) {
   vec3 diffuse = energy * base * (1. - metal);
   float cosine = clamp(dot(n, -ray), 0., 1.);
   // Conductor tint is the actual metal or patina colour sampled in Cycles.
   // Dielectrics transmit the remaining energy into the diffuse layer.
   vec2 dfg = texture(dfgLUT, vec2(width, cosine)).rg;
-  vec3 fresnel = mix(vec3(.04), base, metal) * dfg.x + dfg.y;
+  vec3 f0 = mix(vec3(.04), base, metal);
+  vec3 fresnel = f0 * dfg.x + dfg.y;
   vec3 uvw = (p - minimum) / (maximum - minimum) + halfCell * n;
   vec3 glossy = incident(uvw, reflect(ray, n) * (1. - width * width), false);
   #ifdef PAVING
@@ -53,5 +80,9 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
       if (sampleSum.a > .001) glossy = sampleSum.rgb / sampleSum.a;
     }
   #endif
-  return diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;
+  vec3 lit = diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;
+  #ifndef PAVING
+    lit += directGloss(f0, width, p, ray, n, cosine);
+  #endif
+  return lit;
 }
