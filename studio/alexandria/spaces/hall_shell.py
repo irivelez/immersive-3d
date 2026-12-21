@@ -36,6 +36,11 @@ AISLE_BOARDS = 0.15
 AISLE_ROOF_PITCH = 9.0      # degrees: a low Greek pitch, so the eaves clear the aisle ceiling
 AISLE_ROOF_THICK = 0.25
 EAVE_OVERHANG = 0.8         # aisle eaves beyond the outer wall face
+NAVE_EAVE = 0.6             # nave eaves beyond the clerestory's outer face. Keep it short: under
+                            # the 62 degree hall sun every metre of overhang shades 2.26 m of the
+                            # wall below, and the clerestory heads are only 1.9 m under the roof.
+                            # At 1.3 m the eaves shaded the top of every opening and, with the
+                            # entablature cornice below, no sun reached the nave floor.
 NAVE_ROOF_PITCH = 13.0
 NAVE_ROOF_THICK = 0.30
 BAND = 0.6                  # width of the dark floor bands
@@ -94,7 +99,7 @@ def geometry():
     g["roof_top"] = min(23.85, clerestory.sill - 0.35)   # brief: below 24.0 and under the sill
     g["eave"] = g["outer"] + EAVE_OVERHANG
     g["gable"] = g["cl_out"] + 0.6                  # gable walls above the aisle roofs
-    g["nave_eave"] = g["cl_out"] + 1.3
+    g["nave_eave"] = g["cl_out"] + NAVE_EAVE
     g["nave_under"] = g["top"] + 0.45               # nave roof underside at its eaves
     return g
 
@@ -849,7 +854,7 @@ def shrine(ctx, coll, g):
         part.box(-half + 0.0, half, front + i * tread, g.L + 0.1, -0.004 + i * rise, (i + 1) * rise, "marble_white")
     deck = steps * rise
     # nine plinths along the back
-    y_plinth = g.L - 2.3
+    y_plinth = g.L - 3.3                      # leaves the naiskos about a metre clear of the wall
     pitch = 2 * (half - 0.7) / 8
     for i in range(9):
         x = -(half - 0.7) + i * pitch
