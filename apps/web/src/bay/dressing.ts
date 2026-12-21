@@ -112,7 +112,7 @@ const fragmentShader = lighting + stone + varying + `
       energy += max(0., dot(n, sun)) * solarIrradiance * exp(-extinction * distanceToTop) / pi;
     }
     vec3 lit = width == 0. ? base * 40. : stoneResponse(energy, base, width, metal, p, ray, n);
-    gl_FragColor = vec4(display(aerial(lit, eye, ray, distance(eye, p))), 1.);
+    gl_FragColor = aerial(lit, eye, ray, distance(eye, p));
   }
 `
 

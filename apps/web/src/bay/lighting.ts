@@ -70,7 +70,10 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     map.generateMipmaps = false
     map.needsUpdate = true
   }
+  const shaftTint = new Vector3(...solar.irradiance).multiply(new Vector3(...haze.colour))
+  shaftTint.divideScalar(Math.max(shaftTint.y, 1e-7))
   const shared = {
+    shaftTint: { value: shaftTint },
     hazeDensity: { value: hazeDensity },
     halfCell: { value: [.5 / nx, .5 / ny, .5 / nz] },
     probeDepth: { value: volume.bands ? nz : 0 },
@@ -112,7 +115,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
           vec2 hit = eye.xy + ray.xy * ((planeHeight - eye.z) / ray.z);
           if (any(lessThan(hit, floorMin)) || any(greaterThan(hit, floorMax))) discard;
         }
-        gl_FragColor = vec4(display(aerial(background(ray), studio(cameraPosition), ray, 500.)), 1.);
+        gl_FragColor = aerial(background(ray), studio(cameraPosition), ray, 500.);
       }`,
   }))
   environment.frustumCulled = false
@@ -196,13 +199,12 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
           #endif
           vec3 lit = stoneResponse(energy, base, width, metal, studio(point),
                                    normalize(path), studio(normalize(outward)));
-          vec3 radiance = aerial(lit, studio(cameraPosition), normalize(path), length(path));
-          gl_FragColor = vec4(display(radiance), 1.);
+          gl_FragColor = aerial(lit, studio(cameraPosition), normalize(path), length(path));
         }`,
     })
   }
   const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
     + (grain ? grainBytes : 0) + (densities?.byteLength ?? 2) + (marble?.image.data?.byteLength ?? 0) + 16 * 16 * 4
-  const display = { agx: shared.agx, exposure: shared.exposure, lutRange: shared.lutRange }
+  const display = { shaftTint: shared.shaftTint, agx: shared.agx, exposure: shared.exposure, lutRange: shared.lutRange }
   return { environment, surface, textureBytes, display, shared }
 }

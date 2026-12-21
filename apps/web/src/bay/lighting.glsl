@@ -9,6 +9,7 @@ uniform float probeDepth;
 uniform vec3 lutRange;
 uniform vec3 sun;
 uniform vec3 solarIrradiance;
+uniform vec3 shaftTint;
 uniform float discRadius;
 uniform vec3 minimum;
 uniform vec3 maximum;
@@ -108,16 +109,24 @@ float solarCoverage(vec2 uv, float z) {
   return mix(mix(visible.x, visible.y, f.x), mix(visible.z, visible.w, f.x), f.y);
 }
 
+// The main HDR target stores direct in-scattering in its unused alpha.
+// Retain the small chromatic residual in RGB so reassembly before filtering
+// gives the exact integral. The mirror still needs alpha for coverage.
+vec4 sensorPixel(vec3 radiance, float shaft) {
+  if (linearOutput && !mirrored) return vec4(display(radiance - shaftTint * shaft), shaft);
+  return vec4(display(radiance), 1.);
+}
+
 // Clip the march to the studio's haze box even when the ray ends on sky.
-vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
-  if (!airEnabled) return surface;
+vec4 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
+  if (!airEnabled) return sensorPixel(surface, 0.);
   vec3 inv = 1. / mix(ray, vec3(1e-7), lessThan(abs(ray), vec3(1e-7)));
   vec3 t0 = (minimum - origin) * inv, t1 = (maximum - origin) * inv;
   vec3 entry = min(t0, t1), leave = max(t0, t1);
   float a = max(0., max(max(entry.x, entry.y), entry.z));
   float b = min(distanceToSurface, min(min(leave.x, leave.y), leave.z));
   float path = b - a;
-  if (path <= .0001) return surface;
+  if (path <= .0001) return sensorPixel(surface, 0.);
   vec3 start = origin + ray * a;
 
   // Single scattering. Parallel rays shear onto the same floor coordinate
@@ -137,6 +146,7 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   vec3 firstExit = (boundary - start) / lightRay;
   vec3 exitSlope = ray / lightRay;
   vec3 result = vec3(0.);
+  vec3 shaft = vec3(0.);
   vec3 trans = vec3(1.);
   vec3 scale = 1. / (maximum - minimum);
   for (int i = 0; i < intervals; ++i) {
@@ -166,9 +176,9 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
         energy += visibility * exp(-local * dt - extinction * (fromSun * density));
       }
     }
-    result += trans * energy * local * (stride * phase) * solarIrradiance;
+    shaft += trans * energy * local * (stride * phase) * solarIrradiance;
     trans *= segmentT;
     shift = fract(shift + .618033989);
   }
-  return result + trans * surface;
+  return sensorPixel(result + shaft + trans * surface, shaft.g);
 }
