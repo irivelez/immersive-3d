@@ -47,7 +47,10 @@ for (const point of points) {
   total += bytes
   const sidecar = join(job.dir, `${point}.json`)
   const facts = existsSync(sidecar) ? JSON.parse(readFileSync(sidecar, 'utf8')) : {}
-  index.points[point] = { levels, job:job.name, samples:facts.samples, exposure:facts.exposure,
+  // the farm's log names the commit it rendered on its third line: "<sha> <subject>"
+  const log = join(job.dir, 'log.txt')
+  const commit = existsSync(log) ? /^([0-9a-f]{7,40}) /m.exec(readFileSync(log, 'utf8'))?.[1] : undefined
+  index.points[point] = { levels, job:job.name, commit, samples:facts.samples, exposure:facts.exposure,
     device:facts.device, seconds:facts.seconds }
   console.log(`${point.padEnd(14)} ${(bytes / 1e6).toFixed(2).padStart(6)} MB  ${levels.join('/').padEnd(13)} from ${job.name}`)
 }
