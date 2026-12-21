@@ -150,7 +150,9 @@ def stool_mesh(seed, detail, cushion=None, timber="wood_oak"):
                  0.011, segs=6)
     if detail > 0:
         bevelled(bm, 0.003)
-    wood = len(bm.faces)
+    # Mark faces, not counts: the bevel frees face slots that later faces fill, so bmesh's face
+    # order no longer follows creation order (that put the seat's rope on parts of the frame).
+    wood = set(bm.faces)
     # woven seat: a sagging cord surface inside the frame
     nx, ny = 8, 6
     grid = []
@@ -166,12 +168,13 @@ def stool_mesh(seed, detail, cushion=None, timber="wood_oak"):
     for i in range(nx):
         for j in range(ny):
             bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
-    woven = len(bm.faces)
+    woven = set(bm.faces) - wood
     if cushion:
         _cushion_into(bm, sw / 2 - 0.014, sd / 2 - 0.014, sh + 0.0005, rng, fine=detail > 0)
-    mats = [0] * wood + [1] * (woven - wood) + [2] * (len(bm.faces) - woven)
+    for face in bm.faces:
+        face.material_index = 0 if face in wood else 1 if face in woven else 2
     names = [materials.get(timber), materials.get("rope")] + ([materials.get(cushion)] if cushion else [])
-    return _finish(bm, f"stool_{seed}", names, face_mats=mats)
+    return _finish(bm, f"stool_{seed}", names)
 
 
 def klismos_mesh(detail):
@@ -180,7 +183,6 @@ def klismos_mesh(detail):
     bm = bmesh.new()
     sw, sd, sh = 0.47, 0.44, 0.45
     segs = 8 if detail > 0 else 5
-    wood_faces_end = None
 
     def sabre(points, r0, r1):
         n = len(points) - 1
@@ -228,7 +230,7 @@ def klismos_mesh(detail):
     bm.faces.new((f[0][n], f[1][n], k[1][n], k[0][n]))                  # right end, +x
     if detail > 0:
         bevelled(bm, 0.002)
-    wood_faces_end = len(bm.faces)
+    wood = set(bm.faces)        # by face, not by count: see stool_mesh
     nx, ny = 8, 7
     grid = [[bm.verts.new((-sw / 2 + 0.05 + (sw - 0.1) * i / nx, -sd / 2 + 0.05 + (sd - 0.1) * j / ny,
                            sh - 0.012 - 0.016 * math.sin(math.pi * i / nx) * math.sin(math.pi * j / ny)))
@@ -236,8 +238,9 @@ def klismos_mesh(detail):
     for i in range(nx):
         for j in range(ny):
             bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
-    mats = [0] * wood_faces_end + [1] * (len(bm.faces) - wood_faces_end)
-    return _finish(bm, "klismos", [materials.get("wood_dark"), materials.get("rope")], face_mats=mats)
+    for face in bm.faces:
+        face.material_index = 0 if face in wood else 1
+    return _finish(bm, "klismos", [materials.get("wood_dark"), materials.get("rope")])
 
 
 def lamp_stand_mesh(detail, height=1.32):
