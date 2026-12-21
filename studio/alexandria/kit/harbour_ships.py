@@ -82,6 +82,87 @@ def _tube(m, points, radius, sides=6):
             m.quad(ring0[i], ring0[j], ring1[j], ring1[i])
 
 
+def _resample(points, step):
+    """The polyline through `points` with no segment longer than `step`."""
+    pts = [Vector(p) for p in points]
+    out = [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        k = max(1, int(math.ceil((b - a).length / step)))
+        out.extend(a.lerp(b, j / k) for j in range(1, k + 1))
+    return out
+
+
+def _frames(pts):
+    """Parallel-transport frames (tangent, normal, binormal) along a polyline, so a swept
+    section never twists on its own."""
+    n = len(pts)
+    tangents = []
+    for i in range(n):
+        t = pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]
+        tangents.append(t.normalized() if t.length > 1e-9 else Vector((0.0, 0.0, 1.0)))
+    t0 = tangents[0]
+    ref = Vector((0.0, 0.0, 1.0)) if abs(t0.z) < 0.9 else Vector((1.0, 0.0, 0.0))
+    nrm = (ref - t0 * ref.dot(t0)).normalized()
+    frames = []
+    for i, t in enumerate(tangents):
+        if i:
+            prev = tangents[i - 1]
+            axis = prev.cross(t)
+            if axis.length > 1e-9:
+                nrm = Matrix.Rotation(prev.angle(t), 3, axis.normalized()) @ nrm
+            nrm = (nrm - t * nrm.dot(t)).normalized()
+        frames.append((t, nrm, t.cross(nrm)))
+    return frames
+
+
+def _sweep(m, centres, frames, radius, sides):
+    """A smooth tube: rings around `centres` in the planes of `frames`, sharing vertices."""
+    bm = m.bm
+    rings = []
+    for c, (_, nrm, bi) in zip(centres, frames):
+        rings.append([bm.verts.new(c + (nrm * math.cos(2.0 * math.pi * i / sides)
+                                        + bi * math.sin(2.0 * math.pi * i / sides)) * radius)
+                      for i in range(sides)])
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(sides):
+            j = (i + 1) % sides
+            bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
+
+
+def _rope(m, points, radius, detail, lay=3.4):
+    """Laid rope along a polyline: three strands twisted right-handed round the path, one
+    turn every `lay` diameters, each a smooth tube. Drafts get a plain round line."""
+    if not detail:
+        pts = _resample(points, radius * 8.0)
+        _sweep(m, pts, _frames(pts), radius, 6)
+        return
+    pitch = lay * 2.0 * radius
+    pts = _resample(points, pitch / 10.0)
+    frames = _frames(pts)
+    along = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        along.append(along[-1] + (b - a).length)
+    for k in range(3):
+        centres = []
+        for p, (_, nrm, bi), s_ in zip(pts, frames, along):
+            phi = 2.0 * math.pi * (k / 3.0 + s_ / pitch)
+            centres.append(p + (nrm * math.cos(phi) + bi * math.sin(phi)) * (0.56 * radius))
+        _sweep(m, centres, frames, 0.5 * radius, 6)
+
+
+def _rope_material():
+    """Tarred hemp: the library's rope recipe, darker (albedo about 0.28) and a little less
+    rough, registered here until the materials team has it."""
+    from ..materials import library
+    name = "rope_tarred"
+    if name not in materials.PALETTE:
+        colour = (0.31, 0.26, 0.19)
+        materials.PALETTE[name] = (colour, 0.85, 0.0)
+        if name not in library.RECIPES:
+            library.RECIPES[name] = dict(library.RECIPES["rope"], target=colour, rough=0.85)
+    return materials.get(name)
+
+
 def merchantman(detail, length=24.0, under_sail=False, name="hb_merchant"):
     """Hull, deckhouse, goose-neck sternpost, steering oars, mast, yard and sail."""
     beam, depth, draft = length * 0.31, length * 0.15, length * 0.085
@@ -273,6 +354,10 @@ def build(ctx, coll, at):
     print(f"[harbour] ships: {count + 2}")
 
 
+# the cap rail's section: (outboard of the deck edge, above the rail line), chamfered on top
+RAIL = ((-0.06, -0.05), (-0.06, 0.064), (-0.054, 0.07), (0.074, 0.07), (0.08, 0.064), (0.08, -0.05))
+
+
 def foreground(ctx, coll):
     """The visitor's ship: its bow, seen from the starboard side of the foredeck.
 
@@ -322,13 +407,11 @@ def foreground(ctx, coll):
             hull.quad((a, ia, wa), (b, ib, wb), (b, ob, wb), (a, oa, wa))          # and its top
             hull.quad((a, oa, wa), (b, ob, wb), (b, ob * 0.86, -freeboard - 0.4),  # planking to the water
                       (a, oa * 0.86, -freeboard - 0.4))
-            # the cap rail on its stanchions
+            # the cap rail on its stanchions, 14 by 12 cm, its upper arrises worn to a 6 mm chamfer
             ta, tb = za + bulwark, zb + bulwark
-            ya0, ya1, yb0, yb1 = sgn * (ha - 0.06), sgn * (ha + 0.08), sgn * (hb - 0.06), sgn * (hb + 0.08)
-            timber.quad((a, ya0, ta + 0.07), (b, yb0, tb + 0.07), (b, yb1, tb + 0.07), (a, ya1, ta + 0.07))
-            timber.quad((a, ya0, ta - 0.05), (b, yb0, tb - 0.05), (b, yb0, tb + 0.07), (a, ya0, ta + 0.07))
-            timber.quad((a, ya1, ta + 0.07), (b, yb1, tb + 0.07), (b, yb1, tb - 0.05), (a, ya1, ta - 0.05))
-            timber.quad((a, ya1, ta - 0.05), (b, yb1, tb - 0.05), (b, yb0, tb - 0.05), (a, ya0, ta - 0.05))
+            for (py0, pz0), (py1, pz1) in zip(RAIL, RAIL[1:] + RAIL[:1]):
+                timber.quad((a, sgn * (ha + py0), ta + pz0), (b, sgn * (hb + py0), tb + pz0),
+                            (b, sgn * (hb + py1), tb + pz1), (a, sgn * (ha + py1), ta + pz1))
     # deck seams, payed with pitch, running fore and aft and cut off by the curving sides
     if detail:
         y = -breadth + 0.11
@@ -347,11 +430,13 @@ def foreground(ctx, coll):
         x += 0.8
     # the stem post, raking forward and rising well above the rails
     head = deck_z(length) + bulwark + 1.25
-    _tube(timber, [(length - 0.5, 0.0, -freeboard - 0.6), (length - 0.1, 0.0, -freeboard + 0.4),
-                   (length + 0.12, 0.0, 0.3), (length + 0.2, 0.0, head - 1.1), (length + 0.17, 0.0, head - 0.4),
-                   (length + 0.1, 0.0, head)], 0.13, 8 if detail else 4)
+    stem = Mesher()
+    path = _resample([(length - 0.5, 0.0, -freeboard - 0.6), (length - 0.1, 0.0, -freeboard + 0.4),
+                      (length + 0.12, 0.0, 0.3), (length + 0.2, 0.0, head - 1.1), (length + 0.17, 0.0, head - 0.4),
+                      (length + 0.1, 0.0, head)], 0.08)
+    _sweep(stem, path, _frames(path), 0.13, 12 if detail else 6)
     # the forestay from the stem head aft and up to the masthead
-    _tube(rope, [(length + 0.05, 0.0, head - 0.15), (-2.5, 0.0, 14.5)], 0.024, 6 if detail else 4)
+    _rope(rope, [(length + 0.05, 0.0, head - 0.15), (-2.5, 0.0, 14.5)], 0.024, detail)
     # a coil of rope hung on a peg on the stem's after face: seven turns falling from the peg,
     # each a little longer and turned a little further than the last, so they fan out at the
     # bottom and every turn shows; a seizing gathers them at the top and the end hangs free
@@ -372,18 +457,22 @@ def foreground(ctx, coll):
             sag = (1.0 - math.cos(a)) / 2.0
             pts.append(top + across * (math.sin(a) * rx * (0.35 + 0.65 * sag ** 0.5))
                        + Vector((0.0, 0.0, -drop * sag)))
-        _tube(rope, pts, 0.017, 6 if detail else 4)
+        _rope(rope, pts, 0.017, detail)
     seize = peg + Vector((-0.1, 0.0, -0.07))
-    _tube(rope, [seize + Vector((0.0, 0.06 * math.cos(a), 0.06 * math.sin(a))) for a in
-                 [2.0 * math.pi * j / 10 for j in range(11)]], 0.012, 4)
+    _rope(rope, [seize + Vector((0.0, 0.06 * math.cos(a), 0.06 * math.sin(a))) for a in
+                 [2.0 * math.pi * j / 16 for j in range(17)]], 0.009, detail)
     tail = [peg + Vector((-0.06, 0.04, -0.06)), peg + Vector((-0.08, 0.07, -0.45)),
             peg + Vector((-0.05, 0.05, -0.85)), peg + Vector((-0.09, 0.08, -1.1))]
-    _tube(rope, tail, 0.017, 6 if detail else 4)
+    _rope(rope, tail, 0.017, detail)
 
     ch, sh = math.cos(heading), math.sin(heading)
     port = Vector((-ch, sh, 0.0))
     origin = Vector((cx, cy, cz - eye)) + port * side
     rot = math.atan2(ch, sh)
-    for name, mesher, mat, smooth in (("fg_hull", hull, "wood_oak", None), ("fg_timber", timber, "wood_dark", None),
-                                      ("fg_rope", rope, "rope", 60.0)):
-        lib.add(name, mesher.mesh(name, materials.get(mat), smooth=smooth), coll, loc=origin, rot=(0.0, 0.0, rot))
+    # the deck has its own collection and name prefix, so the film can carry it with the camera
+    deck = lib.collection("harbour_deck")
+    for name, mesher, mat, smooth in (("deck_hull", hull, materials.get("wood_oak"), None),
+                                      ("deck_timber", timber, materials.get("wood_dark"), None),
+                                      ("deck_stem", stem, materials.get("wood_dark"), 50.0),
+                                      ("deck_rope", rope, _rope_material(), 70.0)):
+        lib.add(name, mesher.mesh(name, mat, smooth=smooth), deck, loc=origin, rot=(0.0, 0.0, rot))

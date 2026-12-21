@@ -31,15 +31,17 @@ EARTH_RADIUS = 6371000.0
 #  propagation azimuth in the hall frame (deg from +Y towards +X), choppiness, axis rotation deg)
 SWELL = dict(size=2048.0, n=512, peak=85.0, short=28.0, long=200.0, power=24.0, heading=12.0,
              chop=0.35, rotate=7.0, seed=11)
-# wind chop from the Etesian north-westerly: cos^6 spreading gives long, short-crested ridges
-# rather than the round blobs of an isotropic field
+# wind chop from the morning north-westerly: a fetch-limited JONSWAP spectrum whose
+# directional spread widens away from the peak (Hasselmann), so the short waves cross the
+# long ones instead of lining up in ridges
 CHOP = dict(size=96.0, n=512, peak=4.2, short=0.9, long=24.0, power=6.0, heading=-28.0,
-            chop=0.95, rotate=33.0, seed=23)
+            chop=0.8, rotate=33.0, seed=23, spectrum="jonswap", spread_peak=8.0)
 RIPPLE = dict(size=12.0, n=512, peak=0.55, short=0.07, long=2.4, power=3.0, heading=-40.0,
-              chop=0.7, rotate=71.0, seed=37)
+              chop=0.7, rotate=71.0, seed=37, spectrum="jonswap", spread_peak=4.0)
 
-# RMS heights in metres, outside the harbour and inside it.
-RMS = {"swell": (0.24, 0.035), "chop": (0.065, 0.045), "ripple": (0.011, 0.010)}
+# RMS heights in metres, outside the harbour and inside it. A light dawn breeze: the chop
+# is half what a working afternoon would raise, so the near water does not dwarf the ships.
+RMS = {"swell": (0.24, 0.035), "chop": (0.034, 0.024), "ripple": (0.010, 0.009)}
 
 # Mesh density per detail level: segments across the field of view, segments behind,
 # radial growth per ring near the camera, smallest ring step (m).
@@ -50,8 +52,12 @@ DENSITY = {
 }
 
 
-def _field(spec):
-    """Height and horizontal displacement tiles, normalised to unit RMS height."""
+def _field(spec, t=0.0):
+    """Height and horizontal displacement tiles, normalised to unit RMS height.
+
+    `t` in seconds advances every component by deep-water dispersion (w^2 = g k), so a
+    sequence of builds animates the sea; t = 0 gives the still exactly.
+    """
     n, size = spec["n"], spec["size"]
     rng = np.random.default_rng(spec["seed"])
     k1 = 2.0 * np.pi * np.fft.fftfreq(n, d=size / n)
@@ -59,21 +65,40 @@ def _field(spec):
     k = np.hypot(kx, ky)
     k[0, 0] = 1.0
     kp = 2.0 * np.pi / spec["peak"]
-    # Phillips-like shape with its peak at kp, cut below the shortest and above the longest wave
-    L = 1.0 / (kp * math.sqrt(2.0))
-    power = np.exp(-1.0 / (k * L) ** 2) / k ** 4
-    power *= np.exp(-(k * spec["short"] / (2.0 * np.pi)) ** 2 * 4.0)
-    power[k < 2.0 * np.pi / spec["long"]] = 0.0
     heading = math.radians(spec["heading"])
     # hall frame: heading measured from +Y towards +X
     hx, hy = math.sin(heading), math.cos(heading)
-    cos_t = (kx * hx + ky * hy) / k
-    spread = np.abs(cos_t) ** spec["power"]
-    spread[cos_t < 0] *= 0.15
+    cos_t = np.clip((kx * hx + ky * hy) / k, -1.0, 1.0)
+    if spec.get("spectrum") == "jonswap":
+        # JONSWAP in frequency (gamma 3.3), carried to wavenumber by deep-water dispersion
+        # w^2 = g k; F(k) = S(w) dw/dk / k for the two-dimensional grid
+        g = 9.81
+        w = np.sqrt(g * k)
+        wp = math.sqrt(g * kp)
+        sigma = np.where(w <= wp, 0.07, 0.09)
+        peak = np.exp(-((w - wp) ** 2) / (2.0 * sigma ** 2 * wp ** 2))
+        S = w ** -5.0 * np.exp(-1.25 * (wp / w) ** 4) * 3.3 ** peak
+        power = S * (g / (2.0 * w)) / k
+        # cos^2s(theta/2) spreading with s falling away from the peak on both sides
+        s_ = spec["spread_peak"] * np.where(w <= wp, (w / wp) ** 5.0, (w / wp) ** -2.5)
+        s_ = np.maximum(s_, 0.6)
+        half_angle = np.sqrt(np.clip((1.0 + cos_t) / 2.0, 0.0, 1.0))      # cos(theta / 2)
+        spread = half_angle ** (2.0 * s_)
+    else:
+        # Phillips-like shape with its peak at kp
+        L = 1.0 / (kp * math.sqrt(2.0))
+        power = np.exp(-1.0 / (k * L) ** 2) / k ** 4
+        spread = np.abs(cos_t) ** spec["power"]
+        spread[cos_t < 0] *= 0.15
+    # cut below the shortest and above the longest wave
+    power *= np.exp(-(k * spec["short"] / (2.0 * np.pi)) ** 2 * 4.0)
+    power[k < 2.0 * np.pi / spec["long"]] = 0.0
     power *= spread
     power[0, 0] = 0.0
     amp = np.sqrt(power / 2.0)
     h0 = (rng.standard_normal((n, n)) + 1j * rng.standard_normal((n, n))) * amp
+    if t:
+        h0 = h0 * np.exp(-1j * np.sqrt(9.81 * k) * t)
     height = np.real(np.fft.ifft2(h0))
     dx = np.real(np.fft.ifft2(-1j * kx / k * h0))
     dy = np.real(np.fft.ifft2(-1j * ky / k * h0))
@@ -172,6 +197,48 @@ def grid_mesh(name, co, rows, cols, material=None):
     return mesh
 
 
+def sea_material():
+    """The harbour's water: the library's sea_water body with a finer, glossier surface.
+
+    IOR 1.333 over an absorbing, faintly scattering body (as the materials team's
+    sea_water). The surface is glossier (roughness 0.02 near the camera to 0.06 past
+    400 m) and carries two scales of capillary ripple the mesh cannot, 3 to 6 cm and 12 to
+    30 cm, crossing each other, faded out with distance where the roughness takes over.
+    Built here until the materials team folds it into sea_water.
+    """
+    material = bpy.data.materials.get("hb_sea_water")
+    if material is not None:
+        return material
+    from ..materials.nodes import G
+    material = bpy.data.materials.new("hb_sea_water")
+    g = G(material)
+    w = g.world()
+    dist = g.node("ShaderNodeCameraData").outputs["View Distance"]
+    near = g.sub(1.0, g.smooth(25.0, 160.0, dist))
+    far = g.smooth(20.0, 400.0, dist)
+    capillary = g.mul(g.noise(g.vmul(w, (17.0, 23.0, 17.0)), 1.0, detail=3.0, rough=0.55), near)
+    wavelets = g.mul(g.noise(g.vmul(w, (3.6, 5.1, 3.6)), 1.0, detail=2.0, rough=0.5), near)
+    normal = g.bump(wavelets, 0.015)
+    normal = g.bump(capillary, 0.005, normal=normal)
+    bsdf = g.node("ShaderNodeBsdfPrincipled")
+    g.set(bsdf, "Base Color", (1.0, 1.0, 1.0))
+    g.set(bsdf, "Roughness", g.madd(far, 0.04, 0.02))
+    g.set(bsdf, "IOR", 1.333)
+    g.set(bsdf, ("Transmission Weight", "Transmission"), 1.0)
+    g.set(bsdf, "Normal", normal)
+    absorb = g.node("ShaderNodeVolumeAbsorption")
+    g.set(absorb, "Color", (0.18, 0.55, 0.55))
+    g.set(absorb, "Density", 0.35)
+    scatter = g.node("ShaderNodeVolumeScatter")
+    g.set(scatter, "Color", (0.1, 0.45, 0.5))
+    g.set(scatter, "Density", 0.02)
+    mix = g.node("ShaderNodeAddShader")
+    g.links.new(absorb.outputs[0], mix.inputs[0])
+    g.links.new(scatter.outputs[0], mix.inputs[1])
+    g.output(bsdf.outputs[0], volume=mix.outputs[0])
+    return material
+
+
 def build(ctx, coll, at):
     """Build the sea around the shot's camera. Returns the object."""
     site = D.site
@@ -192,6 +259,7 @@ def build(ctx, coll, at):
     y = y.ravel()
     r = rr.ravel()
 
+    t = float(ctx.get("time", 0.0) or 0.0)            # seconds, for film frames
     inside = shelter(x, y, at)
     z = np.zeros_like(x)
     dx = np.zeros_like(x)
@@ -204,7 +272,7 @@ def build(ctx, coll, at):
     for key, spec, fade in layers:
         if ctx.detail == 0 and key == "ripple":
             continue
-        tiles = _field(spec)
+        tiles = _field(spec, t)
         h, ddx, ddy = _sample(tiles, spec, x, y)
         outside_rms, inside_rms = RMS[key]
         amp = (outside_rms + (inside_rms - outside_rms) * inside) * fade
@@ -217,7 +285,7 @@ def build(ctx, coll, at):
     z -= far * far / (2.0 * EARTH_RADIUS)
 
     co = np.stack([x + dx, y + dy, site.sea_level + z], axis=-1)
-    mesh = grid_mesh("harbour_sea", co, len(radii), len(theta), materials.get("sea_water"))
+    mesh = grid_mesh("harbour_sea", co, len(radii), len(theta), sea_material())
     obj = lib.add("harbour_sea", mesh, coll)
     print(f"[harbour] sea: {len(radii)} rings x {len(theta)} segments, "
           f"{2 * (len(radii) - 1) * len(theta) / 1e6:.2f} M triangles")
