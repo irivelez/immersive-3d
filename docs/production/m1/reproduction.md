@@ -113,6 +113,15 @@ of laptop or phone frame rates.
 With a complete returned export, point BAY_ASSETS at the directory containing
 both `bay.json` and its files. The default is `studio/out/bay`.
 
+In the original working copy `studio/out/m1-local` contains all 26 files
+of the material study. Their hashes match the manifest from
+`astra-140121-25957`. Substitute that folder for `farm/COMPLETE_JOB` to
+walk the earlier geometry with the current viewer. This export predates
+the focal desk lighting and the column repair, so it retains 145 normal
+warnings. The photo pairs are also available offline there at
+`studio/out/m1-review/index.html`. Neither folder travels with Git.
+Use the farm recipe for a new checkout or to verify the latest exporter.
+
 ```sh
 export BAY_ASSETS="$PWD/studio/out/farm/COMPLETE_JOB"
 node studio/bake/verify.mjs "$BAY_ASSETS"

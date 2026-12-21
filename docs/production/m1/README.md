@@ -1,9 +1,9 @@
 # A 36 m hall in WebGL
 
-**M1 remains open.** The 512-sample bake resolves shafts across the nave,
-the surfaces of the first two marble drums, and the oak furniture and
-papyrus at the near reading tables. Shelf depth, thin shadow edges and
-reflections in the far grille still need a close review.
+**M1 remains open.** A fresh reviewer thought the sunlit haze at S5 could pass
+for footage at a glance. The stepped highlights on the column bases gave the
+render away. All six surfaces failed at closer range. Claude's review and
+frame times on a phone and laptop are still pending.
 
 [Open the six real references](references.md) · [Reproduce the captures](reproduction.md) · [How the light reaches the browser](transport.md)
 
@@ -41,20 +41,62 @@ balance and the AgX Medium High Contrast look.
 | First 128-sample export at full detail | 6.83 | 6.65 | 5.63 |
 | Filtered sun and wider reflection, full | 6.43 | 6.08 | 5.24 |
 | 512 samples with the reading sets, full | 5.56 | 5.06 | 4.68 |
+| 512 samples after automatic refinement, desktop | **5.65** | **5.06** | **4.69** |
 
-The full-detail frames above are from `astra-134530-7224` at 3b5930e.
-The S5 far-floor bias fell from +17.69 to −2.20. The right aisle now
-reads −4.38 at S5 and −0.66 in the bay. The clear far paving in the
-bay reads −0.43. Use [the fixed rectangles](../../../studio/bake/compare-metrics.mjs)
-to repeat these checks. The original mid-hall floor rectangles include
-furniture. Use the paving rectangles for stone alone.
+The strips above show the automatic tier on Linux Chromium 158 with
+SwiftShader, job `astra-140226-17572` at 0706cd3. The full-detail diagnostic
+ran at 3b5930e in `astra-134530-7224`. The two runs share the detailed
+surface pages. The automatic run also includes lighter previews and local
+light measurements at the far grille. See [camera poses, hashes, transfer
+plans and full regional results](measurements.json).
 
-Four material checks from `astra-134859-31945` use the previous 512-sample
-geometry and the latest sky integration over the entrance. These use
-192-sample Cycles references at eye height. Inspect [ashlar](courses-comparison.jpg),
-[the door](ashlar-comparison.jpg), [paving](paving-comparison.jpg)
-and [the bronze lattice](grille-comparison.jpg). Chromium 158 on Linux
-used SwiftShader. Hardware timings remain open.
+The distant floor at S5 went from +17.69 to −2.35 levels of bias. The
+right aisle now reads −4.78 at S5 and −0.66 in the bay. Clear distant paving
+in the bay reads −0.41. The original floor rectangle also sees furniture.
+The [fixed beam rectangle](../../../studio/bake/compare-metrics.mjs)
+in the bay went from 4.03 to 2.91 MAE after filtering the direct shaft
+energy and refining the bake. The desk rectangle went from 8.35 to 5.31.
+
+The automatic plan needs 24.94 MB of assets before the first draw. A walk
+that loads every eligible upgrade transfers 51.19 MB on a coarse pointer
+and 82.77 MB on desktop. Those are file sizes in decimal MB, excluding
+the viewer. The production viewer adds 0.87 MB uncompressed. The phone
+figure is a calculated limit for this export. Device timing and the final
+touch capture are outstanding.
+
+## Surface review
+
+The reviewer saw the standalone browser frames next to the
+[photographs](references.md) before seeing the error measurements.
+These are visual judgements. Close agreement with Cycles can still
+leave a surface looking synthetic.
+
+| Surface | Could it pass? | What the reviewer noticed first |
+| --- | --- | --- |
+| [Marble columns](mid-browser.jpg) | No | Each flute ends in the same sharply bounded dark hollow. |
+| [Limestone](courses-browser.jpg) | No | Thin regular joints divide a flat surface with little variation between blocks. |
+| [Marble paving](paving-browser.jpg) | No | The bright patch obscures the veins and reflected light. |
+| [Basalt bands](paving-browser.jpg) | No | The bands look black with little mineral grain. |
+| [Cedar](up-browser.jpg) | No | The coffers repeat a soft pattern with no visible grain direction. |
+| [Bronze](grille-browser.jpg) | No | The edges of the diamonds step against uniform white openings. |
+
+The four extra material views compare a separate 512-sample export at
+12a29ff (`astra-140121-25957`) against 192-sample Cycles references
+(`astra-134306-29363`). They use full detail, the earlier reflection
+fallback at the edge of the floor and the earlier column and desk geometry.
+Their MAEs are [4.21 for ashlar](courses-comparison.jpg),
+[6.93 with the door](ashlar-comparison.jpg), [5.43 for paving](paving-comparison.jpg)
+and [11.71 for the grille](grille-comparison.jpg).
+
+## What to repeat
+
+The automatic export has zero collapsed faces or UVs. Repairing the focal
+column geometry cleared 145 winding warnings. Thirteen papyrus triangles
+still oppose their smooth normals. Commit 55f3a4b keeps each reading set on
+one page and adjusts the folds. The worker became unavailable before a new
+export could verify those changes. Rebuild from the [recipe](reproduction.md)
+on an assigned worker and save the complete pack before the next comparison.
+Treat job names here as provenance. They do not guarantee retained files.
 
 ## Earlier studies
 
