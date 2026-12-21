@@ -364,9 +364,7 @@ def prepare_pages(args, geometry, library):
             size = args.size
         obj, stats = prepare(section, size, args.margin, library)
         page = dict(start=start, end=end, atlas=stats)
-        if args.fine_shafts and (not args.focus or args.detail != 1):
-        parser.error("fine shafts require a focus and the review kit")
-    if args.marble_size and start < args.focus * hall.bay < end:
+        if args.marble_size and start < args.focus * hall.bay < end:
             page["marble"] = detail.assign(obj.data, section, hall, args.focus, args.marble_size, atlas.unwrap)
         receivers.append((obj, page))
     return receivers
