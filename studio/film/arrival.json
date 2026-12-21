@@ -1,0 +1,84 @@
+{
+  "_doc": "The arrival film: one entry per segment of timeline.json, in order. Each segment takes its world (modules) and its look (sun, haze, white balance, exposure, finish) from a shot of studio/shots/shots.json, built exactly as studio/scripts/render builds that shot; only the camera moves. keys: the camera at times t in seconds from the segment's start, pos and look_at in the hall frame (metres), focal in mm on a 36 mm wide sensor; cubic Hermite curves through the keys (Catmull-Rom tangents), so no move is linear. ease [in, out]: share of the natural speed shed at the segment's ends (0 keeps moving through the cut, 1 starts or stops from rest). vel and look_vel pin a key's velocity in m/s, used to match the speed across the hidden cut. lens: shift_x, shift_y (units of the frame width) and fstop for the whole segment. drift: hand-held pan, tilt and roll in degrees (at most 0.3). sway: walking, side and bob in metres at cadence steps per second. ship: deck roll and pitch in degrees, heave in metres, period in seconds; the visitor's deck (collection harbour_deck) is carried with the camera. sea: 'animate' rebuilds the harbour's sea every frame at the film's time. exposure: metered once at meter_at seconds with the camera there, plus the shot's exposure_bias, then keys [t, stops] eased between keys; bias adds stops to the metered value. render: Cycles settings for the film, per segment overrides in a segment's own render block.",
+  "render": {
+    "preset": "review",
+    "detail": 1,
+    "samples": 64,
+    "adaptive": true,
+    "adaptive_threshold": 0.02,
+    "denoiser": "OPTIX",
+    "seed": 7,
+    "jpeg_quality": 95
+  },
+  "segments": {
+    "sea": {
+      "shot": "S1_sea_arrival",
+      "sea": "animate",
+      "lens": { "shift_y": 0.11 },
+      "keys": [
+        { "t": 0.0, "pos": [713.0, -1863.3, -1.2], "look_at": [-154.8, -1358.2, -1.2], "focal": 26.0 },
+        { "t": 8.0, "pos": [699.2, -1855.2, -1.2], "look_at": [-148.0, -1343.0, -1.2], "focal": 26.0 }
+      ],
+      "ease": [0.35, 0.1],
+      "ship": { "roll": 0.45, "pitch": 0.25, "heave": 0.06, "period": 7.0 },
+      "drift": { "pan": 0.12, "tilt": 0.1, "roll": 0.0 },
+      "exposure": { "meter_at": 4.0 },
+      "seed": 1
+    },
+    "walk": {
+      "shot": "S3_walk",
+      "lens": { "shift_y": 0.0 },
+      "keys": [
+        { "t": 0.0, "pos": [0.0, -150.0, -0.83], "look_at": [0.0, -16.4, 6.4], "focal": 35.0 },
+        { "t": 8.0, "pos": [0.0, -139.6, -0.83], "look_at": [0.0, -16.4, 6.4], "focal": 35.0 }
+      ],
+      "ease": [0.12, 0.12],
+      "sway": { "side": 0.012, "bob": 0.006, "cadence": 1.8 },
+      "drift": { "pan": 0.22, "tilt": 0.15, "roll": 0.12 },
+      "exposure": { "meter_at": 4.0 },
+      "seed": 2
+    },
+    "steps": {
+      "shot": "S2_forecourt",
+      "render": { "detail": 2 },
+      "lens": { "shift_y": 0.0 },
+      "keys": [
+        { "t": 0.0, "pos": [0.0, -21.5, 0.49], "look_at": [0.0, -2.4, 7.5], "focal": 24.0 },
+        { "t": 2.6, "pos": [0.0, -18.3, 1.6], "look_at": [0.0, 8.0, 3.8], "focal": 24.0, "vel": [0.0, 1.75, 0.1] },
+        { "t": 7.0, "pos": [0.0, -10.0, 1.6], "look_at": [0.0, 40.0, 1.9], "focal": 24.0, "vel": [0.0, 1.5, 0.0] }
+      ],
+      "ease": [0.2, 0.0],
+      "drift": { "pan": 0.18, "tilt": 0.15, "roll": 0.1 },
+      "exposure": { "meter_at": 2.0, "keys": [[0.0, 0.0], [6.3, 0.0], [7.0, -6.0]] },
+      "seed": 3
+    },
+    "hall": {
+      "shot": "S4_threshold",
+      "render": { "detail": 2 },
+      "lens": { "shift_y": 0.0 },
+      "keys": [
+        { "t": 0.0, "pos": [0.0, -10.0, 1.6], "look_at": [0.0, 40.0, 1.9], "focal": 24.0, "vel": [0.0, 1.5, 0.0] },
+        { "t": 6.0, "pos": [0.0, -1.2, 1.6], "look_at": [0.0, 60.0, 2.5], "focal": 24.0 },
+        { "t": 12.0, "pos": [0.0, 3.0, 1.6], "look_at": [-1.0, 60.0, 12.6], "focal": 24.0 }
+      ],
+      "ease": [0.0, 0.7],
+      "look_ease": [0.0, 0.85],
+      "drift": { "pan": 0.15, "tilt": 0.12, "roll": 0.08 },
+      "exposure": { "meter_at": 10.0, "keys": [[0.0, -6.0], [0.3, -5.7], [3.0, -1.0], [7.5, 0.0]] },
+      "seed": 4
+    },
+    "up": {
+      "shot": "S6_looking_up",
+      "render": { "detail": 2 },
+      "lens": { "shift_y": 0.0 },
+      "keys": [
+        { "t": 0.0, "pos": [2.1, 56.8, 1.6], "look_at": [-4.3, 75.0, 29.0], "focal": 18.0 },
+        { "t": 5.0, "pos": [1.3, 58.5, 1.6], "look_at": [-4.9, 77.0, 30.5], "focal": 18.0 }
+      ],
+      "ease": [0.3, 0.6],
+      "drift": { "pan": 0.12, "tilt": 0.1, "roll": 0.08 },
+      "exposure": { "meter_at": 2.5 },
+      "seed": 5
+    }
+  }
+}
