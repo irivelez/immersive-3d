@@ -59,7 +59,7 @@ def _finish(bm, name, material_names, smooth=35.0, face_mats=None):
 # ---------------------------------------------------------------------------------------
 # Furniture meshes
 
-def table_mesh(seed, detail):
+def table_mesh(seed, detail, material="wood_oak"):
     """Greek rectangular table: a moulded top on an apron, four legs (turned on odd seeds,
     square and tapering on even ones) joined low by an H of stretchers."""
     rng = random.Random(seed)
@@ -98,7 +98,7 @@ def table_mesh(seed, detail):
     for v in bm.verts:              # a little wind in the top
         if v.co.z > H - top - 0.001:
             v.co.z += 0.003 * (v.co.x / L) * (v.co.y / W) * rng.uniform(-2, 2)
-    return lib.finish(bm, f"table_{seed}", materials.get("wood_oak"), smooth_angle=35.0)
+    return lib.finish(bm, f"table_{seed}_{material}", materials.get(material), smooth_angle=35.0)
 
 
 def _cushion_into(bm, a, b, z0, rng, fine=True):
@@ -128,7 +128,7 @@ def _cushion_into(bm, a, b, z0, rng, fine=True):
     bm.faces.new(list(reversed(low)))
 
 
-def stool_mesh(seed, detail, cushion=None):
+def stool_mesh(seed, detail, cushion=None, wood="wood_oak"):
     """Diphros: four turned legs, a seat frame with a woven cord seat; sometimes a cushion."""
     rng = random.Random(seed)
     bm = bmesh.new()
@@ -170,7 +170,7 @@ def stool_mesh(seed, detail, cushion=None):
     if cushion:
         _cushion_into(bm, sw / 2 - 0.014, sd / 2 - 0.014, sh + 0.0005, rng, fine=detail > 0)
     mats = [0] * wood + [1] * (woven - wood) + [2] * (len(bm.faces) - woven)
-    names = [materials.get("wood_oak"), materials.get("rope")] + ([materials.get(cushion)] if cushion else [])
+    names = [materials.get(wood), materials.get("rope")] + ([materials.get(cushion)] if cushion else [])
     return _finish(bm, f"stool_{seed}", names, face_mats=mats)
 
 
@@ -237,7 +237,7 @@ def klismos_mesh(detail):
         for j in range(ny):
             bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
     mats = [0] * wood_faces_end + [1] * (len(bm.faces) - wood_faces_end)
-    return _finish(bm, "klismos", [materials.get("wood_oak"), materials.get("rope")], face_mats=mats)
+    return _finish(bm, "klismos", [materials.get("wood_dark"), materials.get("rope")], face_mats=mats)
 
 
 def lamp_stand_mesh(detail, height=1.32):
@@ -462,9 +462,11 @@ def open_roll_mesh(seed, detail):
 class Kit:
     def __init__(self, ctx, roll_meshes):
         d = ctx.detail
-        self.tables = [table_mesh(11 + i, d) for i in range(2)]
+        # oak most often, and now and then a table of dark wood or of cedar: their sheens differ
+        self.tables = [table_mesh(11, d), table_mesh(12, d), table_mesh(13, d, "wood_dark"),
+                       table_mesh(14, d, "cedar")]
         self.stools = [stool_mesh(21, d), stool_mesh(22, d), stool_mesh(23, d, "wool_red"),
-                       stool_mesh(24, d, "wool_blue"), stool_mesh(25, d)]
+                       stool_mesh(24, d, "wool_blue"), stool_mesh(25, d), stool_mesh(26, d, wood="wood_dark")]
         self.klismos = klismos_mesh(d)
         self.lamp_stand = lamp_stand_mesh(d)
         self.lamp = oil_lamp_mesh(d)
@@ -514,11 +516,12 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
             u = (i + 0.5) / n - 0.5
             x = u * (L - 0.55) + rng.uniform(-0.07, 0.07)
             y = side * (W / 2 + rng.uniform(0.16, 0.28))
-            turn = rng.uniform(-0.08, 0.08)
-            pulled = rng.random() < 0.18
-            if pulled:
-                y += side * rng.uniform(0.2, 0.4)
-                turn = rng.uniform(-0.7, 0.7)
+            turn = rng.uniform(-0.15, 0.15)
+            pulled = rng.random() < 0.42
+            if pulled:              # pushed back as someone got up, at any angle
+                y += side * rng.uniform(0.15, 0.5)
+                x += rng.uniform(-0.12, 0.12)
+                turn = rng.uniform(-1.1, 1.1)
             if rng.random() < 0.12:     # now and then a klismos chair, facing the table
                 _place(coll, f"chair_{tag}_{side}{i}", kit.klismos, _local(centre, yaw, x, y + side * 0.05),
                        yaw + (math.pi if side > 0 else 0.0) + turn)
@@ -530,7 +533,7 @@ def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
     taken = []
     for k, (x, side, pulled) in enumerate(seats):
         last = k == len(seats) - 1
-        if pulled:
+        if pulled and rng.random() < 0.5:     # the reader left; often the roll is still open
             continue
         if rng.random() > 0.8 and not (lamp and last and not taken):
             # at a lamp, someone has been reading: at least one roll lies open. Elsewhere a
@@ -719,30 +722,47 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
     aisle_mid = hall.nave_width / 2 + hall.aisle_width * 0.45
     objects = 0
     tables = 0
-    # lit lamps: two in the left aisle that S8 looks down from the gallery, three deep in the hall
-    lit_bays = {(-1, 11), (-1, 15), (1, 19), (-1, 20), (1, 21)}
+    # lit lamps: two in the left aisle that S8 looks down from the gallery, one near S7's
+    # camera in the right aisle, three deep in the hall
+    lit_bays = {(-1, 11), (-1, 15), (1, 14), (1, 19), (-1, 20), (1, 21)}
     for side in (-1, 1):
         for b in range(hall.bays):
             yc = (b + 0.5) * bay
             if not Y_RANGE[0] <= yc <= Y_RANGE[1]:
                 continue
-            # the aisle: a table in most bays, roll boxes and baskets in the others
-            centre = Vector((side * (aisle_mid + rng.uniform(-0.3, 0.3)), yc + rng.uniform(-0.4, 0.4), 0.0))
+            # the aisle: a table in most bays, set as it was last used rather than in file: off
+            # the line, skewed now and then, two pushed end to end in a few bays, none in others
+            centre = Vector((side * (aisle_mid + rng.uniform(-0.55, 0.55)), yc + rng.uniform(-0.9, 0.9), 0.0))
             if (centre - camera).length > reach:
                 continue
-            lamp = "lit" if (side, b) in lit_bays else ("unlit" if rng.random() < 0.3 else None)
-            across = rng.random() < 0.35
+            lamp = "lit" if (side, b) in lit_bays else ("unlit" if rng.random() < 0.42 else None)
+            across = rng.random() < 0.32
             if across:      # length across the aisle, from just clear of the column plinth
                 centre.x = side * (hall.nave_width / 2 + hall.column.plinth_side / 2 + 0.35 + D.kit.table.length / 2)
-                centre.y = yc + rng.choice((-1, 1)) * rng.uniform(0.0, 0.3)
+                centre.y = yc + rng.choice((-1, 1)) * rng.uniform(0.0, 0.6)
             if (side, b) == LADDER_CLEAR and not across:
                 centre.x = side * (hall.nave_width / 2 + 2.6)     # keep 1 m+ clear of the ladder foot
-            if rng.random() < 0.8 or lamp == "lit":
-                yaw = (0.0 if across else math.pi / 2) + rng.uniform(-0.04, 0.04)
+            pick = rng.random()
+            if pick < 0.86 or lamp == "lit":
+                skew = rng.choice((-1, 1)) * rng.uniform(0.08, 0.3) if rng.random() < 0.3 else rng.uniform(-0.04, 0.04)
+                if across:
+                    skew *= 0.4             # across, a skewed table would reach the plinth
+                yaw = (0.0 if across else math.pi / 2) + skew
+                tag = f"{'LR'[side > 0]}{b:02d}"
+                pair = not across and pick < 0.12 and (side, b) != LADDER_CLEAR
+                if pair:        # the two tables together keep to their own bay
+                    s_pair = rng.choice((-1, 1))
+                    centre.y = yc + s_pair * rng.uniform(1.1, 1.3)
                 # across the aisle, a lamp goes at the wall end, away from the column plinths
-                objects += _table_set(coll, kit, rng, f"{'LR'[side > 0]}{b:02d}", centre, yaw, lamp,
-                                      lamp_end=side if across else None)
+                objects += _table_set(coll, kit, rng, tag, centre, yaw, lamp, lamp_end=side if across else None)
                 tables += 1
+                if pair:
+                    # a second table pushed against the first's end, not quite square to it
+                    along = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+                    other = centre - along * s_pair * (D.kit.table.length + 0.01)
+                    other.x += rng.uniform(-0.06, 0.06)
+                    objects += _table_set(coll, kit, rng, tag + "b", other, yaw + rng.uniform(-0.05, 0.05))
+                    tables += 1
             else:
                 at = (centre.x, centre.y - 0.6, 0.0)
                 objects += _boxed_rolls(coll, kit, rng, f"box_{'LR'[side > 0]}{b:02d}", at)
@@ -752,11 +772,11 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
                 wx = side * (hall.nave_width / 2 + hall.aisle_width - 0.55)
                 objects += _basket(coll, kit, rng, f"wbasket_{'LR'[side > 0]}{b:02d}",
                                    (wx, yc + rng.uniform(-1.5, 1.5), 0.0))
-            # nave edge: a table in every other bay, along the nave
-            if b % 2 == 1:
-                x = side * (NAVE_CLEAR + 1.55 + rng.uniform(-0.03, 0.05))     # seats stay out of the clear 8 m
-                edge = Vector((x, yc + rng.uniform(-0.15, 0.15), 0.0))
-                yaw = math.pi / 2 + rng.uniform(-0.03, 0.03)
+            # nave edge: a table in most odd bays, along the nave, not quite in file
+            if b % 2 == 1 and rng.random() < 0.85:
+                x = side * (NAVE_CLEAR + 1.6 + rng.uniform(-0.03, 0.12))     # seats stay out of the clear 8 m
+                edge = Vector((x, yc + rng.uniform(-0.6, 0.6), 0.0))
+                yaw = math.pi / 2 + (rng.uniform(-0.1, 0.1) if rng.random() < 0.35 else rng.uniform(-0.03, 0.03))
                 objects += _table_set(coll, kit, rng, f"N{'LR'[side > 0]}{b:02d}", edge, yaw)
                 tables += 1
     # rolls dropped on the floor: in the right aisle beyond the S7 ladder, in the left aisle,

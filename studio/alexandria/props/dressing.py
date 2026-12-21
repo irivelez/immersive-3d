@@ -90,7 +90,7 @@ def build(ctx):
             return (niche.x + side * (lx - proud), yc + side * ly, niche.z0 + lz)
 
         stock = crng.random()
-        stock = "full" if stock < 0.14 else "thin" if stock < 0.32 else "mixed"
+        stock = "full" if stock < 0.24 else "thin" if stock < 0.34 else "mixed"
         previous = -1
         for row, col, y0, y1, z0, z1 in cells:
             rng = random.Random(crng.getrandbits(48))

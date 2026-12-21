@@ -173,7 +173,7 @@ def roll_into(b, spec, lod, at=(0.0, 0.0, 0.0), radius=R0, length=L0, end_only=N
         jitter = [rng.uniform(-0.0006, 0.0006) for _ in range(turns + 4)]
         gaps = set(rng.sample(range(2, turns), k=min(turns - 2, rng.randint(2, 3))))
         for n in gaps:
-            depth[n] = max(depth[n], 2.4)
+            depth[n] = max(depth[n], 2.0)
 
         def turn_phase(u):
             return turns * (u + warp_a * math.sin(2 * math.pi * warp_f * u + warp_p) / (2 * math.pi * warp_f)
@@ -321,7 +321,7 @@ def variant_specs(seed):
                     "telescope": rng.choice((-1, 1, 1)) * rng.uniform(0.001, 0.007),
                     "steps": [(rng.uniform(0.2, 0.75), rng.choice((-1, 1)) * rng.uniform(0.0015, 0.004))
                               for _ in range(rng.choice((0, 1, 1, 2)))],
-                    "groove": rng.uniform(0.0011, 0.0019),
+                    "groove": rng.uniform(0.0009, 0.0015),
                     "seam": rng.uniform(0.01, 0.02), "core_depth": rng.uniform(0.012, 0.03),
                     "body": rng.choice((END, BODY_NEW, BODY_NEW)), "kind": kind,
                     "end": END if rng.random() < 0.4 else BODY_NEW}
@@ -345,12 +345,11 @@ def variant_specs(seed):
                                rng.choice((TAG_RED, TAG_RED, TAG_OCHRE, TAG_OCHRE, TAG, BODY_NEW)))
             specs.append(spec)
 
-    for kind, plain, tagged in (("plain", 5, 4), ("flat", 4, 2), ("loose", 2, 1),
-                                ("leather", 1, 1), ("linen", 2, 1)):
+    for kind, plain, tagged in (("plain", 6, 4), ("flat", 4, 2), ("loose", 2, 1), ("leather", 1, 1)):
         add(kind, False, plain)
         add(kind, True, tagged)
-    # Hoods over the front end, of red leather or linen, rarer (weight 1 against 2).
-    for kind, tagged in (("cap_leather", False), ("cap_leather", True), ("cap_linen", False)):
+    # Rarer looks (weight 1 against 2): a linen sleeve, and hoods of red leather over the front end.
+    for kind, tagged in (("linen", False), ("cap_leather", False), ("cap_leather", True)):
         add(kind, tagged, 1)
         specs[-1]["weight"] = 1
     # End-caps, rarer too: the rod's turned knob of wood or bone, and one edition aged all over.
