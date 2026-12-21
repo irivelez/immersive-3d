@@ -91,7 +91,7 @@ RECIPES = {
     "stucco_blue": dict(target=(0.06, 0.16, 0.32), rough=0.72, asset="plastered_wall", chroma=0.0,
                         contrast=0.8, relief=0.0012, grime=0.35, floor_grime=0.2, dust=0.25, normal=0.35),
     # wood: one oak scan, re-toned; cedar aged and slightly faded
-    "cedar": dict(target=(0.12, 0.083, 0.062), rough=0.66, rough_var=0.06, asset="oak_veneer_01", tile=1.6,
+    "cedar": dict(target=(0.10, 0.074, 0.058), rough=0.66, rough_var=0.06, asset="oak_veneer_01", tile=1.6,
                   chroma=0.2, contrast=0.85, relief=0.001, grime=0.3, grime_dist=0.12, dust=0.15, macro=0.06,
                   objvar=0.12, normal=0.0, grain_dir="x"),
     "wood_oak": dict(target=(0.27, 0.165, 0.095), rough=0.55, asset="oak_veneer_01", chroma=0.6, relief=0.0006,
