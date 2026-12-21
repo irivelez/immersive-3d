@@ -137,7 +137,7 @@ def couch_mesh(variant, detail):
     c = S.couch
     L, W, H, M = c.length, c.width, c.height, c.mattress
     cloth = ("wool_red", "linen", "wool_blue", "wool_ochre")[variant % 4]
-    pillow = ("linen", "wool_red", "wool_ochre", "wool_blue")[(variant + 1) % 4]
+    pillow = ("linen", "wool_ochre", "linen", "wool_red")[variant % 4]
     segs = 12 if detail else 6
     p = Parts(["wood_dark", cloth, pillow, "bronze"])
     p.use("wood_dark")
