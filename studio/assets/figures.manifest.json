@@ -15,18 +15,18 @@
       "used_in": "studio/alexandria/people/make/bake_cast.py generates the bodies baked into people/cast-*.blend"
     },
     {
-      "id": "cast-v4",
-      "source": "https://raw.githubusercontent.com/irivelez/immersive-3d/studio-assets/people/cast-v4.blend",
+      "id": "cast-v5",
+      "source": "https://raw.githubusercontent.com/irivelez/immersive-3d/studio-assets/people/cast-v5.blend",
       "licence": "CC0 1.0 (bodies derived from MakeHuman CC0 assets; garments, poses, hair and props are ours)",
       "author": "Alexandria studio, figures module",
       "files": [
         {
-          "path": "people/cast-v4.blend",
-          "sha256": "354e0ec0071d52a3ea1b22b69ae9d0ddc44d7aa061acec23d19a46d0df91c64c"
+          "path": "people/cast-v5.blend",
+          "sha256": "9fd50c0349f41aaf055cc433df34a409daa4cb2d70e928401dbc6dcb183347ee"
         }
       ],
       "used_in": "studio/alexandria/people/cast.py (downloaded into studio/.cache/people/ and verified at build time)",
-      "note": "ten figures: lapis woman, director's looker, damped cloth"
+      "note": "thirteen figures: sitter at the props team's tables, climber, bender; talker_a's beard joined at the mouth"
     }
   ]
 }

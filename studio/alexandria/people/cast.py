@@ -38,9 +38,9 @@ from .. import lib, materials
 from ..config import CACHE
 
 LIBRARY = {
-    "file": "cast-v4.blend",
-    "url": "https://raw.githubusercontent.com/irivelez/immersive-3d/studio-assets/people/cast-v4.blend",
-    "sha256": "354e0ec0071d52a3ea1b22b69ae9d0ddc44d7aa061acec23d19a46d0df91c64c",
+    "file": "cast-v5.blend",
+    "url": "https://raw.githubusercontent.com/irivelez/immersive-3d/studio-assets/people/cast-v5.blend",
+    "sha256": "9fd50c0349f41aaf055cc433df34a409daa4cb2d70e928401dbc6dcb183347ee",
 }
 
 FLOOR, GROUND = 0.0, -2.4          # hall floor; forecourt and walk (D.approach.podium_height below)
