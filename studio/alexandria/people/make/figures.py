@@ -24,6 +24,11 @@ Dress, by what we know (evidence), what we borrow (analogy) and what we chose (i
             invention kept for continuity.
   hair      invention at these distances: short caps, short beards that follow the jaw on the
             older men, loose dark hair on the woman, none on the priest.
+  climber   a library servant up one of the props team's ladders, in a knee-length chiton
+            (working dress is evidence; the tall ladders against the cupboards are invention).
+            His soles stand on the rung at the origin, the next rung up is 0.29 m higher and
+            0.075 m nearer the wall (D.kit.ladder: rungs 0.3 m apart, leaning 75.5 degrees),
+            so cast.py can stand him on a climb_* marker.
 """
 import math
 
@@ -52,7 +57,8 @@ SKIN = {
 HAIR = {
     "brown": (2.6, 2.4, 2.2),      # dark brown, not black
     "black": (1.2, 1.2, 1.2),
-    "grey": (7.0, 8.5, 10.5),      # the old men
+    "grey": (7.0, 8.5, 10.5),
+    "grey_brown": (3.3, 4.0, 4.4),  # the old men: dark grey-brown, not white
     "greying": (4.0, 4.4, 5.0),
 }
 
@@ -117,7 +123,7 @@ CAST = {
     # Two in quiet conversation: talker_a speaks with an open hand, talker_b listens.
     "talker_a": {
         "macro": man(60, 0.4, 0.6, 0.45, (0.8, 0.05, 0.15)),
-        "height": 1.67, "skin": SKIN["greek_pale"], "hair": "cap_beard", "hair_tone": HAIR["grey"],
+        "height": 1.67, "skin": SKIN["greek_pale"], "hair": "cap_beard", "hair_tone": HAIR["grey_brown"],
         "pose": {
             "pelvis": (0.022, 0.0, -0.012),
             "rot": CONTRA_L + [("spine_02", 'X', 2.0), ("neck_01", 'X', 4.0), ("head", 'Z', 6.0), ("head", 'X', 3.0)],
@@ -193,7 +199,7 @@ CAST = {
     "seated": {
         "cull": False,
         "macro": man(66, 0.4, 0.55, 0.45, (0.8, 0.05, 0.15)),
-        "height": 1.66, "skin": SKIN["greek_pale"], "hair": "cap_beard", "hair_tone": HAIR["grey"],
+        "height": 1.66, "skin": SKIN["greek_pale"], "hair": "cap_beard", "hair_tone": HAIR["grey_brown"],
         "pose": {
             "pelvis": (0.0, 0.06, -0.335),
             "rot": [("spine_01", 'X', 6.0), ("spine_02", 'X', 7.0), ("spine_03", 'X', 4.0),
@@ -223,6 +229,26 @@ CAST = {
         "dress": [("chiton", {"long": False})],
         "props": ["chest"],
         "note": "Young library servant kneeling at a low chest; knee-length chiton.",
+    },
+    # Half-way up a ladder, seen from behind in S7: right foot on the marker's rung, left foot
+    # on the next, right hand reaching up the rail. The rails are 0.5 m apart; at height z
+    # their front face is at y = 0.039 - 0.259 z (the ladder leans away from him, toward -Y).
+    "climber": {
+        "cull": False, "climb": True,
+        "macro": man(22, 0.6, 0.42, 0.5, (0.7, 0.15, 0.15)),
+        "height": 1.70, "skin": SKIN["greek"], "hair": "cap", "hair_tone": HAIR["brown"],
+        "pose": {
+            "pelvis": (0.0, 0.05, -0.03),
+            "rot": [("spine_01", 'X', 3.0), ("spine_02", 'X', 4.0), ("spine_03", 'X', 3.0),
+                    ("clavicle_r", 'Y', 8.0), ("neck_01", 'X', -6.0), ("head", 'X', -10.0), ("head", 'Z', -5.0)],
+            "ik": {"calf_r": (-0.10, 0.12, 0.069), "calf_l": (0.10, 0.045, 0.359),
+                   "lowerarm_r": (-0.23, -0.37, 1.78), "lowerarm_l": (0.23, -0.29, 1.48)},
+            "toe_out": 3.0,
+        },
+        "dress": [("chiton", {"long": False})],
+        "props": [],
+        "note": "Library servant half-way up a ladder, reaching for the upper cupboards; "
+                "knee-length chiton.",
     },
     # A Greek woman walking slowly.
     "woman": {

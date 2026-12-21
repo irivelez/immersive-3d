@@ -11,6 +11,11 @@ direction the figure faces, in degrees clockwise from +Y seen from above: 0 face
 nave, 90 faces +X, 180 faces the entrance. `recolour` maps material names for that one
 placement, e.g. {"wool_blue": "wool_ochre"}, or to a toned copy, e.g. {"linen": ("linen",
 (0.62, 0.56, 0.47))}, so an instance of a figure can wear other cloth.
+
+A climber is placed as (figure, marker): he stands on the props team's `climb_<marker>` empty,
+facing its +X (into the wall); while a ladder has no marker yet, CLIMBS gives its feet. Other
+figures step aside (along the aisle, or away from the nave) from any furniture or column that
+would stand in their footprint, so they never stand in a table or stool.
 """
 import hashlib
 import math
@@ -36,6 +41,16 @@ BAL = 14.75                        # |x| just inside the gallery balustrades (ai
 PARAPET = 14.55                    # |x| standing at the gallery parapet, where the nave can see them
 NEAR_LIMIT = {"S5_reveal": 18.0, "S6_looking_up": 18.0, "S8_reading_floor": 18.0}
 LOW_DETAIL_BEYOND = 35.0           # metres from the camera; farther figures use the decimated mesh
+
+# The props team's ladders: the climber's feet on climb_<name> and the heading into the wall,
+# used while the marker itself is not in the scene but its ladder is.
+CLIMBS = {
+    "R13_0": (15.37, 73.59, 1.99, 90.0),     # right aisle, bay 13 (S7), rung 7
+    "L10_2": (-15.50, 57.40, 15.89, 270.0),  # left upper gallery, bay 10 (S8), rung 6
+}
+FOOTPRINT = 0.3                    # m: clear radius a standing figure needs round its feet
+TOUCHING = {"reacher", "kneeler", "climber"}   # meant to touch the casework, a chest, a ladder
+GREY_BROWN_HAIR = ("hair", (3.3, 4.0, 4.4))     # the v4 bake of the seated man has white hair
 
 # Undyed cloth is not white: oatmeal, grey-brown and faded blue-grey are the library's own linen
 # and wool with their albedo multiplied (see toned()).
@@ -65,19 +80,20 @@ REVEAL = [
 # The hall at work, for the shots that see more of it (S7, S8): the reveal's people plus others
 # reading, talking and fetching rolls, on the gallery decks too. The lapis woman is one person.
 HALL = REVEAL + [
-    ("seated", -12.2, 58.6, FLOOR, 118),         # left aisle, on a stool
+    ("seated", -12.2, 58.6, FLOOR, 118, {"hair": GREY_BROWN_HAIR}),   # left aisle, on a stool
     ("reacher", 16.0, 51.8, FLOOR, 90),          # right aisle, a hand in a pigeonhole of bay 9
     ("looker", -4.8, 82.0, FLOOR, 12, {"linen": GREY_BROWN}),
     ("kneeler", 15.05, 86.4, FLOOR, 92),         # right aisle, at a low chest by the wall
     ("walker", 4.6, 92.5, FLOOR, 186),
     ("walker", -11.6, 117.0, FLOOR, 182),        # left aisle, far
-    ("seated", 5.6, 121.0, FLOOR, 250),
+    ("seated", 5.6, 121.0, FLOOR, 250, {"hair": GREY_BROWN_HAIR}),
     ("reader", -4.6, 141.5, FLOOR, 96, {"wool_blue": "wool_red"}),
     ("talker_b", PARAPET, 62.0, G2, 270, {"linen": OATMEAL}),   # gallery decks
     ("reader", PARAPET, 66.5, G1, 268, {"wool_blue": "wool_ochre"}),
     ("looker", -PARAPET, 124.0, G1, 80),
     ("walker", PARAPET, 75.5, G2, 0),
     ("priest", PARAPET, 131.0, G2, 262),
+    ("climber", "L10_2"),                        # up the ladder on the left upper gallery
 ]
 
 # Looking up: tiny people at the left upper gallery's parapet give the vault its height.
@@ -117,10 +133,11 @@ SHOTS = {
     "S5_reveal": REVEAL,
     "S6_looking_up": LOOKING_UP,
     "S7_stacks": [
-        ("reacher", 16.0, 74.0, FLOOR, 88),      # bay 13 cupboards (y 71.1-74.7, face x 16.5): 9.4 m
-                                                 # from the camera, seen three-quarter back
+        ("climber", "R13_0"),                    # half-way up the bay 13 ladder, 8.7 m from the
+                                                 # camera, seen from behind
+        ("reacher", 16.0, 77.6, FLOOR, 92),      # bay 14: a hand in a pigeonhole, 12.6 m
         ("walker", 12.7, 92.0, FLOOR, 4),        # one more further down the aisle
-    ] + [h for h in HALL if h[0] not in ("reacher",)],
+    ] + [h for h in HALL if h[0] not in ("reacher", "climber")],
     "S8_reading_floor": HALL,
 }
 
@@ -194,6 +211,49 @@ def toned(name, tone):
     return mat
 
 
+def climb_spot(name):
+    """(x, y, z, heading) for a climber on the ladder `name`, or None if there is no such ladder."""
+    marker = bpy.data.objects.get(f"climb_{name}")
+    if marker is not None:
+        m = marker.matrix_world
+        into = m.to_3x3() @ Vector((1.0, 0.0, 0.0))
+        p = m.translation
+        return p.x, p.y, p.z + 0.015, math.degrees(math.atan2(into.x, into.y))  # soles on the rung
+    if bpy.data.objects.get(f"ladder_{name}") is not None and name in CLIMBS:
+        x, y, z, heading = CLIMBS[name]
+        return x, y, z + 0.015, heading
+    return None
+
+
+def obstacles():
+    """World footprints (x0, y0, x1, y1, z0, z1) of the things a figure must not stand in:
+    every mesh under 3 m across (tables, stools, lamp stands, boxes, ladders, plinths)."""
+    boxes = []
+    for obj in bpy.data.objects:
+        if obj.type != 'MESH' or obj.name.startswith("person_"):
+            continue
+        corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        xs, ys, zs = [c.x for c in corners], [c.y for c in corners], [c.z for c in corners]
+        if max(xs) - min(xs) < 3.0 and max(ys) - min(ys) < 3.0:
+            boxes.append((min(xs), min(ys), max(xs), max(ys), min(zs), max(zs)))
+    return boxes
+
+
+def clear_spot(x, y, z, boxes):
+    """(x, y), or the nearest spot along the aisle or away from the nave where nothing stands."""
+    def free(px, py):
+        return not any(x0 - FOOTPRINT < px < x1 + FOOTPRINT and y0 - FOOTPRINT < py < y1 + FOOTPRINT
+                       and z0 < z + 1.7 and z1 > z + 0.05 for x0, y0, x1, y1, z0, z1 in boxes)
+    if free(x, y):
+        return x, y
+    out = 1.0 if x >= 0 else -1.0   # never toward the clear middle of the nave
+    for dy in (0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, 3.0, -3.0):
+        for dx in (0.0, 0.5 * out, 1.0 * out):
+            if free(x + dx, y + dy):
+                return x + dx, y + dy
+    return None
+
+
 def load(path):
     """Append the baked figures; return {name: mesh} with the studio's own materials."""
     with bpy.data.libraries.load(str(path), link=False) as (src, dst):
@@ -237,13 +297,36 @@ def build(ctx):
     cam = Vector(ctx.shot.camera.pos)
     near = ctx.shot.get("people_near", NEAR_LIMIT.get(ctx.name, 0.0))  # --set people_near=0 for close inspections
     placed, skipped = 0, set()
-    for n, (fid, x, y, z, heading, *more) in enumerate(table):
+    try:
+        boxes = obstacles()
+    except Exception as error:
+        print(f"[people] could not read the furniture ({error}); placing without stepping aside")
+        boxes = []
+    for n, entry in enumerate(table):
+        fid = entry[0]
         if fid not in meshes:
             skipped.add(fid)
             continue
+        if isinstance(entry[1], str):   # a climber on a marked ladder, placed there for this shot
+            spot = climb_spot(entry[1])
+            if spot is None:
+                print(f"[people] {fid}: no ladder {entry[1]} in this scene; not placed")
+                continue
+            (x, y, z, heading), more, marked = spot, [], True
+        else:
+            x, y, z, heading, *more = entry[1:]
+            marked = False
+            if fid not in TOUCHING:
+                spot = clear_spot(x, y, z, boxes)
+                if spot is None:
+                    print(f"[people] {fid} at ({x}, {y}): no clear spot near; not placed")
+                    continue
+                if spot != (x, y):
+                    print(f"[people] {fid} stepped from ({x}, {y}) to ({spot[0]:.2f}, {spot[1]:.2f}), clear of furniture")
+                x, y = spot
         where = Vector((x, y, z))
         distance = (where + Vector((0, 0, 0.9)) - cam).length
-        if distance < near:
+        if distance < near and not marked:
             print(f"[people] {fid} at ({x}, {y}) is {distance:.1f} m from the camera; skipped (limit {near} m)")
             continue
         low = ctx.detail == 0 or distance > LOW_DETAIL_BEYOND

@@ -53,7 +53,11 @@ parser.add_argument("--no-library", action="store_true")
 parser.add_argument("--part", help="write the figures to studio/.cache/people/parts/PART.blend (shared on the pod)")
 parser.add_argument("--merge", help="comma-separated parts to join into cast-VERSION.blend, then stop")
 parser.add_argument("--frames", type=int, default=70)
+parser.add_argument("--cloth", default="", help="cloth overrides for every garment, e.g. "
+                    "self=0,air=1,bending=6 (also pleats=K and ease=K scale the loft's folds and ease)")
 args = parser.parse_args(argv)
+CLOTH = {k: (v.lower() in ("1", "true") if k == "self" else float(v))
+         for k, v in (item.split("=") for item in args.cloth.split(",") if item)}
 OUT = pathlib.Path(args.out)
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -297,7 +301,11 @@ def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm, groups):
     made = [submesh(f"{fid}_eyes", basemesh, coords, lambda i: bool(groups[i] & eyes), material("hair"))]
     if style == "none":
         return made
-    made.append(offset_shell(f"{fid}_hair", basemesh, coords, scalp, 0.008, material("hair")))
+    def tufts(co):  # 5 to 17 mm proud in uneven locks, so the outline breaks against the light
+        a = math.sin(co.x * 157.0 + 1.3) * math.sin(co.y * 171.0 + co.z * 93.0)
+        b = math.sin(co.z * 241.0 + co.x * 61.0)
+        return 0.011 + 0.0045 * a + 0.0015 * b
+    made.append(offset_shell(f"{fid}_hair", basemesh, coords, scalp, tufts, material("hair")))
     if style in ("cap_beard",):
         def noise(i):
             p = rest[i]
@@ -315,6 +323,8 @@ def make_hair(fid, style, basemesh, coords, rest, region, is_body, arm, groups):
                 return False
             if x < 0.03:      # front: chin below the lower lip, and the moustache band
                 return u < -0.03 + j or (0.115 + j < u < 0.16 and w < -0.07)
+            if x < 0.048 and w < -0.05:   # the mouth corners: moustache runs down into the beard
+                return u < 0.16 + j
             rise = min(1.0, max(0.0, (w + 0.07) / 0.08))   # toward the ear the beard climbs to a sideburn
             return u < 0.04 + 0.17 * rise + j
         made.append(offset_shell(f"{fid}_beard", basemesh, coords, beard,
@@ -618,7 +628,7 @@ def simulate(obj, cloth, frames):
     s.tension_damping = 5.0
     s.compression_damping = 5.0
     s.shear_damping = 5.0
-    s.bending_damping = 0.5
+    s.bending_damping = cloth.get("bending_damping", 0.5)
     s.vertex_group_mass = "pin"
     s.pin_stiffness = 1.0
     if cloth.get("shrink"):
@@ -629,7 +639,7 @@ def simulate(obj, cloth, frames):
     c.use_self_collision = cloth.get("self", False)
     if c.use_self_collision:
         c.self_distance_min = 0.004
-        c.self_friction = 2.0
+        c.self_friction = cloth.get("self_friction", 2.0)
     mod.point_cache.frame_start = 1
     mod.point_cache.frame_end = frames
     t0 = time.time()
@@ -787,7 +797,11 @@ def build_figure(fid, spec, rng):
     rc = [c.copy() for c in rc]
     body_z = [c.z for c, b in zip(rc, rb) if b]
     rest_height = max(body_z) - min(body_z)
-    helpers = pose(arm, spec["pose"], rest)
+    pose_spec = spec["pose"]
+    if spec.get("climb"):  # rungs and rails are fixed in metres: aim where the scaled figure lands
+        k = spec["height"] / rest_height
+        pose_spec = dict(pose_spec, ik={b: tuple(c / k for c in t[:3]) for b, t in pose_spec["ik"].items()})
+    helpers = pose(arm, pose_spec, rest)
     update()
     coords, region, is_body, groups = frozen_body(basemesh, arm)
     # stand on the floor: lowest body vertex to z = 0
@@ -822,6 +836,13 @@ def build_figure(fid, spec, rng):
     cull = None
     for gi, (kind, gspec) in enumerate(spec["dress"]):
         g = figures.garment(kind, gspec, bones_now, coords, region, is_body)
+        if CLOTH:
+            over = dict(CLOTH)
+            pleats, ease_k = over.pop("pleats", 1.0), over.pop("ease", 1.0)
+            g["cloth"] = dict(g["cloth"], **over)
+            if pleats != 1.0 or ease_k != 1.0:
+                base_ease = g["ease"]
+                g["ease"] = lambda z, e=base_ease: (lambda r: (r[0] * ease_k, r[1] * pleats, r[2]))(e(z))
         if gi == 0 and kind in ("chiton", "kilt") and spec.get("cull", True):
             cull = (g["hem"] + 0.12, g["belt"] - 0.06)   # legs and hips this garment hides
         g["extra_points"] = worn
@@ -888,6 +909,8 @@ def build_figure(fid, spec, rng):
     fig["hair_tone"] = list(spec.get("hair_tone", (1.0, 1.0, 1.0)))
     fig["height"] = spec["height"]
     fig["note"] = spec.get("note", "")
+    if spec.get("climb"):
+        fig["climb"] = True
     # clean up the working objects
     for obj in parts + helpers + [floor_obj]:
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -920,6 +943,26 @@ def decimated(fig, target):
 
 # ---------------------------------------------------------------- close renders
 
+def studio_ladder(lift):
+    """The props team's ladder as a climber meets it (D.kit.ladder): rails 0.5 m apart leaning
+    75.5 degrees away from him, rungs every 0.3 m along them; his rung at the origin."""
+    bm = bmesh.new()
+    run = Vector((0.0, -math.cos(math.radians(75.5)), math.sin(math.radians(75.5))))
+    step = 0.3
+    start = -(lift + 0.016) / run.z
+    for x in (-0.25, 0.25):
+        cylinder(bm, Vector((x, 0.0, -0.016)) + run * start, run, 0.028, 2.6 - start, 8)
+    for k in range(-int(lift / (step * run.z)) - 1, 8):
+        c = Vector((0.0, 0.0, -0.016)) + run * (k * step)
+        if c.z > -lift:
+            cylinder(bm, c + Vector((-0.25, 0, 0)), Vector((1, 0, 0)), 0.016, 0.5, 8)
+    mesh = bpy.data.meshes.new("studio_ladder")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(material("wood_dark"))
+    return mesh
+
+
 def studio_render(fig, path):
     """Three views of one figure: three-quarter front, three-quarter back, profile."""
     scene = bpy.context.scene
@@ -930,12 +973,36 @@ def studio_render(fig, path):
         bsdf = material(name).node_tree.nodes.get("Principled BSDF")
         tone = fig.get(key, (1.0, 1.0, 1.0))
         bsdf.inputs["Base Color"].default_value = (*[c * k for c, k in zip(figures.COLOURS[name], tone)], 1.0)
+    studio_mats = {}
+    try:  # what the scene will show: the materials library, toned as cast.py tones it
+        if str(HERE.parents[2]) not in sys.path:
+            sys.path.insert(0, str(HERE.parents[2]))
+        from alexandria import materials as library
+        from alexandria.people import cast
+        tones = {"skin": fig.get("skin_tone", (1.0, 1.0, 1.0)), "hair": fig.get("hair_tone", (1.0, 1.0, 1.0))}
+        for m in fig.data.materials:
+            name = m.name[4:].split(".")[0]
+            studio_mats[m.name] = cast.toned(name, tones[name]) if name in tones else library.get(name)
+    except Exception as error:
+        log("close render with flat materials:", repr(error))
+        studio_mats = {}
+    lift = 0.58 if fig.get("climb") else 0.0   # climbers stand two rungs up a studio ladder
+    ladder = studio_ladder(lift) if lift else None
     for j, heading in enumerate((-30.0, 150.0, 90.0)):
         inst = bpy.data.objects.new(f"view{j}", fig.data)
-        inst.location = ((j - 1) * 1.6, 0, 0)
+        inst.location = ((j - 1) * 1.6, 0, lift)
         inst.rotation_euler = (0, 0, math.radians(heading))
         coll.objects.link(inst)
         made.append(inst)
+        if studio_mats:
+            for i, m in enumerate(fig.data.materials):
+                inst.material_slots[i].link = 'OBJECT'
+                inst.material_slots[i].material = studio_mats.get(m.name, m)
+        if ladder:
+            lad = bpy.data.objects.new(f"ladder{j}", ladder)
+            lad.location, lad.rotation_euler = inst.location, inst.rotation_euler
+            coll.objects.link(lad)
+            made.append(lad)
     floor = bpy.data.meshes.new("studio_floor")
     floor.from_pydata([(-20, -20, 0), (20, -20, 0), (20, 20, 0), (-20, 20, 0)], [], [(0, 1, 2, 3)])
     floor.materials.append(material("paving"))
@@ -963,7 +1030,7 @@ def studio_render(fig, path):
     cam = bpy.data.objects.new("studio_cam", bpy.data.cameras.new("studio_cam"))
     cam.data.lens = 50
     cam.location = (0, -7.4, 1.25)
-    cam.rotation_euler = (Vector((0, 0, 0.92)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    cam.rotation_euler = (Vector((0, 0, 0.92 + 0.8 * lift)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     coll.objects.link(cam)
     made.append(cam)
     scene.camera = cam
