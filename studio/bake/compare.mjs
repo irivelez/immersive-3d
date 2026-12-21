@@ -23,6 +23,7 @@ if (!target || !source || !output) {
 }
 const pair = (await stat(source)).isDirectory()
   ? JSON.parse(await readFile(join(source, 'views.json'), 'utf8')) : null
+const touch = process.env.BAY_TOUCH === '1'
 const reviewOnly = process.env.BAY_REVIEW_ONLY === '1'
 const viewport = { width: 1920, height: 1080 }
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -70,7 +71,8 @@ async function capture(page, url) {
     if (window.__bay.failed) throw new Error('One or more lightmap refinements failed')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     return {
-      bay: window.__bay,
+      bay: window.__bay, coarsePointer: matchMedia('(pointer:coarse)').matches,
+      settledMs: performance.now(),
       renderer: gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
       width: gl.drawingBufferWidth,
       height: gl.drawingBufferHeight,
@@ -82,6 +84,7 @@ async function capture(page, url) {
   if (metrics.width !== viewport.width || metrics.height !== viewport.height) {
     throw new Error(`Expected a 1920 × 1080 drawing buffer, got ${metrics.width} × ${metrics.height}`)
   }
+  if (metrics.coarsePointer !== touch) throw new Error('Unexpected pointer capabilities during capture')
   const frame = await page.screenshot({ type: 'png', timeout: 120_000 })
   if (errors.length) throw new Error(errors.join('\n'))
   return { frame, metrics, manifest: await manifest }
@@ -154,7 +157,7 @@ async function run(browser, base, pose) {
   const reference = await readFile(pair ? join(source, view.file) : source)
   const hashes = { cycles: sha256(reference) }
   if (pair && hashes.cycles !== view.sha256) throw new Error('Cycles review file does not match views.json')
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block' })
+  const page = await browser.newPage({ viewport, hasTouch: touch, deviceScaleFactor: 1, serviceWorkers: 'block' })
   try {
     const { frame, metrics, manifest } = await capture(page, url)
     if (pair) {

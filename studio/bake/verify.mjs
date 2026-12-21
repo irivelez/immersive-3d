@@ -13,6 +13,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unpackDressing } from '../../apps/web/src/bay/dressing-codec.ts'
+import { refinements } from '../../apps/web/src/bay/stream.ts'
 import { tileEncoding, unpackTile } from '../../apps/web/src/bay/tiles.ts'
 import dimensions from '../dimensions.json' with { type: 'json' }
 
@@ -288,10 +289,19 @@ async function verify(dir) {
   }
   const textureBytes = sharedTextureBytes + sum('textureBytes')
   const coarseTextureBytes = sharedTextureBytes + sum('coarseTextureBytes')
+  const firstFrameDownloadBytes = sharedDownloadBytes + sum('firstFrameDownloadBytes')
+  function walk(mobile) {
+    const allowed = [...refinements(bake.assets, pages, mobile, firstFrameDownloadBytes)]
+    const bytes = allowed.map(key => bake.assets[key].bytes)
+    const downloadBytes = bytes.reduce((a, b) => a + b, firstFrameDownloadBytes)
+    const limit = (mobile ? 59 : 149) * 1_000_000
+    if (downloadBytes > limit) errors.push('First frame exceeds the walk transfer budget')
+    return { downloadBytes, refinements: allowed, largestUpgradeBytes: Math.max(0, ...bytes) }
+  }
   const previews = reports.filter(page => page.preview).reduce((n, page) => n + page.coarseTextureBytes, 0)
   return {
     geometry, dressing, textures, pages: bake.pages ? reports : undefined, manifestBytes: manifest.byteLength,
-    firstFrameDownloadBytes: sharedDownloadBytes + sum('firstFrameDownloadBytes'),
+    firstFrameDownloadBytes, desktop: walk(false), phone: walk(true),
     fullDownloadBytes: sharedDownloadBytes + sum('fullDownloadBytes'),
     downloadBytes: sharedDownloadBytes + sum('downloadBytes'),
     coarseTextureBytes, textureBytes, coarseAssetGpuBytes: geometry.bytes + coarseTextureBytes,

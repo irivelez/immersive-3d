@@ -93,8 +93,10 @@ async function start() {
     scene.add(model.scene)
   }
   const residents: Resident[] = models
+  let firstDrawMs: number | undefined
   function draw() {
     reflection.render(scene, camera, finish)
+    firstDrawMs ??= performance.now()
     const detailed = residents.filter(item => item.uniform.value !== item.coarse)
     const lightBytes = residents.reduce((sum, item) => sum + item.coarse.image.data!.byteLength +
       (item.uniform.value === item.coarse ? 0 : item.uniform.value.image.data!.byteLength), 0)
@@ -102,7 +104,7 @@ async function start() {
       camera: lens, exposure: bake.exposure, finishBytes: finish?.bytes ?? 0,
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes + (dressing?.textureBytes ?? 0),
-      firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
+      firstDrawMs, firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
       residentAssetBytes: detailed.reduce((sum, item) => sum + bake.assets[item.page.light]!.bytes, loadedBytes),
       refined: detailed.length, ready: tier !== 'auto',
     }
