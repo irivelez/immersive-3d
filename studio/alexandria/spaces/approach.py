@@ -216,7 +216,7 @@ def porch(ctx, coll, at):
     lib.add("porch_entablature_front", front, coll, loc=(-corner - r, y0, top), rot=(0.0, 0.0, -math.pi / 2))
     side = orders.entablature_mesh(wall - (y0 - r), ent, width=w, detail=detail)
     for s, tag in ((-1, "L"), (1, "R")):
-        cut = mitred(side, f"porch_entablature_{tag}", [((0.0, r, 0.0), (s * 1.0, -1.0, 0.0))])
+        cut = mitred(side, f"porch_entablature_{tag}", [((0.0, r, 0.0), (-s * 1.0, -1.0, 0.0))])
         lib.add(f"porch_entablature_{tag}", cut, coll, loc=(s * corner, y0 - r, top))
 
     # antae: pilasters on the wall face that receive the side entablatures
