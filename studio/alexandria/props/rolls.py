@@ -26,7 +26,7 @@ L0 = D.kit.roll.length
 RIM = 0.82          # the end face from this share of the radius outwards is the darker rim
 
 # Material slots shared by every roll mesh.
-SLOTS = ("papyrus", "papyrus_aged", "leather_red", "linen", "parchment", "wood_dark", "alabaster", "ink")
+SLOTS = ("papyrus", "papyrus_aged", "leather_red", "linen", "parchment", "wood_dark", "parchment", "ink")  # bone knobs: matte ivory
 END, BODY_NEW, LEATHER, LINEN, TAG, KNOB_WOOD, KNOB_BONE, BLACK = range(8)
 
 
