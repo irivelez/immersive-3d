@@ -44,7 +44,6 @@ LIBRARY = {
 }
 
 FLOOR, GROUND = 0.0, -2.4          # hall floor; forecourt and walk (D.approach.podium_height below)
-QUAY = -3.5                        # the harbour quay's top (D.site.quay_level)
 G1, G2 = 7.2, 14.2                 # gallery floors (D.hall.aisle.gallery_levels)
 BAL = 14.75                        # |x| just inside the gallery balustrades (aisle face 16.5 - depth 2.2 + 0.45)
 PARAPET = 14.55                    # |x| standing at the gallery parapet, where the nave can see them
@@ -162,11 +161,19 @@ HALL_CROWD = [
     dict(area=(14.45, 30.0, 15.6, 150.0), z=G2, count=2, seed=36, walk=0.3, flow=0.0),
     dict(area=(-15.6, 30.0, -14.45, 150.0), z=G2, count=2, seed=37, walk=0.3, flow=0.0),
 ]
+# S1: men at work on the Pharos island quay, beside the moored ships, at the harbour team's
+# places (kit.harbour_city.quay_spots). The camera sees them at 400 to 530 m, about 10 px tall
+# at 1080 lines: silhouettes bending to cargo, kneeling at a chest, carrying, talking.
+QUAY_WORKERS = ("bender", "kneeler", "walker", "bender", "talker_a", "talker_b", "kneeler", "walker", "priest")
+WORK_DRESS = [   # undyed: every wool and the linen in oatmeal or grey-brown
+    {"linen": OATMEAL, "wool_ochre": GREY_BROWN, "wool_red": GREY_BROWN, "wool_blue": GREY_BROWN},
+    {"linen": GREY_BROWN, "wool_ochre": OATMEAL, "wool_red": OATMEAL, "wool_blue": OATMEAL},
+    {"linen": OATMEAL, "wool_ochre": OATMEAL, "wool_red": OATMEAL, "wool_blue": OATMEAL},
+    {"linen": GREY_BROWN},
+]
 CROWDS = {
-    # dock workers and travellers on the quay, 2.2 km from the camera (a few pixels each):
     # used once "people" is among S1's modules
-    "S1_sea_arrival": [dict(area=(-160.0, -238.0, 160.0, -204.0), z=QUAY, count=40, seed=11, walk=0.5,
-                            flow=90.0, pairs=0.2)],
+    "S1_sea_arrival": [dict(spots="island_quay", count=10, seed=0, figures=QUAY_WORKERS, dress=WORK_DRESS)],
     # a few more on the forecourt, crossing to and from the steps
     "S2_forecourt": [dict(area=(-24.0, -71.0, 24.0, -27.0), z=GROUND, count=8, seed=21, walk=0.6,
                           flow=0.0, pairs=0.25)],
@@ -330,6 +337,16 @@ def table_spot(spec, cam):
     end = min(ends, key=lambda p: (p - cam).length)
     face = centre - end
     return end.x, end.y, m.translation.z, math.degrees(math.atan2(face.x, face.y))
+
+
+def quay_spots(count, seed):
+    """The harbour team's places on the island quay, (x, y, z, heading in radians), or []."""
+    try:
+        from ..kit import harbour_city
+        return list(harbour_city.quay_spots(n=count, seed=seed))
+    except Exception as error:
+        print(f"[people] no quay places from the harbour kit ({type(error).__name__}: {error})")
+        return []
 
 
 def in_frame(p, shot, margin=0.02):
@@ -734,7 +751,18 @@ def build(ctx):
     for spec in crowds:
         before = placed
         try:
-            if "seats" in spec:
+            if "spots" in spec:   # someone else's places: the harbour team's quay
+                rng = random.Random(spec["seed"])
+                for x, y, z, turn in quay_spots(spec["count"], spec["seed"]):
+                    fid = rng.choice(spec["figures"])
+                    if fid not in meshes:
+                        skipped.add(fid)
+                        continue
+                    skin, hair = rng.choice(CROWD_PEOPLE)
+                    put(fid, x, y, z, math.degrees(turn), dict(rng.choice(spec["dress"]), skin=("skin", skin),
+                                                               hair=("hair", hair)),
+                        mirrored=rng.random() < 0.5, size=rng.uniform(0.95, 1.04))
+            elif "seats" in spec:
                 if "sitter" not in meshes:
                     skipped.add("sitter")
                     continue
