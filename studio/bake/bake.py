@@ -54,18 +54,24 @@ def arguments():
     return args
 
 
+def reference_ev(args):
+    views = load_json(args.views)
+    if (views.shot != "S5_reveal" or views.views.s5.camera != SHOTS.S5_reveal.camera
+            or views.clearHeight != D.hall.ceiling.clear_height or views.only != args.only
+            or views.detail != args.detail or views.whiteBalance != SHOTS.S5_reveal.get("white_balance")
+            or views.finish != finish.settings(SHOTS.S5_reveal)):
+        raise ValueError("Reference and bake must use the same S5 kit, camera and finish")
+    return views.exposure
+
+
 def build(args):
-    # Meter BEFORE touching the shot. This invokes exactly the same modules, world,
-    # portals, volume and camera as studio/scripts/build.py, including future dressing.
+    # A reference job may be rendering concurrently. All bakes are scene linear
+    # and the LUT uses zero EV. Only the viewer needs the final S5 meter.
     materials.set_texture_k(PRESETS.review.texture_k)
     overrides = []
     if args.views:
-        views = load_json(args.views)
-        if (views.shot != "S5_reveal" or views.views.s5.camera != SHOTS.S5_reveal.camera
-                or views.clearHeight != D.hall.ceiling.clear_height or views.only != args.only
-                or views.detail != args.detail):
-            raise ValueError("Reference and bake must use the same S5 kit and camera")
-        overrides.append(f"exposure={views.exposure}")
+        exposure = reference_ev(args) if args.views.exists() else 0.
+        overrides.append(f"exposure={exposure}")
     scene.run(NS(shot="S5_reveal", preset="review", set=overrides, detail=args.detail,
                  only=args.only, no_render=True, clay=False, save=None, out=str(args.out / "meter.jpg")))
     return bpy.context.scene, SHOTS.S5_reveal
@@ -371,6 +377,8 @@ def main():
         obj.hide_render = False
         page["geometry"] = export(args, obj, f"-{i}" if i else "", proxies, originals)
     solar = write_sky(sc, args.out, vector)
+    if args.views:
+        sc.view_settings.exposure = reference_ev(args)
     manifest = {
         "solar": solar, "lut": lut, "volume": volume,
         "schema": 1, "encoding": "AXT1", "dressing": props, "scans": scans, "only": args.only,

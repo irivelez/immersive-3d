@@ -1,12 +1,12 @@
 import type { PerspectiveCamera } from 'three'
 import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
 import { createControls } from '../controls'
-import { slide } from './slide'
+import { slide, type Footprint } from './slide'
 
 const { visitor, hall } = dimensions
 
 // Preserve the shot's initial pitch and yaw until the visitor moves.
-export function attachWalk(camera: PerspectiveCamera, canvas: HTMLCanvasElement) {
+export function attachWalk(camera: PerspectiveCamera, canvas: HTMLCanvasElement, obstacles?: readonly Footprint[]) {
   const position = camera.position
   position.y = hall.floor_level + visitor.eye_height
   const orientation = camera.rotation.clone().reorder('YXZ')
@@ -41,7 +41,7 @@ export function attachWalk(camera: PerspectiveCamera, canvas: HTMLCanvasElement)
     const stride = visitor.walk_speed * elapsed
     const s = Math.sin(orientation.y), c = Math.cos(orientation.y)
     slide(position, stride * (c * input.right - s * input.forward),
-      stride * (-s * input.right - c * input.forward))
+      stride * (-s * input.right - c * input.forward), obstacles)
     return rotated || x !== position.x || z !== position.z
   }
 }

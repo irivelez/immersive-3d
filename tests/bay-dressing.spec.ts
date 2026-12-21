@@ -1,5 +1,7 @@
 import { deflateSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
+import { slide } from '../apps/web/src/bay/slide'
+import dimensions from '../studio/dimensions.json' with { type: 'json' }
 import { unpackDressing } from '../apps/web/src/bay/dressing-codec'
 
 function fixture(index = 2, card = 0) {
@@ -36,4 +38,17 @@ test('reject invalid furniture indices, missing shelf cells and non-finite coord
   await expect(unpackDressing(fixture(3))).rejects.toThrow(/index/)
   await expect(unpackDressing(fixture(2, 1))).rejects.toThrow(/variant/)
   await expect(unpackDressing(fixture(2, NaN))).rejects.toThrow(/Non-finite/)
+})
+
+test('a table blocks a long crossing, permits sliding along the apron and releases on reversal', () => {
+  const radius = dimensions.visitor.body_radius
+  const table = [{ minX: 5.1, maxX: 6, minZ: -85, maxZ: -82.6 }]
+  const p = { x: 0, z: -84 }
+  slide(p, 7, 0, table)
+  expect(p.x).toBeCloseTo(5.1 - radius)
+  slide(p, 1, .6, table)
+  expect(p.x).toBeCloseTo(5.1 - radius)
+  expect(p.z).toBeCloseTo(-83.4)
+  slide(p, -1, 0, table)
+  expect(p.x).toBeCloseTo(4.1 - radius)
 })

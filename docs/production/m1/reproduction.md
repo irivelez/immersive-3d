@@ -1,113 +1,109 @@
-# Reproduce the S5 bake
+# Reproduce the 36 m hall
 
-Use the pinned Blender 5.2.6 Linux farm image. The code uses the Python and native
-libraries that ship in that image. Do not run Blender on the shared Mac.
+Use the pinned Linux Blender 5.2.6 and an existing GPU farm. Blender never
+runs on the shared Mac. Use the pinned Node from `.node-version` for the
+browser and the locked workspaces from `./scripts/setup`. In a managed clone,
+prefix Node and npm commands with `fnm exec --using=24.23.0` and set
+`npm_config_cache="$PWD/.bridge/npm-cache"`.
 
-## Render on the farm
+## Make the references and the bake
 
-On a normal studio checkout, commit and push the change before using
-`studio/farm/try` and `studio/farm/run`. In a managed clone substitute
-`.bridge/farm try` and `.bridge/farm run`, which commit and push first.
+On a studio checkout commit and push first, then run the shell lines below
+with `studio/farm/run`. In a managed clone `.bridge/farm run` commits and
+pushes first. Managed examples below assume all jobs run on the same pod.
+They use the studio's shared, hash-checked review scan cache. No npm package
+or system library is installed into the farm image.
 
 ```sh
-studio/farm/try S5_reveal review
-studio/farm/run '"$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$OUT" --focus 1 --size 1024 --focus-size 768 --margin 3 --samples 64'
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; python3 studio/scripts/fetch_assets.py --preset review --verify --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/compare-views.py -- --out "$OUT" --up'
 ```
 
-The small bake is a smoke test. Keep its results together under `studio/out/`.
-The detailed bake uses these settings. Allow for a queue and a longer timeout on
-a shared GPU. In a managed clone the bridge supplies its own timeout.
+Use the returned job name for REF below. The first command builds S5 with
+dressing once, meters it, renders the entrance, then moves only the camera
+to [bay 15](../../../studio/bake/mid.json) and optionally to the S6 pose.
+It records lens, height, exposure, white balance, look, finish settings and
+reference image hashes in `views.json`. A plain S6 review would build and
+meter a different scene. To regenerate photographs from an existing bake,
+add `--bake /workspace/BAKE` to the reference command.
 
 ```sh
-FARM_TIMEOUT=4500 studio/farm/run '"$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$OUT" --focus 1 --focus-size 1536 --size 3072 --page-bays 8 --margin 6 --samples 1536'
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 1792 --size 3584 --page-bays 8 --margin 2 --samples 128; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
 ```
 
-A full bake rebuilds the same modules as the review shot, including its portals, sky disc,
-haze and exposure meter. The reference need not be rebaked after viewer-only changes.
-If the material library needs scans, run its studio fetch step for the review preset on the
-farm first. The blockout has no external art dependencies.
+The large files stay under `/workspace/BAKE`, where BAKE is the job name.
+The manifest, report, camera metrics and JPEGs come back to
+`studio/out/farm/BAKE/`. The returned folder alone is insufficient for a walk.
+To fetch the complete bake while the same pod is available, use a separate
+job that copies only manifest files and `bay.json` into its output folder.
+On a fresh pod regenerate the bake. A camera or studio change invalidates
+prior matches. For faster development use `--only hall` on **both** commands,
+`--samples 48` on the reference and `--samples 16` on the bake. A short run
+has visible sampling noise, especially on the fluted shafts and mouldings.
 
-- Without `--focus` or `--page-bays`, the entire hall shares a single atlas. The page
-  at `--focus 1` runs from 2.7 to 8.1 metres, centred on the first column pair.
-  The camera starts in this bay. The leading half-bay and the rest are separate pages.
-- `--page-bays 4` adds cuts every four bays, midway between columns. `--size` sets
-  the target square width for a whole hall. Shorter pages use a width scaled by the
-  square root of their length fraction, rounded up in 256-pixel steps. The focus
-  page always uses `--focus-size`. Keep enough room for twice the margin per chart.
-- `--detail 0` uses the studio's cheaper geometry. `--raw` disables the HDR denoiser.
-  Neither switch reproduces a filtered review bake. Inspect `bay.json` for the actual
-  shot EV, geometry counts, coverage, pixels per metre and per-file hashes.
-- One page must fit in a single texture. On a packing failure lower detail, shorten the
-  page or raise the atlas size. Do not zero the padding. Recheck the per-file bridge
-  limit and device budgets after changes.
+- `--focus 15` cuts at 78.3 and 83.7 m, half a bay either side of the central
+  pair. With regular pages the entrance gets its own high-density map too.
+  Other pages have square widths scaled by the square root of their length
+  fraction and rounded up to multiples of 256. Inspect each actual extent,
+  density, coverage and padded area under `pages` in the manifest.
+- `--raw` skips the HDR denoiser. `--project` projects the source geometry
+  onto the receivers through a 4 mm cage. This is a diagnostic and can miss
+  distant columns replaced by the studio's cheaper geometry.
+- The bake reads review textures at 2k. Check the resolved scan IDs and
+  sizes in `scans`, linked to the [CC0 records](../../../studio/assets/manifest.json).
+  Keep the baked maps, scans, full-resolution PNGs and server logs out of Git.
 
-## Inspect and serve
-
-At the repository root with Node 24.23.0 and the locked workspaces installed,
-set `BAY_ASSETS` to the absolute directory that contains the returned `bay.json`.
-The default is `studio/out/bay`. In a managed clone keep the npm cache in
-`$PWD/.bridge/npm-cache` and prefix Node and npm commands with `fnm exec --using=24.23.0`.
+## Compare a shader change without rebaking
 
 ```sh
-export BAY_ASSETS="$PWD/studio/out/farm/BAKE_JOB"
+.bridge/farm run 'BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh /workspace/BAKE /workspace/out/REF "?tier=auto"'
+.bridge/farm run 'BAY_ASSETS=/workspace/BAKE bash studio/bake/compare-farm.sh --check'
+```
+
+Omit the query for direct-to-full captures. Omit `BAY_REVIEW_ONLY=1` for
+lossless PNGs and exact differences. The script builds the production entry
+once, runs portable Chromium 158 and SwiftShader, and rejects failed requests,
+camera or exposure mismatches, wrong image sizes and browser errors. Each
+metrics JSON records its actual backend, transfer sizes, image hashes, full
+frame mean absolute error, RMS and signed bias in display RGB levels. The
+regional rectangles have fixed pixel coordinates. Only the labelled third
+panel has 3× gain. Software rendering validates the path and gives no evidence
+of laptop or phone frame rates.
+
+## Verify and walk locally
+
+With a complete returned export, point BAY_ASSETS at the directory containing
+both `bay.json` and its files. The default is `studio/out/bay`.
+
+```sh
+export BAY_ASSETS="$PWD/studio/out/farm/COMPLETE_JOB"
 node studio/bake/verify.mjs "$BAY_ASSETS"
 npm exec -- vite --config apps/web/vite.bay.config.mjs
 ```
 
-Open `/bay.html`. Use WASD or the thumbstick to walk, drag to look, arrows to turn
-or walk, Page Up and Page Down to tilt, and Home to level. There is no camera drift
-or animation loop drawing unchanged frames. The collision proxy covers the walls and
-plinths. The square clearance is conservative near the round blockout bases.
+Open `/bay.html`. Walk with WASD, arrows or the thumbstick. Drag to look,
+use Page Up and Page Down to tilt, Home to level. The visitor starts at the
+S5 eye height. `?view=mid` starts at the central column and `?view=up` looks
+through the clerestory. `?capture=1` locks the camera, sets DPR 1, hides
+the touch overlay and selects the full tier unless another tier is explicit.
 
-`?tier=preview` holds the coarse maps. `?tier=full` loads the detailed maps directly.
-`?air=0` switches off view-path scattering, and `?reflection=0` disables the planar pass.
-These switches leave lighting already integrated by Cycles on the surfaces intact.
-`?capture=1` locks the camera, sets DPR 1, skips the touch overlay and selects full maps
-unless a tier was requested. The diagnostic `window.__bay` object is set after drawing.
-Use `?view=up` to check the shafts from the S6 pose under the original S5 light.
-
-For a static folder use `npm exec -- vite build --config apps/web/vite.bay.config.mjs`.
-Serve `studio/out/web-bay` over HTTP. When there is no manifest the command builds only
-a shell, and visiting it explains the missing bake. The bay build copies only listed
-assets. It does not use or replace the main entry, public folder or offline bundle.
-For rollback, restore the previous complete static folder, including its own manifest,
-worker and assets. Do not mix atlas files across revisions.
-
-## Capture and test
+Use `?tier=preview` to hold every coarse page and `?tier=auto` for the walk.
+Toggle view-path scattering, the planar reflection or the lens pass with
+`air=0`, `reflection=0` and `finish=0` respectively. Surface GI remains baked.
+Inspect `window.__bay` after the first draw. Automatic mode sets `ready` when
+the requested refinements have settled. Check `failed` as well.
 
 ```sh
-node studio/bake/compare.mjs auto "$PWD/studio/out/farm/REFERENCE_JOB/S5_reveal.jpg" studio/out/comparison
-python3 -m unittest studio.bake.test_atlas studio.bake.test_partition
+node studio/bake/compare.mjs auto "$PWD/studio/out/farm/REF" studio/out/comparison
+node --test studio/bake/compare.test.mjs
+python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id
 npm run check
+npm exec -- vite build --config apps/web/vite.bay.config.mjs
 ```
 
-The capture builds and serves a temporary production folder. To test an existing
-server, replace `auto` with its full URL ending in `/bay.html`. Either accepts query parameters.
-The script checks for a live WebGL 2 context and a 1920 × 1080 drawing buffer, rejects
-browser errors, and saves the browser PNG, exact absolute difference PNG, labelled JPEG
-and metrics JSON. Only the small JPEG belongs in Git. With `BAY_ASSETS` set the test
-suite also walks the actual export and checks progressive refinement.
-
-For the second comparison, change only the pose and lens. An ordinary S6 review
-would meter again and could build a different module set. The exposure below
-holds the measured S5 blockout value to five decimal places. After a lighting or
-geometry change, use the new value in `bay.json`.
-
-```sh
-studio/farm/try S5_reveal review -- --set 'camera.pos=[1.5,58.0,1.6]' --set 'camera.look_at=[-4.5,76.0,30.0]' --set camera.focal=18 --set exposure=-0.62668
-node studio/bake/compare.mjs 'auto?view=up' "$PWD/studio/out/farm/UP_JOB/S5_reveal.jpg" studio/out/clerestory
-```
-
-If local Chromium cannot launch, these lines run inside a farm job. Replace the two IDs
-with jobs still present on that pod. The runner uses temporary project files, verifies
-two pinned Linux archives and never installs system packages.
-
-```sh
-studio/farm/run 'bash studio/bake/compare-farm.sh /workspace/out/BAKE_JOB /workspace/out/REFERENCE_JOB/S5_reveal.jpg'
-studio/farm/run 'bash studio/bake/compare-farm.sh /workspace/out/BAKE_JOB /workspace/out/UP_JOB/S5_reveal.jpg "?view=up"'
-studio/farm/run 'BAY_ASSETS=/workspace/out/BAKE_JOB bash studio/bake/compare-farm.sh --check'
-```
-
-The browser is portable Chromium from `@sparticuz/chromium` with SwiftShader. This is
-evidence for the browser path and image comparison only. Measure frame time and loading
-on physical devices before deciding performance tiers.
+The comparison accepts a server URL ending in `bay.html` in place of `auto`.
+With BAY_ASSETS set, the checks include a live WebGL walk, decoder delivery,
+reflection and page refinement. The static build emits `studio/out/web-bay`.
+Without a manifest it emits a shell with a missing-bake message. Serve the
+whole output folder over HTTP. For rollback restore the previous folder,
+worker, maps and manifest together. The main browser entry, public files and
+portable build are independent.

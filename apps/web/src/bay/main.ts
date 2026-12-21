@@ -120,7 +120,7 @@ async function start() {
   status.hidden = true
   if (!capture) {
     document.getElementById('stick')!.hidden = false
-    const step = attachWalk(camera, canvas)
+    const step = attachWalk(camera, canvas, dressing?.obstacles)
     window.addEventListener('resize', resize)
     canvas.addEventListener('webglcontextrestored', resize)
     let previous = performance.now()

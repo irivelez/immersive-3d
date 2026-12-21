@@ -1,8 +1,9 @@
 import {
   BufferAttribute, BufferGeometry, DataTexture, Group, InstancedBufferGeometry, InstancedInterleavedBuffer,
-  InstancedMesh, InterleavedBufferAttribute, LinearFilter, Mesh, RedFormat, ShaderMaterial, type IUniform,
+  InstancedMesh, InterleavedBufferAttribute, LinearFilter, Matrix4, Mesh, RedFormat, ShaderMaterial, type IUniform,
 } from 'three'
 import { unpackDressing } from './dressing-codec'
+import type { Footprint } from './slide'
 import type { Asset } from './lighting'
 import lighting from './lighting.glsl?raw'
 import stone from './stone.glsl?raw'
@@ -82,6 +83,8 @@ export async function loadDressing(asset: Asset, shared: Record<string, IUniform
   const scene = new Group()
   scene.rotation.x = -Math.PI / 2 // studio +Z becomes browser +Y
   const uniforms = { ...shared, dfgLUT: { value: null } }
+  const obstacles: Footprint[] = []
+  const transform = new Matrix4()
   const furniture = new ShaderMaterial({ uniforms, vertexShader, fragmentShader })
   for (const { positions, indices, normals, colours, transforms } of models) {
     const geometry = new BufferGeometry()
@@ -92,6 +95,16 @@ export async function loadDressing(asset: Asset, shared: Record<string, IUniform
     const mesh = new InstancedMesh(geometry, furniture, transforms.length / 16)
     mesh.instanceMatrix.array.set(transforms)
     mesh.instanceMatrix.needsUpdate = true
+    // Reuse the actual poses for tables, seats and other floor-standing
+    // furniture. Geometry stays in the studio's Z-up frame until this group.
+    geometry.computeBoundingBox()
+    for (let i = 0; i < mesh.count; ++i) {
+      mesh.getMatrixAt(i, transform)
+      const { min, max } = geometry.boundingBox!.clone().applyMatrix4(transform)
+      if (min.z < .15 && max.z > .25) {
+        obstacles.push({ minX: min.x, maxX: max.x, minZ: -max.y, maxZ: -min.y })
+      }
+    }
     scene.add(mesh)
   }
   if (stats.piles) {
@@ -117,5 +130,5 @@ export async function loadDressing(asset: Asset, shared: Record<string, IUniform
     mesh.frustumCulled = false
     scene.add(mesh)
   }
-  return { scene, geometryBytes: stats.geometryBytes, textureBytes: stats.textureBytes }
+  return { scene, obstacles, geometryBytes: stats.geometryBytes, textureBytes: stats.textureBytes }
 }
