@@ -127,3 +127,27 @@ class AtlasTest(unittest.TestCase):
         uv, stats = unwrap(vertices, [(0, 1, 2, 3), (4, 5, 6, 7)], [1, 1], 256, 2)
         self.assertAlmostEqual(signed_area(uv[1]) * 256**2, 1)
         self.assertAlmostEqual(stats["occupancy"], sum(map(signed_area, uv)))
+
+    def test_meshopt_grid_preserves_seam_and_thin_joints(self):
+        vertices, faces = drum()
+        args = (vertices, faces, [1] * len(faces), 1792, 2)
+        raw, _ = unwrap(*args)
+        snapped, stats = unwrap(*args, snap=True)
+        self.assertNotEqual(raw, snapped)
+        self.assertEqual(stats["charts"], 3)
+        self.assertTrue(all(signed_area(poly) > 0 for poly in snapped))
+        for first, second in zip(raw, snapped):
+            self.assertLessEqual(max(abs(a-b) for p, q in zip(first, second)
+                                     for a, b in zip(p, q)) * 1792, 1 / 64)
+        self.assertEqual(len({pt for poly in raw for pt in poly}),
+                         len({pt for poly in snapped for pt in poly}))
+        from studio.bake.atlas import _snap_chart
+        # Both quads share an edge. The short side of one is below a grid
+        # step, so the whole island must retain the original coordinates.
+        shared = .2000001
+        polys = [[(0., 0.), (shared, 0.), (shared, 1.), (0., 1.)],
+                 [(shared, 0.), (.2000002, 0.), (.2000002, 1.), (shared, 1.)]]
+        _snap_chart(polys, [0, 1], 65536)
+        self.assertEqual(polys[0][1], (shared, 0.))
+        self.assertEqual(polys[1][0], (shared, 0.))
+        self.assertGreater(signed_area(polys[1]), 0)

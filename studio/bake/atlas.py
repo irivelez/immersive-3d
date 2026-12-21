@@ -274,7 +274,35 @@ def _pack(charts, density, size, margin):
     return slots
 
 
-def unwrap(vertices, faces, weights, size, margin):
+def _snap_chart(loops, indices, grid):
+    """Save low mantissa bits in meshopt without changing the shape of tiny joints.
+
+    Rounding an entire island together keeps every shared edge identical.
+    Compare all four possible triangles of a quad, since Blender chooses the
+    diagonal later. Keep the original chart if a corner turns or gets thin.
+    """
+    def turn(poly, j):
+        x, y = poly[j]
+        a, b = poly[j-1]
+        u, v = poly[j-2]
+        return (x-a) * (v-b) - (y-b) * (u-a)
+
+    snapped = {}
+    for i in indices:
+        source = loops[i]
+        if len(source) > 4:
+            return
+        result = [(round(u * grid) / grid, round(v * grid) / grid) for u, v in source]
+        for j in range(len(source)):
+            area = turn(source, j)
+            if not area or abs(turn(result, j) - area) > .25 * abs(area):
+                return
+        snapped[i] = result
+    for i, poly in snapped.items():
+        loops[i] = poly
+
+
+def unwrap(vertices, faces, weights, size, margin, *, snap=False):
     """Return UV loops in original polygon order and JSON-safe packing stats.
 
     Weights are relative linear texel densities. Adjacent near-planar polygons
@@ -309,7 +337,9 @@ def unwrap(vertices, faces, weights, size, margin):
         raise ValueError("No usable atlas density. Split the mesh or increase size.")
 
     loops = [None] * len(faces)
-    area = 0.0
+    # A binary grid survives glTF's V flip exactly. Maximum movement per
+    # component is 1/64 of a texel. The same UVs go into Cycles and glTF.
+    grid = 1 << max(16, (size - 1).bit_length() + 5)
     for (width, height, polys), (x, y, w, h) in zip(charts, slots):
         # One pixel is already reserved along each axis. Use it all on
         # sub-pixel islands so tiny cap UVs survive glTF float precision.
@@ -317,8 +347,10 @@ def unwrap(vertices, faces, weights, size, margin):
         x0, y0 = x + (w - width * sx) / 2, y + (h - height * sy) / 2
         for i, poly in polys.items():
             loops[i] = [((x0 + u * sx) / size, (y0 + v * sy) / size) for u, v in poly]
-            area += abs(sum(poly[j-1][0] * v - poly[j-1][1] * u
-                            for j, (u, v) in enumerate(poly))) * sx * sy / 2
+        if snap:
+            _snap_chart(loops, polys, grid)
+    area = sum(abs(sum(poly[j-1][0] * v - poly[j-1][1] * u
+                       for j, (u, v) in enumerate(poly))) / 2 for poly in loops)
     return loops, dict(density=low, size=size, margin=margin, charts=len(charts),
-                       occupancy=area / size ** 2,
+                       occupancy=area,
                        packed=sum(w * h for _, _, w, h in slots) / size ** 2)
