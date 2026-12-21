@@ -96,11 +96,19 @@ def mitred(mesh, name, cuts):
                                      plane_no=Vector(no).normalized(), clear_outer=True)
         edges = [e for e in res["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]
         if edges:
-            bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+            filled = bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+            for f in filled["faces"]:
+                f.smooth = False
+            for e in edges:                            # no smoothing across the mitre
+                e.smooth = False
     out = mesh.copy()
     out.name = name
     bm.to_mesh(out)
     bm.free()
+    try:
+        out.set_sharp_from_angle(angle=math.radians(30.0))   # as the kit shades its entablatures
+    except Exception as error:
+        print(f"[approach] sharp edges not set on {name}: {error}")
     return out
 
 
