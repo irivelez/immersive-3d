@@ -4,7 +4,7 @@
   "S1_sea_arrival": {
     "title": "Arrival by sea, the Pharos to starboard",
     "sky": { "hdri": "rocky_ridge_puresky" },
-    "modules": ["harbour"],
+    "modules": ["harbour", "people"],
     "sun": "arrival",
     "haze": 0.00035, "haze_where": "site", "haze_variation": 0.25, "haze_scale": 0.004, "haze_falloff": 0.6,
     "sun_lamp": false, "mist": 0.0004, "smoke": true, "deck": { "side": 1.2 },
