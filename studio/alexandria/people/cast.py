@@ -349,9 +349,18 @@ def quay_spots(count, seed):
         return []
 
 
+def all_round(cam):
+    """True if the camera sees all round it: an equirect panorama (camera.projection, as the
+    tour's points use) or a camera with no focal length to bound a frame."""
+    return cam.get("projection") == "equirect" or cam.get("focal") is None
+
+
 def in_frame(p, shot, margin=0.02):
-    """True if the point p is inside the shot's frame (16:9, 36 mm horizontal sensor)."""
+    """True if the point p is inside the shot's frame (16:9, 36 mm horizontal sensor). For a
+    camera that sees all round, every point is: its people stand all round it."""
     cam = shot.camera
+    if all_round(cam):
+        return True
     pos, ahead = Vector(cam.pos), (Vector(cam.look_at) - Vector(cam.pos)).normalized()
     right = ahead.cross(Vector((0.0, 0.0, 1.0))).normalized()
     up = right.cross(ahead)
