@@ -12,6 +12,7 @@ import { Box3, DataUtils, LoadingManager, Vector3 } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { unpackAsset } from '../../apps/web/src/bay/asset.ts'
 import { unpackDressing } from '../../apps/web/src/bay/dressing-codec.ts'
 import { refinements } from '../../apps/web/src/bay/stream.ts'
 import { tileEncoding, unpackTile } from '../../apps/web/src/bay/tiles.ts'
@@ -241,9 +242,11 @@ async function verify(dir) {
     const bytes = await readFile(join(dir, asset.file))
     requireValid(bytes.byteLength === asset.bytes, `${asset.file}: byte count mismatch`)
     requireValid(createHash('sha256').update(bytes).digest('hex') === asset.sha256, `${asset.file}: SHA-256 mismatch`)
-    const data = bytes.buffer.byteLength === bytes.byteLength ? bytes.buffer :
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
     const ref = roles.get(key)
+    requireValid(!asset.compression || ref?.role === 'mesh' || ['lut', 'ambient', 'visibility', 'density'].includes(key),
+      `${key}: unexpected transfer wrapper`)
+    const data = await unpackAsset(asset, bytes.buffer.byteLength === bytes.byteLength ? bytes.buffer :
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
     if (key === 'dressing') {
       dressing = (await unpackDressing(data)).stats
       for (const [prop, value] of Object.entries(dressing)) {

@@ -24,12 +24,15 @@ running the length of the hall. The UV tests check continuous boundaries
 and coverage on narrow faces, including the tiny rings at the scroll ends.
 
 Open each lathed belt along one seam and measure its rim and generator.
-Reserve extra samples around a fluted shaft, where the light changes much
-faster than it does vertically. Grow the other islands across near-planar
+Reserve extra samples around a fluted shaft, where lighting changes quickly
+across the grooves. Concentrate vertical samples in the first two drums and
+across the short profiles of the mouldings. Move each tiny V-shaped joint
+between texel centres. When a centre fell in such a gap, bilinear filtering
+turned 3.5 mm of dark marble into a band thirty or more screen pixels wide. Grow the other islands across near-planar
 edges with a projected overlap check. Align diagonal rails, then skyline-pack
 the charts with a gutter on each side. The glTF mesh carries a named material
-slot for each studio surface, a reserved constant UV0 and the shared light
-and material chart in UV1. Blender glTF flips V. Reverse it once in the
+slot for each studio surface, a UV0 for close marble detail and the
+shared light and material chart in UV1. UV0 is zero outside those patches. Blender glTF flips V. Reverse it once in the
 shader since both bake formats start at the lower left.
 
 The pinned Blender exporter uses one 12-bit exponential mantissa for normals
@@ -57,7 +60,11 @@ follow [Cycles object sync](https://github.com/blender/blender/blob/main/intern/
 and the [name and lookup3 operations](https://github.com/blender/blender/blob/main/intern/cycles/util/hash.h).
 Six actual emission samples from Blender 5.2.6 give bit-identical float32
 values in [the regression test](../../../studio/bake/test_source_id.py).
-Box projection on a rotated instance can still blend different face axes.
+For rotated instances, transform the normal too, then reproduce the signed
+[Cycles box projections](https://github.com/blender/blender/blob/main/intern/cycles/kernel/svm/image.h)
+using three planar lookups. A [four-object test](../../../studio/bake/check-projection.py)
+on Blender 5.2.6 measured a mean absolute difference of 0.0000001 in linear
+colour after joining, with 0.0000014 at the 99th percentile.
 A baked colour chart cannot reproduce view-dependent subsurface transport.
 
 1. Cycles bakes DIFFUSE, direct and indirect, excluding Color. This is
@@ -68,9 +75,11 @@ A baked colour chart cannot reproduce view-dependent subsurface transport.
 2. Two separate emission passes sample the final base colour and the two
    scalar factors without a camera or a second lighting calculation. Surface
    bump and bevel normals act during the GI bake. Gloss uses the mesh normals.
-3. The AXT1 file starts with its four ASCII bytes and a little-endian uint32
-   square size. Deflate compresses eight byte planes in channel order with a
-   horizontal difference predictor reset on each row. The first RGB triplet
+3. The AXT2 file starts with its four ASCII bytes and a little-endian uint32
+   square size. Subtract green from red and blue modulo 256 in each triplet,
+   then difference each row horizontally. Deflate the eight byte planes.
+   Compared with AXT1 this reduced the first 36 m map set from 85,859,709
+   to 66,825,329 bytes. Every decoded byte was identical. The first RGB triplet
    encodes log2(1 + 4096 × irradiance/π) / 19. Alpha is metalness. The second
    triplet stores square root of linear base colour. Alpha is roughness.
    Previews average linear inputs before encoding. There are no atlas mips.
@@ -79,6 +88,12 @@ A baked colour chart cannot reproduce view-dependent subsurface transport.
    curves after bilinear sampling. That approximation loses some intensity at
    very sharp light transitions. Old diffuse-only EXRs still take the original
    half-float decoder path.
+5. A separate emission pass samples the low marble on both focal columns
+   into UV0. Encode the square root of linear luminance in a deflated R8
+   map. At close range replace the coarse luminance while retaining chroma
+   from the page. Fade back to the page as the projected footprint grows
+   and before the end of the detailed drums. This leaves the scan, grime
+   and veins at their original world positions.
 
 ## Air, reflections and finish
 
@@ -101,15 +116,20 @@ shot's nominal density, including noise and falloff.
 
 Integrate only up to the first visible surface or the box exit. Eight segments
 evaluate density and broad illumination. A finer jittered march tests solar
-visibility and transmittance along both ray legs. This is single scattering
-with a point-sun mask. It omits moving shadows and the gradual solar penumbra.
+visibility and transmittance along both ray legs. Compare four neighbouring
+solar heights and then interpolate their visibility. Interpolating the
+heights themselves can create blockers in open air. This is single scattering
+with a filtered point-sun mask. It omits moving shadows and the gradual solar penumbra.
 A disc-free Cycles panorama supplies the background.
 
 The polished areas of both marble and dark paving use a reflected camera at
 one third of each screen dimension. Hide both floor materials, reject sky
 under the walls, and filter the linear HDR result according to roughness and
-view angle. Start air at the floor crossing in this pass. Other surfaces use
-the incident probes at their reflected direction. The renderer's GGX integral
+view angle. Project the vertical reflection spread from the actual paving
+point to the hall envelope. Widen the horizontal filter for the elevated
+part of the lobe and use incident probes for its broad tail. Start air at
+the floor crossing in this pass. Other surfaces use the incident probes at
+their reflected direction plus the direct GGX highlight of the studio lamp. The renderer's GGX integral
 splits energy between the dielectric or conductor and its diffuse layer.
 
 The camera finish approximates the studio's bright spill and warm halation
@@ -127,7 +147,9 @@ and instance transforms. The roll ends use local, shelf-aligned cutouts of
 the studio's original variants in a single-channel atlas. This keeps the
 shelf layout without flattening half a million rolls. Their depth disappears
 at oblique angles. Furniture uses studio recipe colours, local incident
-probes and the same solar visibility and air. The floor collision model covers
+probes and the same solar visibility and air. AXD2 adds a shared 512²
+luminance map from the calibrated oak scan for tables and seats. Project
+it on local axes at the studio scale and filter with mipmaps. The floor collision model covers
 the plinths and low furniture. Figures are outside this export.
 
 Automatic mode loads the shared data, geometry and one coarse map per page.
@@ -138,7 +160,12 @@ A closer page can evict a more distant one sooner. If an upgrade fails, the
 preview stays visible. The `full` diagnostic skips preview maps and residency
 limits. The automatic **additional** map storage limit is 96 MiB on desktop
 and 32 MiB on coarse pointers, with a 12 MB individual request limit on the
-latter. Each map costs eight decoded bytes per atlas texel. The verifier
+latter. A separate plan limits unique asset downloads over the entire walk
+to 149 MB or 59 MB respectively. This reserves 1 MB for the app. Prioritise
+the densest page and then the entrance. A page that does not fit stays
+coarse. Reuse cached maps with their content hash in the URL. Evictions
+from the browser HTTP cache can cause repeat transfers. Each paired map
+costs eight decoded bytes per atlas texel. The verifier
 separates initial, full and all-files transfer costs from decoded storage.
 Render targets, retained CPU copies and transient decoder memory are separate.
 Check frame time and startup on hardware before making a performance claim.

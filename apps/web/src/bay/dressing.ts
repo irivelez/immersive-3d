@@ -117,7 +117,7 @@ const fragmentShader = lighting + stone + varying + `
 `
 
 export async function loadDressing(asset: Asset, shared: Record<string, IUniform>) {
-  const response = await fetch('./bake/' + asset.file)
+  const response = await fetch('./bake/' + asset.file + '?v=' + asset.sha256)
   if (!response.ok) throw new Error('Could not load ' + asset.file)
   const encoded = await response.arrayBuffer()
   if (encoded.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)

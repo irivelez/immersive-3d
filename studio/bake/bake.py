@@ -23,6 +23,7 @@ from source_id import object_random
 from compact import gltf_precision
 from revision import studio_revision
 from partition import split
+from pack import pack
 from sun import write_sky
 from colour import write_look
 from denoise import denoise
@@ -432,6 +433,7 @@ def main():
         if key.startswith(("light", "preview", "marble", "dressing")):
             record.update(source="studio/alexandria/materials and studio/assets/manifest.json",
                           license="LicenseRef-ProjectOriginal AND CC0-1.0")
+    pack(args.out, manifest)
     (args.out / "bay.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"[bay] {len(receivers)} pages, {time.monotonic() - started:.1f}s")
 

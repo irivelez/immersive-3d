@@ -22,12 +22,14 @@ Use the returned job name for REF below. The first command builds S5 with
 dressing once, meters it, renders the entrance, then moves only the camera
 to [bay 15](../../../studio/bake/mid.json) and optionally to the S6 pose.
 It records lens, height, exposure, white balance, look, finish settings and
-reference image hashes in `views.json`. A plain S6 review would build and
+reference image hashes in `views.json`. A fingerprint covers the studio code, material
+calibration, scan manifest, shots, dimensions and Blender pin. Both sides of
+a new comparison must have the same fingerprint and texture resolution. A plain S6 review would build and
 meter a different scene. To regenerate photographs from an existing bake,
 add `--bake /workspace/BAKE` to the reference command.
 
 ```sh
-.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 1792 --size 3584 --page-bays 8 --margin 2 --samples 128; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 1792 --marble-size 1536 --size 3584 --page-bays 8 --margin 2 --samples 256; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
 ```
 
 The large files stay under `/workspace/BAKE`, where BAKE is the job name.
@@ -45,6 +47,8 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
   Other pages have square widths scaled by the square root of their length
   fraction and rounded up to multiples of 256. Inspect each actual extent,
   density, coverage and padded area under `pages` in the manifest.
+- `--marble-size 1536` adds a close-range luminance layer for both column
+  bases and lower drums on the focal page. Omit it to use paired maps only.
 - `--raw` skips the HDR denoiser. `--project` projects the source geometry
   onto the receivers through a 4 mm cage. This is a diagnostic and can miss
   distant columns replaced by the studio's cheaper geometry.
@@ -59,7 +63,11 @@ has visible sampling noise, especially on the fluted shafts and mouldings.
 .bridge/farm run 'BAY_ASSETS=/workspace/BAKE bash studio/bake/compare-farm.sh --check'
 ```
 
-Omit the query for direct-to-full captures. Omit `BAY_REVIEW_ONLY=1` for
+Omit the query for direct-to-full captures. Put `BAY_TOUCH=1` before
+`bash` with the automatic tier to exercise the coarse pointer plan at the
+same pixel dimensions. The runner checks the actual media query in Chromium.
+It reports time to submit the first draw and time until refinement settles
+in this software renderer. Neither measures a physical device's frame rate. Omit `BAY_REVIEW_ONLY=1` for
 lossless PNGs and exact differences. The script builds the production entry
 once, runs portable Chromium 158 and SwiftShader, and rejects failed requests,
 camera or exposure mismatches, wrong image sizes and browser errors. Each
@@ -95,7 +103,7 @@ the requested refinements have settled. Check `failed` as well.
 ```sh
 node studio/bake/compare.mjs auto "$PWD/studio/out/farm/REF" studio/out/comparison
 node --test studio/bake/compare.test.mjs
-python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id
+python3 -m unittest studio.bake.test_atlas studio.bake.test_partition studio.bake.test_geometry studio.bake.test_compact studio.bake.test_source_id studio.bake.test_projection studio.bake.test_tiles studio.bake.test_detail studio.bake.test_dressing
 npm run check
 npm exec -- vite build --config apps/web/vite.bay.config.mjs
 ```

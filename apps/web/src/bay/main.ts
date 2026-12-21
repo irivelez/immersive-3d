@@ -12,6 +12,7 @@ import { reflectionPass } from './reflection'
 import { decode, loadPages, stream, type Resident } from './stream'
 import { loadDressing } from './dressing'
 import { attachWalk } from './walk'
+import { readAsset } from './asset'
 
 declare global {
   interface Window { __bay?: Record<string, unknown> }
@@ -55,7 +56,7 @@ async function start() {
       const map = bake.assets[tier !== 'full' && page.preview ? page.preview : page.light]!
       loadedBytes += mesh.bytes + map.bytes
       const [model, coarse] = await Promise.all([
-        loader.loadAsync('./bake/' + mesh.file), decode(map),
+        readAsset(mesh).then(data => loader.parseAsync(data, './bake/')), decode(map),
       ])
       return { scene: model.scene, page, coarse, uniform: { value: coarse } }
     }),

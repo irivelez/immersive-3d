@@ -5,12 +5,13 @@ import {
 } from 'three'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import type { Page } from './stream'
+import { readAsset } from './asset'
 import type { Reflection } from './reflection'
 import stone from './stone.glsl?raw'
 import lighting from './lighting.glsl?raw'
 
 type XYZ = [number, number, number]
-export type Asset = { file: string, bytes: number, sha256: string }
+export type Asset = { file: string, bytes: number, sha256: string, compression?: 'deflate', rawBytes?: number }
 export interface Bake {
   schema: number
   encoding?: 'AXT1' | 'AXT2'
@@ -29,21 +30,13 @@ export interface Bake {
   assets: Record<string, Asset> & Record<'sky' | 'lut' | 'ambient' | 'visibility', Asset>
 }
 
-async function data(asset: Asset) {
-  const response = await fetch('./bake/' + asset.file)
-  if (!response.ok) throw new Error('Could not load ' + asset.file)
-  const buffer = await response.arrayBuffer()
-  if (buffer.byteLength !== asset.bytes) throw new Error('Incomplete ' + asset.file)
-  return buffer
-}
-
 export async function illumination(bake: Bake, airEnabled: boolean, reflection: Reflection) {
   const { assets, lut, solar, volume, haze } = bake
   const [sky, table, shadow, probes, densities, detail] = await Promise.all([
-    new EXRLoader().loadAsync('./bake/' + assets.sky.file),
-    data(assets.lut), data(assets.visibility), data(assets.ambient),
-    assets.density ? data(assets.density) : null,
-    assets.marble ? data(assets.marble) : null,
+    new EXRLoader().loadAsync('./bake/' + assets.sky.file + '?v=' + assets.sky.sha256),
+    readAsset(assets.lut), readAsset(assets.visibility), readAsset(assets.ambient),
+    assets.density ? readAsset(assets.density) : null,
+    assets.marble ? readAsset(assets.marble) : null,
   ])
   let marble: DataTexture | undefined
   if (detail) {
