@@ -22,6 +22,9 @@ export const regions = {
     farPaving: [204, 729, 342, 753],
     nearPaving: [86, 926, 260, 1048],
     beam: [330, 512, 435, 689],
+    desk: [589, 882, 788, 973],
+    fluteStops: [1375, 761, 1850, 889],
+    marbleBase: [1318, 899, 1841, 1040],
   },
 }
 

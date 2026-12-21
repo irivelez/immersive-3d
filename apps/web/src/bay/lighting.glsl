@@ -74,6 +74,20 @@ vec3 incident(vec3 uvw, vec3 direction, bool scatter) {
   return max(vec3(0.), vec3(dot(red, kernel), dot(green, kernel), dot(blue, kernel)));
 }
 
+// Give each pixel of a 2×2 neighbourhood its own quarter of a march
+// step. Randomise each block's phase so regular grille spacing never
+// produces a second, screen-aligned lattice in the mist.
+float marchOffset() {
+  uvec2 pixel = uvec2(gl_FragCoord.xy);
+  uvec2 block = pixel >> 1u;
+  uint bits = block.x + 65537u * block.y;
+  bits = (bits ^ (bits >> 16u)) * 0x7feb352du;
+  bits = (bits ^ (bits >> 15u)) * 0x846ca68bu;
+  bits ^= bits >> 16u;
+  uint lane = (pixel.x & 1u) * 2u + ((pixel.y ^ pixel.x) & 1u);
+  return fract(.25 * float(lane) + float(bits) * (1. / 4294967296.));
+}
+
 // Filter visibility, never the heights. Interpolating a floor hit with an
 // overhead grille would invent an opaque surface halfway up the light shaft.
 float solarCoverage(vec2 uv, float z) {
@@ -108,7 +122,7 @@ vec3 aerial(vec3 surface, vec3 origin, vec3 ray, float distanceToSurface) {
   float segment = path / float(intervals);
   int steps = int(clamp(ceil(segment * 2.), 1., 12.));
   float stride = segment / float(steps);
-  float shift = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  float shift = marchOffset();
   float cosine = dot(ray, sun);
   float phase = (1. - g*g) / (4. * pi * pow(1. + g*g - 2.*g*cosine, 1.5));
   vec2 slope = sun.xy / sun.z;

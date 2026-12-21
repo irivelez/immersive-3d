@@ -1,10 +1,12 @@
 """Geometry checks run with plain Python and the studio's actual kit."""
 import math
+import struct
 import unittest
 
 from studio.alexandria.config import D
+from studio.alexandria.kit import orders_geo
 from studio.alexandria.kit.orders_geo import ionic_column
-from studio.bake.geometry import clean
+from studio.bake.geometry import _shaft_faces, clean, focal_column
 
 
 def ionic(detail):
@@ -14,6 +16,51 @@ def ionic(detail):
 
 
 class GeometryTest(unittest.TestCase):
+    def test_fine_shaft_keeps_review_base_and_capital_at_float32_precision(self):
+        from studio.bake.atlas import unwrap
+
+        hall = D.hall
+        spec = hall.column
+        hybrid = focal_column(orders_geo, spec)
+        start, end = _shaft_faces(hybrid, spec.base_height)
+        review = ionic(1)
+        first, last = _shaft_faces(review, spec.base_height)
+        fine = ionic(2)
+        a, b = _shaft_faces(fine, spec.base_height)
+        self.assertLess(hybrid.triangles() - review.triangles(), 22_000)
+        self.assertGreater(hybrid.triangles(), review.triangles())
+        self.assertEqual(len(hybrid.f), first + (b - a) + len(review.f) - last)
+        for source, low, high, offset in ((review, 0, first, 0), (fine, a, b, start),
+                                          (review, last, len(review.f), end)):
+            for index in range(low, high):
+                j = index - low + offset
+                self.assertEqual(source.m[index], hybrid.m[j])
+                self.assertEqual([source.v[k] for k in source.f[index]],
+                                 [hybrid.v[k] for k in hybrid.f[j]])
+
+        def f32(x):
+            return struct.unpack('f', struct.pack('f', x))[0]
+
+        # Put the column at the actual mid-hall distance from the origin,
+        # rotate its local X axis to face along the nave, then quantize.
+        cx, cy = hall.nave_width / 2, hall.bay * 15
+        xyz = [(f32(cx - y), f32(cy + x), f32(z)) for x, y, z in hybrid.v]
+        loops = [None] * sum(map(len, hybrid.f))
+        points, faces, _, weights, *_ = clean((xyz, hybrid.f, loops, [1] * len(hybrid.f),
+                                                hybrid.m, ["marble"]))
+        coords, _ = unwrap(points, faces, weights, 768, 2, snap=True)
+        # Try both diagonals, including the 1.5 mm chamfers at the flute lips.
+        for i in range(start, end - 1):
+            p = [points[k] for k in faces[i]]
+            uv = [(f32(x), f32(y)) for x, y in coords[i]]
+            for j in range(4):
+                (x, y, z), (u, v, w), (s, t, h) = p[j-2], p[j-1], p[j]
+                nx = (v-y)*(h-z) - (w-z)*(t-y)
+                ny = (w-z)*(s-x) - (u-x)*(h-z)
+                self.assertGreater(nx * (x+u+s-3*cx) + ny * (y+v+t-3*cy), 0.)
+                (x, y), (u, v), (s, t) = uv[j-2], uv[j-1], uv[j]
+                self.assertGreater((u-x)*(t-y) - (v-y)*(s-x), 0.)
+
     def test_remove_pole_edges_keep_the_surviving_corner_normal(self):
         vertices = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 1, 0)]
         faces = [(0, 1, 2, 3), (1, 3, 0), (2, 0, 1, 3)]

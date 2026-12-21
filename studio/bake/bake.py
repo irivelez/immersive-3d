@@ -46,6 +46,8 @@ def arguments():
     parser.add_argument("--focus", type=int, choices=range(1, D.hall.bays),
                         help="isolate a bay centred on this column pair")
     parser.add_argument("--focus-size", type=int, default=1024)
+    parser.add_argument("--fine-shafts", action="store_true",
+                        help="use the studio's fine bevels and flute stops on the focal pair")
     parser.add_argument("--marble-size", type=int, default=0,
                         help="optional fine luminance atlas for the two lower focal columns")
     parser.add_argument("--page-bays", type=int, help="cut the rest of the hall every N bays")
@@ -55,6 +57,8 @@ def arguments():
         parser.error("positive integer required for --page-bays")
     if min(args.size, args.focus_size) < 128 or args.samples < 1 or args.margin < 1:
         parser.error("positive samples, padding and size >= 128 required")
+    if args.fine_shafts and (not args.focus or args.detail != 1):
+        parser.error("fine shafts require a focus and the review kit")
     if args.marble_size and (not args.focus or not 512 <= args.marble_size <= 4096):
         parser.error("marble detail needs a focus and a size from 512 to 4096")
     args.out.mkdir(exist_ok=True, parents=True)
@@ -360,7 +364,9 @@ def prepare_pages(args, geometry, library):
             size = args.size
         obj, stats = prepare(section, size, args.margin, library)
         page = dict(start=start, end=end, atlas=stats)
-        if args.marble_size and start < args.focus * hall.bay < end:
+        if args.fine_shafts and (not args.focus or args.detail != 1):
+        parser.error("fine shafts require a focus and the review kit")
+    if args.marble_size and start < args.focus * hall.bay < end:
             page["marble"] = detail.assign(obj.data, section, hall, args.focus, args.marble_size, atlas.unwrap)
         receivers.append((obj, page))
     return receivers
@@ -373,7 +379,7 @@ def main():
     sun = light.sun_of(shot)
     vector = lib.sun_vector(sun.elevation, sun.azimuth, D.site.hall_axis_azimuth)
     lut = write_look(sc, args.out)
-    with adapt(D.hall, args.focus, args.detail):
+    with adapt(D.hall, args.focus, args.detail, fine_shafts=args.fine_shafts):
         architecture, sources = geometry()
     architecture = clean(architecture)
     scans = surfaces.provenance(architecture[5])
@@ -425,7 +431,7 @@ def main():
         "exposure": sc.view_settings.exposure, "look": sc.view_settings.look,
         "haze": {"density": shot.haze, "anisotropy": shot.get("haze_anisotropy", .35),
                  "colour": shot.get("haze_colour", [.93, .90, .85])},
-        "detail": args.detail, "samples": args.samples, "denoised": not args.raw,
+        "detail": args.detail, "fineShafts": args.fine_shafts, "samples": args.samples, "denoised": not args.raw,
         "pages": [page for _, page in receivers],
         "assets": {key: asset(args.out / name) for key, name in files.items()},
     }
