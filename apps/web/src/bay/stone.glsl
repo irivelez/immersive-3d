@@ -22,8 +22,8 @@ vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) 
   vec4 edge = (vec4(lowEdge, highEdge) - hit.xyxy) / max(spread, .001);
   vec4 cdf = .5 * edge * inversesqrt(1. + edge * edge);
   vec2 coverage = cdf.zw - cdf.xy;
-  vec2 patch = clamp(hit, lowEdge, highEdge);
-  vec3 ray = normalize(vec3(patch.x, hole.x, patch.y) - p);
+  vec2 aperture = clamp(hit, lowEdge, highEdge);
+  vec3 ray = normalize(vec3(aperture.x, hole.x, aperture.y) - p);
   float fraction = coverage.x * coverage.y * smoothstep(0., .15, dot(n, ray));
   return mix(field, daylight(ray) * exp(-extinction * distanceToWall), fraction);
 }
