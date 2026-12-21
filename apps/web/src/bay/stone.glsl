@@ -35,19 +35,26 @@ vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) 
   vec2 hit = p.xz + distanceToWall * direction.xz;
   vec2 lowEdge = vec2(-hole.y, hole.z);
   vec2 highEdge = vec2(hole.y, hole.w);
-  float spread = 2. * width * width * distanceToWall;
-  vec4 edge = (vec4(lowEdge, highEdge) - hit.xyxy) / max(spread, .001);
+  // Project small perturbations of the reflecting normal onto the wall.
+  // For a slope du, dR = 2 ((V.du) n + (V.n) du). At grazing angles a
+  // door's reflected lobe narrows vertically and spreads across its width.
+  vec2 slope = direction.xz / direction.y;
+  vec2 qn = n.xz - slope * n.y;
+  float nv = max(dot(n, direction), 0.);
+  vec2 spread = max(vec2(.001), 2. * width * width * distanceToWall *
+                    sqrt(qn*qn + nv*nv * (1. + slope*slope)));
+  vec4 edge = (vec4(lowEdge, highEdge) - hit.xyxy) / spread.xyxy;
   vec4 cdf = edge * inversesqrt(1. + edge * edge);
   vec2 coverage = cdf.zw - cdf.xy;
   if (min(coverage.x, coverage.y) < 1e-5) return field;
   // Preserve the bright horizon even when the lobe straddles the abrupt
   // falloff into the lower hemisphere. Integrate each side separately.
-  float x = hit.x + spread * slopeQuantile(.5 * (cdf.x + cdf.z));
+  float x = hit.x + spread.x * slopeQuantile(.5 * (cdf.x + cdf.z));
   vec3 centre = vec3(x, hole.x, hit.y) - p;
-  float z = -centre.z / max(spread, .001);
+  float z = -centre.z / spread.y;
   float horizon = clamp(z * inversesqrt(1. + z*z), cdf.y, cdf.w);
-  vec3 skyMean = (skyIntegral(centre, spread, cdf.y, horizon)
-                + skyIntegral(centre, spread, horizon, cdf.w)) / coverage.y;
+  vec3 skyMean = (skyIntegral(centre, spread.y, cdf.y, horizon)
+                + skyIntegral(centre, spread.y, horizon, cdf.w)) / coverage.y;
   vec3 ray = normalize(vec3(x, hole.x, clamp(hit.y, hole.z, hole.w)) - p);
   float fraction = .25 * coverage.x * coverage.y * smoothstep(0., .15, dot(n, ray));
   return mix(field, skyMean * exp(-extinction * distanceToWall), fraction);
@@ -81,14 +88,16 @@ vec4 honed(float cosine, float width, vec3 p, vec3 direction) {
   float lod = log2(max(1., mirrorFocal * spread * (2. * spread + 1.5 * cosine)));
   float scale = radius / float(textureSize(reflected, 0).y);
   vec4 sum = vec4(0.);
+  float total = 0.;
   for (int i = -6; i <= 6; ++i) {
     float x = float(i) * .45;
     vec2 coord = uv + vec2(0., x * scale);
-    if (coord.y < 0. || coord.y > 1.) continue;
     float weight = 1. / pow(1. + .5 * x * x, 1.5);
+    total += weight;
+    if (coord.y < 0. || coord.y > 1.) continue;
     sum += weight * textureLod(reflected, coord, lod);
   }
-  return sum;
+  return sum / total;
 }
 #endif
 
@@ -136,7 +145,9 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
       vec4 sampleSum = honed(cosine, width, p, reflect(ray, n));
       // At two GGX slope widths the integrated distribution has 80% of
       // its mass. Use the local probe for the unresolved wide-angle tail.
-      if (sampleSum.a > .001) glossy = mix(sampleSum.rgb / sampleSum.a, glossy, .2);
+      // The mirror also loses rays beyond the screen and below the wall.
+      // Its premultiplied alpha records how much of the lobe it can see.
+      glossy = glossy * (1. - .8 * sampleSum.a) + .8 * sampleSum.rgb;
     }
   #endif
   vec3 lit = diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;
