@@ -204,11 +204,13 @@ class G:
             self.put(n.inputs["Vector"], vector)
         return n.outputs["Color"] if colour else n.outputs["Value"]
 
-    def voronoi(self, vector, scale, output="Distance", randomness=1.0, feature='F1'):
+    def voronoi(self, vector, scale, output="Distance", randomness=1.0, feature='F1', smoothness=None):
         n = self.node("ShaderNodeTexVoronoi", feature=feature)
         self.put(n.inputs["Vector"], vector)
         self.put(n.inputs["Scale"], scale)
         self.set(n, "Randomness", randomness)
+        if smoothness is not None:
+            self.set(n, "Smoothness", smoothness)
         return n.outputs[output]
 
     def wave(self, vector, scale, distortion=0.0, detail=2.0, direction='X', kind='BANDS', profile='SIN'):
