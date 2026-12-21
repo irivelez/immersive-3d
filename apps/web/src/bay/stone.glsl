@@ -6,7 +6,7 @@ uniform vec3 halfCell;
 #ifdef BRONZE
 // The first angular moment cannot resolve the open sky in the reflected
 // ray of a door leaf. Integrate a separable GGX slope distribution across
-// the open door. The far lattice occludes itself, so it keeps probe gloss.
+// the open door. The far screen uses the same integration along its cut edges.
 uniform vec4 entrance;
 
 // The signed GGX slope CDF is x/sqrt(1+x²), ranging from -1 to 1.
@@ -64,6 +64,17 @@ vec3 openingReflection(vec3 field, vec3 p, vec3 n, vec3 direction, float width) 
 #ifdef REVEAL
 uniform sampler2D revealProbe;
 uniform vec4 opening;
+
+// A diagonal bar can reflect a strip of bright sky even when the centre
+// ray points below the horizon. Project tangent-plane normal perturbations
+// through reflection onto Z, then integrate the two hemispheres separately.
+vec3 horizonGloss(vec3 r, vec3 n, float width) {
+  float nv = max(0., dot(n, r));
+  float spread = 2. * width * width *
+                 sqrt(max(1.e-6, n.z*n.z + nv*nv - 2.*nv*n.z*r.z));
+  float cut = -r.z * inversesqrt(spread*spread + r.z*r.z);
+  return .5 * (skyIntegral(r, spread, -1., cut) + skyIntegral(r, spread, cut, 1.));
+}
 
 // An ambient cube retains six independent measurements. A linear fit in
 // this reveal can cancel the whole hall-facing lobe against the bright sky.
@@ -157,10 +168,15 @@ vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec
     glossy = openingReflection(glossy, p, n, reflect(ray, n), width);
   #endif
   #ifdef REVEAL
-    // Use this field on the room-facing sides. A ray reflected out
-    // through the lattice would have to trace the other bars as well.
-    if (p.y > opening.x && reflect(ray, n).y < 0.) {
-      glossy = grilleLight(p, normalize(mix(reflect(ray, n), n, width * width)));
+    if (p.y > opening.x) {
+      vec3 r = reflect(ray, n);
+      if (r.y <= 0.) {
+        glossy = grilleLight(p, normalize(mix(r, n, width * width)));
+      } else if (abs(n.z) > .001 && abs(n.z) < .999) {
+        // The square frame shadows itself. Only the sloping cut faces of
+        // the lozenges have an open view through the middle of a cell.
+        glossy = horizonGloss(r, n, width);
+      }
     }
   #endif
   #ifdef PAVING

@@ -172,10 +172,23 @@ The bronze screen sits behind the far end of the haze box. A second grid
 inside the window recess sits 15 cm in front of the bronze border. Keep its
 six directional measurements separate in a 4 × 7 ambient cube grid. For a
 reflection toward the hall, weight the three visible faces by the squared
-direction components. Rays aimed back into the screen still use broad
-hall light. The model misses some bounce between bars and the reveal.
+direction components. The diagonal bars of the original screen wind inward.
+In the studio's `Part.bar`, the face order follows `side × direction`, while
+the depth uses the opposite cross product. Both the normals and the faces
+point inward, so a normal-versus-winding test misses it. Shade both sides
+of the patinated screen and orient the geometric normal toward the eye.
 
-The camera finish approximates the studio's bright spill and warm halation
+On a sloped edge looking out, integrate the studio sky above and below
+the horizon. For normal `n`, mirror direction `r` and cosine `c = n·r`,
+the vertical spread from tangent-plane slopes is
+`2 roughness² √(n.z² + c² − 2 c n.z r.z)`. This preserves a reflection
+when the centre of the lobe sits just below the horizon. It ignores some
+occlusion between bars. The square frame retains the broader hall field.
+
+Four bilinear samples at ±0.43 pixels on each axis soften isolated
+stair steps along the mouldings and grille. This changes neither the
+exposure nor the number of colour reads. The camera finish approximates
+the studio's bright spill and warm halation
 using a quarter-resolution highlight pyramid. Fringe, vignette and fixed
 screen-space grain precede exposure. Sample a 48³ display LUT made through
 Blender's own PNG path with white balance and AgX Medium High Contrast active,

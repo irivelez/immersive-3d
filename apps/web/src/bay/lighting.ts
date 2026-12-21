@@ -1,5 +1,5 @@
 import {
-  BackSide, BoxGeometry, Data3DTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter,
+  BackSide, BoxGeometry, Data3DTexture, DataTexture, DataUtils, DoubleSide, FrontSide, HalfFloatType, LinearFilter,
   Mesh, RedFormat, RepeatWrapping, ShaderMaterial, Vector3,
   type Color,
 } from 'three'
@@ -144,10 +144,14 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
     const finishGrain = grain && bake.grain?.[name]
     const limestone = name === 'AX_limestone_ashlar'
     const pavingSlab = name === 'AX_paving_marble'
+    const grille = name === 'AX_bronze_patina' && !!reveal
     return new ShaderMaterial({
+      // The diagonal bars of the original far screen wind inward. Cycles
+      // shades either side. Keep the nearest face of each bar in old packs too.
+      side: grille ? DoubleSide : FrontSide,
       name, defines: { USE_UV1: 1, ...(floor && { PAVING: 1 }), ...(bake.encoding && { SURFACE_MAP: 1 }),
         ...(name.startsWith('AX_bronze') && { BRONZE: 1 }),
-        ...(name === 'AX_bronze_patina' && reveal && { REVEAL: 1 }),
+        ...(grille && { REVEAL: 1 }),
         ...(finishGrain && { SCAN_GRAIN: 1 }),
         ...(limestone && { ASHLAR_JOINTS: 1 }), ...(pavingSlab && { PAVING_JOINTS: 1 }),
         ...(marble && name === 'AX_marble_white' && { MARBLE: 1 }) },
@@ -217,8 +221,11 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
             float metal = 0.;
             float width = roughness;
           #endif
-          vec3 lit = stoneResponse(energy, base, width, metal, studio(point),
-                                   normalize(path), studio(normalize(outward)));
+          vec3 n = studio(normalize(outward));
+          #ifdef REVEAL
+            if (!gl_FrontFacing) n = -n;
+          #endif
+          vec3 lit = stoneResponse(energy, base, width, metal, studio(point), normalize(path), n);
           gl_FragColor = aerial(lit, studio(cameraPosition), normalize(path), length(path));
         }`,
     })

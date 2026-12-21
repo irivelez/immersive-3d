@@ -25,29 +25,32 @@ It records lens, height, exposure, white balance, look, finish settings and
 reference image hashes in `views.json`. A fingerprint covers the studio code, material
 calibration, scan manifest, shots, dimensions and Blender pin. Both sides of
 a new comparison must have the same fingerprint and texture resolution. A plain S6 review would build and
-meter a different scene. To regenerate photographs from an existing bake,
-add `--bake /workspace/BAKE` to the reference command.
+meter a different scene. To regenerate Cycles frames from an existing bake,
+add `--bake /workspace/out/BAKE` to the reference command.
 
 ```sh
-.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; root="/workspace/$(basename "$OUT")"; mkdir -p "$root"; echo "$root"; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$root" --views "$ref/views.json" --focus 15 --focus-size 2048 --marble-size 2048 --fine-shafts --grain --reading --size 3840 --page-bays 8 --margin 2 --samples 512; cp "$root/bay.json" "$OUT/"; BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh "$root" "$ref"'
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; ref=/workspace/out/REF; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/bake.py -- --out "$OUT" --views "$ref/views.json" --focus 15 --focus-size 2048 --marble-size 2048 --fine-shafts --grain --reading --size 3840 --page-bays 8 --margin 2 --samples 512'
 ```
 
-The large files stay under `/workspace/BAKE`, where BAKE is the job name.
-The manifest, report, camera metrics and JPEGs come back to
-`studio/out/farm/BAKE/`. The returned folder alone is insufficient for a walk.
-To fetch the complete bake while the same pod is available, use a separate
-job that copies only manifest files and `bay.json` into its output folder.
-The packer verifies every file before it creates the copy.
+BAKE is the returned job name. Write the packed files directly into
+`$OUT` so the bridge retrieves the walk in this job. Each individual file
+in the measured export fits the farm's 40 MB limit. Check the returned
+copy before reusing the remote files at `/workspace/out/BAKE`.
 
 ```sh
-.bridge/farm run 'set -e; python3 studio/bake/pack.py /workspace/BAKE "$OUT/export"; mv "$OUT/export/"* "$OUT/"; rmdir "$OUT/export"'
+fnm exec --using=24.23.0 node studio/bake/verify.mjs studio/out/farm/BAKE
+.bridge/farm run 'BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh /workspace/out/BAKE /workspace/out/REF "?tier=auto"'
 ```
+
+The comparison job returns camera metrics, JPEGs and `verification.json`.
+Keep those with the original `bay.json` from BAKE. The Vite build copies
+only the manifest and the files it lists, even when logs share the directory.
 
 To repack a previous bake without rendering, run
-`python3 studio/bake/pack.py /workspace/BAKE /workspace/NEW_DIRECTORY` on
+`python3 studio/bake/pack.py /workspace/out/BAKE /workspace/NEW_DIRECTORY` on
 the farm. The destination must be new. The command verifies the source
 digests and only copies files named in the manifest. New bakes already do
-this packing. On a fresh pod regenerate the bake. A camera or studio change invalidates
+this packing. On a fresh worker regenerate the bake. A camera or studio change invalidates
 prior matches. For faster development use `--only hall` on **both** commands, omit `--reading`, use
 `--samples 48` on the reference and `--samples 16` on the bake. A short run
 has visible sampling noise, especially on the fluted shafts and mouldings.
@@ -79,7 +82,7 @@ at 1.60 m. The grille uses a long lens to see individual bars. Their
 viewer. Set REF to the new companion job for this comparison only.
 
 ```sh
-.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/compare-views.py -- --out "$OUT" --bake /workspace/BAKE --details --samples 192'
+.bridge/farm run 'set -e; export AX_MATERIALS_STRICT=1; python3 studio/scripts/fetch_assets.py --preset review --strict; "$BLENDER" -b -t 8 --factory-startup --python-exit-code 1 -P studio/bake/compare-views.py -- --out "$OUT" --bake /workspace/out/BAKE --details --samples 192'
 ```
 
 Use `?view=courses` for the limestone alone, `?view=ashlar` to include the
@@ -90,8 +93,8 @@ These additional scores are separate from the two principal eye-level views.
 ## Compare a shader change without rebaking
 
 ```sh
-.bridge/farm run 'BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh /workspace/BAKE /workspace/out/REF "?tier=auto"'
-.bridge/farm run 'BAY_ASSETS=/workspace/BAKE bash studio/bake/compare-farm.sh --check'
+.bridge/farm run 'BAY_VERIFY=1 BAY_REVIEW_ONLY=1 bash studio/bake/compare-farm.sh /workspace/out/BAKE /workspace/out/REF "?tier=auto"'
+.bridge/farm run 'BAY_ASSETS=/workspace/out/BAKE bash studio/bake/compare-farm.sh --check'
 ```
 
 Omit the query for direct-to-full captures. Put `BAY_TOUCH=1` before

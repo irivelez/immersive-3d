@@ -48,7 +48,8 @@ vec4 noise4f(uint seed) {
   return vec4(bits ^ (bits >> 16u)) * (1. / 4294967296.) - .5;
 }
 
-// A slight pixel footprint softens the single-sample HDR buffer.
+// Four linear taps reconstruct a separable footprint before halation and
+// grain. Keep their centres inside the pixel to retain narrow highlights.
 vec3 filtered(vec2 uv, vec2 d) {
   return .25 * (texture(sensor, uv + d).rgb + texture(sensor, uv - d).rgb
               + texture(sensor, uv + vec2(d.x, -d.y)).rgb
@@ -59,7 +60,7 @@ void main() {
   vec2 size = vec2(textureSize(sensor, 0));
   vec2 uv = gl_FragCoord.xy / size;
   vec2 centred = uv - .5;
-  vec2 d = .24 / size;
+  vec2 d = .43 / size;
   vec3 rgb = filtered(uv, d);
   rgb.r = filtered(.5 + centred / (1. + fringe), d).r;
   rgb.b = filtered(.5 + centred / (1. - fringe), d).b;
