@@ -45,8 +45,8 @@ def build(ctx):
     layout_w = casework.CELL_W - 0.014
     layout_h = casework.CELL_H - 0.006
     piles = rolls.layouts(ctx.seed + 5, layout_w, layout_h, count=72 if detail else 36)
-    tagged = [i for i, s in enumerate(specs) if "tag" in s]
-    plain = [i for i, s in enumerate(specs) if "tag" not in s]
+    tagged = rolls.weighted(specs, True)
+    plain = rolls.weighted(specs, False)
 
     hi_src = scatter.source_collection("props_rolls_hi")
     mid_src = scatter.source_collection("props_rolls_mid")
@@ -85,7 +85,7 @@ def build(ctx):
             return (niche.x + side * (lx - proud), yc + side * ly, niche.z0 + lz)
 
         stock = rng.random()
-        stock = "full" if stock < 0.22 else "thin" if stock < 0.36 else "mixed"
+        stock = "full" if stock < 0.14 else "thin" if stock < 0.32 else "mixed"
         previous = -1
         for row, col, y0, y1, z0, z1 in cells:
             if rng.random() < EMPTY_CELL * (3.0 if stock == "thin" else 1.0):
@@ -113,6 +113,21 @@ def build(ctx):
             low_pile = heights[k] < 0.8 * layout_h
             placed = _pile(rng, piles[k], mirror, layout_w, specs, tagged, plain,
                            front_max=0.06 if low_pile else None)
+            if heights[k] < 0.62 * layout_h and rng.random() < 0.2:
+                # rolls just put back: one or two lying across the front of the shelf,
+                # the pile pushed in behind them
+                placed = [(e[0] + 0.07, *e[1:4], max(0.18, min(e[4], 0.36 - e[0] - 0.07)), *e[5:])
+                          for e in placed]
+                r0 = min(0.032, max(0.022, rng.gauss(rolls.R0, 0.003)))
+                y_left = rng.uniform(0.01, max(0.012, layout_w - 0.31))
+                below = 0.0
+                for n in range(rng.choice((1, 1, 2))):      # a second one lies on the first
+                    r = r0 if n == 0 else min(r0, max(0.022, rng.gauss(rolls.R0, 0.003)))
+                    length = rng.uniform(0.24, 0.3)
+                    placed.append((r0 + 0.004, max(0.005, y_left + n * rng.uniform(-0.03, 0.03)), below + r, r, length,
+                                   rng.uniform(0, 6.28), 0.0, math.pi / 2 + rng.uniform(-0.08, 0.08),
+                                   rng.choice(plain)))
+                    below += 2 * r
             if low_pile:
                 # a low pile in front: a second, taller row of rolls shows behind it
                 back = rng.choice(high)
@@ -133,8 +148,8 @@ def build(ctx):
             scatter.instance(f"rolls_{key}", coll, source, pos, rot, scl, var)
 
     # --- ladders and the reading floor --------------------------------------------------
-    ladders = _ladders(ctx, coll, rng, proud)
-    floor = reading.build(ctx, coll, rng, hi_meshes)
+    ladders, spots = _ladders(ctx, coll, rng, proud)
+    floor = reading.build(ctx, coll, rng, hi_meshes, spots)
 
     tris = {key: [_tris(m) for m in meshes] for key, meshes in
             (("hi", hi_meshes), ("mid", mid_meshes), ("lo", pile_meshes))}
@@ -188,7 +203,7 @@ def _pile(rng, circles, mirror, width, specs, tagged, plain, tags=True, depth=No
         rolls_out.append((p, y, z, r, length, spin, rng.gauss(0.0, 0.012), rng.gauss(0.0, 0.02), variant))
     # now and then a roll put back crosswise on top of a pile that has room above it
     top = max((z + r for _, _, z, r, *_ in rolls_out), default=0.0)
-    if tags and rolls_out and top < casework.CELL_H - 0.08 and rng.random() < 0.12:
+    if tags and rolls_out and top < casework.CELL_H - 0.08 and rng.random() < 0.22:
         r = min(0.032, max(0.022, rng.gauss(rolls.R0, 0.003)))
         length = rng.uniform(0.24, 0.3)
         y_mid = rng.uniform(length / 2 + 0.02, width - length / 2 - 0.02)
@@ -208,26 +223,47 @@ def _ladders(ctx, coll, rng, proud=0.0):
     bay = D.hall.bay
     floors = [0.0] + list(D.hall.aisle.gallery_levels)
 
-    # (side, bay, level, offset along y, reach: top as a share of the two tiers, lean, tilt, yaw)
-    plan = [(1, 13, 0, 0.6, 0.9, 75.5, 1.2, 0.0),
-            (1, 4, 0, 0.7, 0.55, 74.0, -2.0, 1.5),
-            (-1, 9, 0, -0.4, 0.88, 76.0, 0.8, 0.0),
-            (-1, 17, 0, 0.9, 0.6, 73.0, 2.6, -2.0),
-            (1, 21, 0, -1.1, 0.85, 75.0, -1.0, 0.0),
-            (-1, 25, 0, 0.3, 0.7, 74.5, 1.5, 1.0),
-            (1, 9, 1, 0.5, 0.8, 76.0, -1.5, 0.0),
-            (-1, 13, 1, -0.6, 0.75, 75.0, 2.0, 0.0),
-            (1, 17, 2, 0.2, 0.72, 75.5, 1.0, 0.0),
-            (-1, 6, 2, 0.8, 0.7, 74.0, -1.8, 0.0)]
+    # (side, bay, level, offset along y, reach: top as a share of the two tiers, lean, tilt, yaw,
+    #  climb: the rung, counted from 0, where a climbing figure's feet stand, or None)
+    plan = [(1, 13, 0, 0.6, 0.9, 75.5, 1.2, 0.0, 6),
+            (1, 4, 0, 0.7, 0.55, 74.0, -2.0, 1.5, None),
+            (-1, 9, 0, -0.4, 0.88, 76.0, 0.8, 0.0, None),
+            (-1, 17, 0, 0.9, 0.6, 73.0, 2.6, -2.0, None),
+            (1, 21, 0, -1.1, 0.85, 75.0, -1.0, 0.0, None),
+            (-1, 25, 0, 0.3, 0.7, 74.5, 1.5, 1.0, None),
+            (1, 9, 1, 0.5, 0.8, 76.0, -1.5, 0.0, None),
+            (-1, 13, 1, -0.6, 0.75, 75.0, 2.0, 0.0, None),
+            (1, 17, 2, 0.2, 0.72, 75.5, 1.0, 0.0, None),
+            (-1, 10, 2, 0.8, 0.7, 74.0, -1.8, 0.0, 5)]     # in S8's view from the left gallery
     count = 0
-    for side, b, level, offset, reach, lean, tilt, yaw in plan:
+    spots = []
+    for side, b, level, offset, reach, lean, tilt, yaw, climb in plan:
         if ctx.detail == 0 and level > 0:
             continue
+        spots.append((side, level, (b + 0.5) * bay + offset))
         foot_z = floors[level]
         top_z = foot_z + niche.first_sill + 2 * niche.tier_height * reach
         length = (top_z - foot_z) / math.sin(math.radians(lean))
         y = (b + 0.5) * bay + offset
-        furniture.place_ladder(coll, f"ladder_{'LR'[side > 0]}{b:02d}_{level}", furniture.ladder_mesh(length, count + 3, ctx.detail), side, y,
-                               foot_z, top_z, face, lean_deg=lean, tilt_deg=tilt, yaw_deg=yaw)
+        name = f"{'LR'[side > 0]}{b:02d}_{level}"
+        obj, _ = furniture.place_ladder(coll, f"ladder_{name}", furniture.ladder_mesh(length, count + 3, ctx.detail),
+                                        side, y, foot_z, top_z, face, lean_deg=lean, tilt_deg=tilt, yaw_deg=yaw)
+        if climb is not None:
+            _climb_marker(coll, obj, name, climb, lean)
         count += 1
-    return count
+    return count, spots
+
+
+def _climb_marker(coll, ladder, name, rung, lean):
+    """An empty on a rung, for the figures team: a climber's feet stand at its origin, its +Z
+    runs up the ladder and its +X points into the wall. Parented to the ladder."""
+    z = D.kit.ladder.rung_spacing * (0.85 + rung)
+    marker = lib.add(f"climb_{name}", None, coll, loc=(0.0, 0.0, z))
+    marker.empty_display_type = "ARROWS"
+    marker.empty_display_size = 0.3
+    marker.parent = ladder
+    marker["rung"] = rung + 1
+    marker["lean_deg"] = lean
+    feet = ladder.location + ladder.rotation_euler.to_matrix() @ Vector((0.0, 0.0, z))
+    print(f"[props] climb position climb_{name}: feet at ({feet.x:.2f}, {feet.y:.2f}, {feet.z:.2f}) on rung "
+          f"{rung + 1}, ladder leaning {lean:.1f} deg")
