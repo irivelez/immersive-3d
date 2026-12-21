@@ -617,10 +617,14 @@ def furniture(ctx, coll, at, g, detail):
         b.block().cbox(rect[0], rect[1], ya + 0.003, yb - 0.003, g + 0.44 + 0.74, g + 1.6, rng.uniform(0.012, 0.04))
     b.block().loft(*rect, crown_profile(g + 1.6, 0.2))
     b.block().cbox(rect[0] - 0.1, rect[1] + 0.1, rect[2] - 0.1, rect[3] + 0.1, g + 2.2, g + 2.28, 0.01)
+    # the bolsters, their ends carved as volute rosettes: an eye, a channel and a ridge
+    el = -width / 2 - 0.1
+    left = [(0.001, el - 0.035), (0.07, el - 0.035), (0.09, el), (0.15, el), (0.17, el - 0.03), (0.23, el - 0.03),
+            (0.25, el), (0.3, el)]
+    right = [(r, -z) for r, z in reversed(left)]
     for sy in (-1, 1):
-        b.block().lathe([(0.001, -width / 2 - 0.1), (0.3, -width / 2 - 0.1), (0.33, -width / 2 + 0.12),
-                         (0.27, 0.0), (0.33, width / 2 - 0.12), (0.3, width / 2 + 0.1), (0.001, width / 2 + 0.1)],
-                        seg, centre=(ax_, ay + sy * (length / 2 - 0.34), g + 2.28 + 0.3), axis="x")
+        b.block().lathe(left + [(0.33, -width / 2 + 0.12), (0.27, 0.0), (0.33, width / 2 - 0.12)] + right,
+                        seg + 8, centre=(ax_, ay + sy * (length / 2 - 0.34), g + 2.28 + 0.3), axis="x")
 
     # a bronze tripod on a stepped base, beside the altar
     tx, ty = 15.5, -40.5
