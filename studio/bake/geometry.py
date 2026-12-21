@@ -47,36 +47,90 @@ def adapt(hall, focus, detail):
         layers.update()
 
 
-def clean(geometry):
-    """Repair zero-length edges without welding across faces or instances.
+def _fan(points):
+    """Find a stable triangulation for small, planar caps in the studio kit.
 
-    The final ring of a turned base can have zero radius. Each quad touching
-    it is really a triangle. Keeping the repeated pole creates a degenerate
-    triangle in glTF even though the source polygon has positive area.
-    Keep the normal of the surviving loop and the face's density and slot.
+    The tiny last circle on a volute needs radial spokes. A console profile
+    instead has a reflex corner, so find a visible vertex for its fan. Leave
+    other polygons to Blender when no well-conditioned fan exists.
+    """
+    n = len(points)
+    centre = tuple(sum(c) / n for c in zip(*points))
+    offsets = [tuple(x - m for x, m in zip(p, centre)) for p in points]
+    radius = max(abs(x) for p in offsets for x in p)
+
+    def area(axis):
+        a, b = (axis + 1) % 3, (axis + 2) % 3
+        return sum(offsets[j-1][a] * p[b] - p[a] * offsets[j-1][b] for j, p in enumerate(offsets))
+
+    axis = max(range(3), key=lambda i: abs(area(i)))
+    sign = 1 if area(axis) > 0 else -1
+    xy = [(p[(axis + 1) % 3], p[(axis + 2) % 3]) for p in offsets]
+
+    def turn(a, b, c):
+        return sign * ((b[0]-a[0]) * (c[1]-a[1]) - (c[0]-a[0]) * (b[1]-a[1]))
+
+    if radius < .001 and all(turn((0, 0), xy[j-1], xy[j]) > 0 for j in range(n)):
+        return centre, [(n, j-1 if j else n-1, j) for j in range(n)]
+    if min(turn(xy[j-2], xy[j-1], xy[j]) for j in range(n)) > radius**2 * 1e-5:
+        return None
+    # Require every oriented triangle to be inside the original contour.
+    # Maximise the smallest signed area to avoid nearly collinear ears.
+    best = None
+    score = radius**2 * 1e-5
+    for i in range(n):
+        fan = [(i, (i+j) % n, (i+j+1) % n) for j in range(1, n-1)]
+        quality = min(turn(xy[a], xy[b], xy[c]) for a, b, c in fan)
+        if quality > score:
+            score = quality
+            best = None, fan
+    return best
+
+
+def clean(geometry):
+    """Strip collapsed lathe edges and triangulate fragile caps.
+
+    Keep the normal of each surviving loop, with face density, material and
+    optional block tags repeated for every piece. Never weld by position.
     """
     vertices, faces, normals, weights, indices, slots, *attributes = geometry
-    offset = 0
-    repaired = []
+    if len(normals) != sum(map(len, faces)):
+        raise ValueError("Expected one normal per face corner")
+    result, loops, density, materials, tags = [], [], [], [], []
+    points = list(vertices)
+    offset = edges = caps = 0
     for i, face in enumerate(faces):
+        corners = normals[offset:offset+len(face)]
+        offset += len(face)
         if any(vertices[v] == vertices[face[j-1]] for j, v in enumerate(face)):
             keep = [j for j, v in enumerate(face) if vertices[v] != vertices[face[j-1]]]
             if len(keep) < 3:
                 raise ValueError(f"Collapsed source polygon {i}")
-            repaired.append((i, offset, keep))
-        offset += len(face)
-    if offset != len(normals):
-        raise ValueError("Expected one normal per face corner")
-    if not repaired:
+            face = tuple(face[j] for j in keep)
+            corners = [corners[j] for j in keep]
+            edges += 1
+        split = _fan([vertices[v] for v in face]) if 4 < len(face) <= 32 else None
+        if split:
+            centre, triangles = split
+            if centre is not None:
+                face = (*face, len(points))
+                points.append(centre)
+                corners = [*corners, corners[0]]  # planar cap
+            for triangle in triangles:
+                result.append(tuple(face[j] for j in triangle))
+                loops.extend(corners[j] for j in triangle)
+            count = len(triangles)
+            caps += 1
+        else:
+            result.append(face)
+            loops.extend(corners)
+            count = 1
+        density.extend([weights[i]] * count)
+        materials.extend([indices[i]] * count)
+        if attributes:
+            tags.extend([attributes[0][i]] * count)
+    if not edges and not caps:
         return geometry
-    result = list(faces)
-    loops = []
-    cursor = 0
-    for i, offset, keep in repaired:
-        result[i] = tuple(faces[i][j] for j in keep)
-        loops.extend(normals[cursor:offset])
-        loops.extend(normals[offset + j] for j in keep)
-        cursor = offset + len(faces[i])
-    loops.extend(normals[cursor:])
-    print(f"[bay] removed repeated corners on {len(repaired)} source polygons", flush=True)
-    return vertices, result, loops, weights, indices, slots, *attributes
+    print(f"[bay] repaired {edges} collapsed pole edges and triangulated {caps} caps", flush=True)
+    page = points, result, loops, density, materials, slots
+    return (*page, tags) if attributes else page

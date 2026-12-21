@@ -104,6 +104,7 @@ async function compare({ cycles, browser, width, height, title, boxes, reviewOnl
   }
   const a = await decode(cycles)
   const b = await decode(browser)
+  const review = compact(pixels.canvas)
   const diff = pixels.createImageData(width, height)
   const stats = window.measure(a.rgba, b.rgba, width, height, boxes, diff.data)
   pixels.putImageData(diff, 0, 0)
@@ -127,11 +128,14 @@ async function compare({ cycles, browser, width, height, title, boxes, reviewOnl
     strip.fillText(label, x, header - 18)
     strip.drawImage(image, x, header, w, h)
   })
-  for (let quality = 94; quality >= 30; quality -= 4) {
-    const preview = strip.canvas.toDataURL('image/jpeg', quality / 100)
-    if (atob(preview.split(',')[1]).length <= 295_000) return { stats, difference, preview }
+  function compact(canvas) {
+    for (let quality = 94; quality >= 18; quality -= 4) {
+      const result = canvas.toDataURL('image/jpeg', quality / 100)
+      if (atob(result.split(',')[1]).length <= 295_000) return result
+    }
+    throw new Error('Review JPEG exceeds the preview budget')
   }
-  throw new Error('Comparison JPEG exceeds the preview budget')
+  return { stats, difference, preview: compact(strip.canvas), review }
 }
 
 async function run(browser, base, pose) {
@@ -157,13 +161,13 @@ async function run(browser, base, pose) {
     await page.goto('about:blank')
     // Install the same pure measurement function exercised by the Node tests.
     await page.addScriptTag({ content: 'window.measure = ' + measure.toString() })
-    const { stats, difference, preview } = await page.evaluate(compare, {
+    const { stats, difference, preview, review } = await page.evaluate(compare, {
       cycles: 'data:image/jpeg;base64,' + reference.toString('base64'),
       browser: 'data:image/png;base64,' + frame.toString('base64'),
       title, boxes: pair ? regions[pose] : {}, reviewOnly, ...viewport,
     })
     const fromUrl = data => Buffer.from(data.split(',')[1], 'base64')
-    const files = { 'comparison.jpg': fromUrl(preview) }
+    const files = { 'comparison.jpg': fromUrl(preview), 'browser.jpg': fromUrl(review) }
     if (!reviewOnly) Object.assign(files, { 'browser.png': frame, 'difference.png': fromUrl(difference) })
     const prefix = pair ? pose + '-' : ''
     for (const [name, data] of Object.entries(files)) {

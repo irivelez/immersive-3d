@@ -29,12 +29,30 @@ class GeometryTest(unittest.TestCase):
         for detail in (0, 1):
             order = ionic(detail)
             loops = [None] * sum(map(len, order.f))
-            _, faces, normals, *_ = clean((order.v, order.f, loops, [1] * len(order.f), order.m, ["marble"]))
-            self.assertEqual(len(faces), len(order.f))
+            points, faces, normals, *_ = clean((order.v, order.f, loops, [1] * len(order.f), order.m, ["marble"]))
+            self.assertGreater(len(faces), len(order.f))
             self.assertEqual(len(normals), sum(map(len, faces)))
             for face in faces:
                 self.assertGreaterEqual(len(face), 3)
-                self.assertTrue(all(math.dist(order.v[a], order.v[face[j-1]]) > 0
+                self.assertTrue(all(math.dist(points[a], points[face[j-1]]) > 0
                                     for j, a in enumerate(face)))
-            self.assertEqual({p for f in faces for p in (order.v[v] for v in f)},
-                             {order.v[v] for f in order.f for v in f})
+            self.assertTrue({order.v[v] for f in order.f for v in f} <= {points[v] for f in faces for v in f})
+
+    def test_console_profile_has_no_collinear_ears_or_changed_tags(self):
+        points = [(0, 0, -1.2)] + [(.28 + 1.17 * t*t*(3-2*t), 0, -1.2 + 1.2*t)
+                                    for t in (i/10 for i in range(11))] + [(0, 0, 0)]
+        ring = tuple(range(len(points)))
+        for face in (ring, ring[::-1]):
+            mesh = (points, [face], [(0, -1, 0)] * len(face), [.5], [0], ["marble"], [(.25, 9)])
+            xyz, faces, loops, weights, indices, _, tags = clean(mesh)
+            self.assertEqual(len(faces), len(face)-2)
+            self.assertEqual(tags, [(.25, 9)] * len(faces))
+            self.assertEqual(weights, [.5] * len(faces))
+            self.assertEqual(indices, [0] * len(faces))
+            self.assertEqual(len(loops), 3 * len(faces))
+            for a, b, c in faces:
+                x, _, z = xyz[a]
+                u, _, v = xyz[b]
+                p, _, q = xyz[c]
+                area = (u-x)*(q-z) - (p-x)*(v-z)
+                self.assertGreater(area if face == ring else -area, .01)

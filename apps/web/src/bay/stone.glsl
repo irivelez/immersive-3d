@@ -11,10 +11,10 @@ uniform float mirrorFocal;
 // A tilted microfacet fans out the reflected ray vertically. At grazing
 // angles its horizontal footprint contracts with the view's normal component.
 // Use mips for the minor axis and integrate along the long axis in linear HDR.
-vec4 honed(float cosine) {
+vec4 honed(float cosine, float width) {
   vec2 uv = gl_FragCoord.xy / viewport;
   uv.y = 1. - uv.y;
-  float spread = roughness * roughness;
+  float spread = width * width;
   float radius = mirrorFocal * spread;
   float lod = log2(max(1., radius * (0.28 + 1.5 * cosine)));
   float scale = radius / float(textureSize(reflected, 0).y);
@@ -29,20 +29,20 @@ vec4 honed(float cosine) {
 }
 #endif
 
-vec3 stoneResponse(vec3 diffuse, vec3 p, vec3 ray, vec3 n) {
-  if (!reflectionEnabled) return diffuse;
+vec3 stoneResponse(vec3 energy, vec3 base, float width, float metal, vec3 p, vec3 ray, vec3 n) {
+  vec3 diffuse = energy * base * (1. - metal);
   float cosine = clamp(dot(n, -ray), 0., 1.);
-  // Split-sum GGX. All five blockout materials have IOR 1.5 and zero
-  // metalness. Reflect only the energy removed from the underlying diffuse.
-  vec2 dfg = texture(dfgLUT, vec2(roughness, cosine)).rg;
-  float fresnel = .04 * dfg.x + dfg.y;
+  // Conductor tint is the actual metal or patina colour sampled in Cycles.
+  // Dielectrics transmit the remaining energy into the diffuse layer.
+  vec2 dfg = texture(dfgLUT, vec2(width, cosine)).rg;
+  vec3 fresnel = mix(vec3(.04), base, metal) * dfg.x + dfg.y;
   vec3 uvw = (p - minimum) / (maximum - minimum) + halfCell * n;
-  vec3 glossy = incident(uvw, reflect(ray, n) * (1. - roughness * roughness), false);
+  vec3 glossy = incident(uvw, reflect(ray, n) * (1. - width * width), false);
   #ifdef PAVING
-    if (abs(p.z - planeHeight) < .02 && n.z > .99) {
-      vec4 sampleSum = honed(cosine);
+    if (reflectionEnabled && abs(p.z - planeHeight) < .02 && n.z > .99) {
+      vec4 sampleSum = honed(cosine, width);
       if (sampleSum.a > .001) glossy = sampleSum.rgb / sampleSum.a;
     }
   #endif
-  return mix(diffuse, glossy, fresnel);
+  return diffuse * (1. - (.04 * dfg.x + dfg.y)) + glossy * fresnel;
 }

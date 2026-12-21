@@ -79,6 +79,21 @@ def _oriented(width, height, polys):
     return width, height, polys
 
 
+def _align_strip(poly, bounds):
+    """Keep a sloping rail or a diagonal bronze bar thin in the atlas."""
+    x0, y0, x1, y1 = bounds
+    a, b = max(((x - poly[j-1][0], y - poly[j-1][1]) for j, (x, y) in enumerate(poly)),
+               key=lambda edge: edge[0]**2 + edge[1]**2)
+    if a and b:
+        length = sqrt(a*a + b*b)
+        flat = [((a*x + b*y) / length, (a*y - b*x) / length) for x, y in poly]
+        xs, ys = zip(*flat)
+        u0, v0, u1, v1 = min(xs), min(ys), max(xs), max(ys)
+        if (u1-u0) * (v1-v0) < .9 * (x1-x0) * (y1-y0):
+            return (u0, v0, u1, v1), flat
+    return bounds, poly
+
+
 def _rims(faces, neighbours, used):
     """Walk quad strips from a boundary, including a cap with independent vertices.
 
@@ -184,8 +199,16 @@ def _charts(vertices, faces, weights):
         # Bound quadratic overlap checks on very finely tessellated patches.
         while pending and len(accepted) < 256:
             i = pending.popleft()
-            if _dot(normal, normals[i]) < 0.82 or not 0.8 <= weights[i] / weights[seed] <= 1.25:
+            facing = _dot(normal, normals[i])
+            if facing < .45 or not 0.8 <= weights[i] / weights[seed] <= 1.25:
                 continue
+            if facing < .82:
+                # Millimetre slab chamfers should follow the receiving plane,
+                # not sample unrelated one-pixel strips beside every joint.
+                face = faces[i]
+                lengths = [dist(vertices[a], vertices[face[k-1]]) for k, a in enumerate(face)]
+                if len(face) != 4 or min(lengths) > min(.03, .1 * max(lengths)):
+                    continue
             poly = [(_dot(vertices[j], u), _dot(vertices[j], v)) for j in faces[i]]
             xs, ys = zip(*poly)
             bounds = min(xs), min(ys), max(xs), max(ys)
@@ -198,6 +221,9 @@ def _charts(vertices, faces, weights):
                     seen.add(j)
                     pending.append(j)
 
+        if len(accepted) == 1 and len(faces[seed]) == 4:
+            bounds, poly = accepted[seed]
+            accepted[seed] = _align_strip(poly, bounds)
         boxes = [bounds for bounds, _ in accepted.values()]
         x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
         x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
@@ -285,11 +311,14 @@ def unwrap(vertices, faces, weights, size, margin):
     loops = [None] * len(faces)
     area = 0.0
     for (width, height, polys), (x, y, w, h) in zip(charts, slots):
-        # Centre the subpixel rounding slack equally in both gutters.
-        x0, y0 = x + (w - width * low) / 2, y + (h - height * low) / 2
+        # One pixel is already reserved along each axis. Use it all on
+        # sub-pixel islands so tiny cap UVs survive glTF float precision.
+        sx, sy = max(low, 1 / width), max(low, 1 / height)
+        x0, y0 = x + (w - width * sx) / 2, y + (h - height * sy) / 2
         for i, poly in polys.items():
-            loops[i] = [((x0 + u * low) / size, (y0 + v * low) / size) for u, v in poly]
-            area += abs(sum(poly[j-1][0] * v - poly[j-1][1] * u for j, (u, v) in enumerate(poly))) / 2
+            loops[i] = [((x0 + u * sx) / size, (y0 + v * sy) / size) for u, v in poly]
+            area += abs(sum(poly[j-1][0] * v - poly[j-1][1] * u
+                            for j, (u, v) in enumerate(poly))) * sx * sy / 2
     return loops, dict(density=low, size=size, margin=margin, charts=len(charts),
-                       occupancy=area * (low / size) ** 2,
+                       occupancy=area / size ** 2,
                        packed=sum(w * h for _, _, w, h in slots) / size ** 2)

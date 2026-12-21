@@ -13,6 +13,8 @@ type XYZ = [number, number, number]
 export type Asset = { file: string, bytes: number, sha256: string }
 export interface Bake {
   schema: number
+  encoding?: 'AXT1'
+  finish?: import('./finish').Finish | null
   exposure: number
   sun: XYZ
   camera: { pos: XYZ, look_at: XYZ, focal: number }
@@ -37,23 +39,29 @@ async function data(asset: Asset) {
 
 export async function illumination(bake: Bake, airEnabled: boolean, reflection: Reflection) {
   const { assets, lut, solar, volume, haze } = bake
-  const [sky, table, shadow, probes] = await Promise.all([
+  const [sky, table, shadow, probes, densities] = await Promise.all([
     new EXRLoader().loadAsync('./bake/' + assets.sky.file),
     data(assets.lut), data(assets.visibility), data(assets.ambient),
+    assets.density ? data(assets.density) : null,
   ])
   const agx = new Data3DTexture(new Uint8Array(table), lut.size, lut.size, lut.size)
   const [nx, ny, nz] = volume.gridSize
   const ambient = new Data3DTexture(new Uint16Array(probes), nx, ny, nz * (volume.bands ?? 1))
   ambient.type = HalfFloatType
+  const hazeDensity = densities ? new Data3DTexture(new Uint16Array(densities), nx, ny, nz)
+    : new Data3DTexture(new Uint16Array([0x3c00]), 1, 1, 1)
+  hazeDensity.format = RedFormat
+  hazeDensity.type = HalfFloatType
   const shadowHeight = new DataTexture(new Uint16Array(shadow), ...volume.shadowSize, RedFormat, HalfFloatType)
   shadowHeight.needsUpdate = true
   sky.wrapS = RepeatWrapping
-  for (const map of [sky, ambient, agx]) {
+  for (const map of [sky, ambient, agx, hazeDensity]) {
     map.magFilter = map.minFilter = LinearFilter
     map.generateMipmaps = false
     map.needsUpdate = true
   }
   const shared = {
+    hazeDensity: { value: hazeDensity },
     halfCell: { value: [.5 / nx, .5 / ny, .5 / nz] },
     probeDepth: { value: volume.bands ? nz : 0 },
     ...reflection.uniforms,
@@ -102,7 +110,7 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
 
   function surface(name: string, colour: Color, roughness: number, floor: boolean, irradiance: { value: DataTexture }) {
     return new ShaderMaterial({
-      name, defines: floor ? { USE_UV1: 1, PAVING: 1 } : { USE_UV1: 1 },
+      name, defines: { USE_UV1: 1, ...(floor && { PAVING: 1 }), ...(bake.encoding && { SURFACE_MAP: 1 }) },
       uniforms: { ...shared, dfgLUT, albedo: { value: colour }, roughness: { value: roughness }, irradiance },
       vertexShader: `
         varying vec3 point;
@@ -127,14 +135,29 @@ export async function illumination(bake: Bake, airEnabled: boolean, reflection: 
           if (mirrored && point.y < planeHeight) discard;
           vec3 path = studio(point - cameraPosition);
           // DIFFUSE without Color is irradiance/pi, already including the sun.
-          vec3 lit = albedo * texture(irradiance, chart).rgb;
-          lit = stoneResponse(lit, studio(point), normalize(path), studio(normalize(outward)));
+          #ifdef SURFACE_MAP
+            vec2 uv = vec2(chart.x, chart.y * .5);
+            vec4 light = texture(irradiance, uv);
+            vec4 material = texture(irradiance, uv + vec2(0., .5));
+            vec3 energy = (exp2(light.rgb * 19.) - 1.) / 4096.;
+            vec3 base = material.rgb * material.rgb;
+            float metal = light.a;
+            float width = max(material.a, .04);
+          #else
+            vec3 energy = texture(irradiance, chart).rgb;
+            vec3 base = albedo;
+            float metal = 0.;
+            float width = roughness;
+          #endif
+          vec3 lit = stoneResponse(energy, base, width, metal, studio(point),
+                                   normalize(path), studio(normalize(outward)));
           vec3 radiance = aerial(lit, studio(cameraPosition), normalize(path), length(path));
           gl_FragColor = vec4(display(radiance), 1.);
         }`,
     })
   }
   const textureBytes = sky.image.data!.byteLength + table.byteLength + shadow.byteLength + probes.byteLength
-    + 16 * 16 * 4
-  return { environment, surface, textureBytes }
+    + (densities?.byteLength ?? 2) + 16 * 16 * 4
+  const display = { agx: shared.agx, exposure: shared.exposure, lutRange: shared.lutRange }
+  return { environment, surface, textureBytes, display }
 }

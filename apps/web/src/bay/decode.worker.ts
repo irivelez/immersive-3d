@@ -1,9 +1,16 @@
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
+import { unpackTile } from './tiles'
 
-// ZIP and half-float reconstruction for a large atlas can take longer than a
-// frame. Transfer the decoded buffer once and let the main thread upload it.
-self.onmessage = ({ data: encoded }: MessageEvent<ArrayBuffer>) => {
+// Keep the original EXR studies playable alongside the new material pages.
+async function decode(encoded: ArrayBuffer) {
+  if (new DataView(encoded).getUint32(0) === 0x41585431) return unpackTile(encoded)
   const { data, width, height } = new EXRLoader().parse(encoded)
   if (!(data instanceof Uint16Array)) throw new Error('Expected a half-float EXR')
-  self.postMessage({ data, width, height }, { transfer: [data.buffer] })
+  return { data, width, height }
+}
+
+self.onmessage = ({ data: encoded }: MessageEvent<ArrayBuffer>) => {
+  decode(encoded).then(result => {
+    self.postMessage(result, { transfer: [result.data.buffer] })
+  }).catch(error => self.postMessage({ error: String(error) }))
 }

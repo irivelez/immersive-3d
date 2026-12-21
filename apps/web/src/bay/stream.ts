@@ -1,4 +1,4 @@
-import { DataTexture, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat } from 'three'
+import { DataTexture, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat, UnsignedByteType } from 'three'
 import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
 import type { Asset } from './lighting'
 
@@ -42,8 +42,10 @@ export async function decode(asset: Asset) {
   try {
     return await new Promise<DataTexture>((resolve, reject) => {
       worker.onerror = event => reject(new Error(event.message || 'Lightmap decoder failed'))
-      worker.onmessage = ({ data: { data, width, height } }) => {
-        const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType)
+      worker.onmessage = ({ data: { data, width, height, error } }) => {
+        if (error) return reject(new Error(error))
+        const type = data instanceof Uint8Array ? UnsignedByteType : HalfFloatType
+        const texture = new DataTexture(data, width, height, RGBAFormat, type)
         texture.colorSpace = LinearSRGBColorSpace
         texture.minFilter = texture.magFilter = LinearFilter
         texture.needsUpdate = true
@@ -67,7 +69,7 @@ export function stream(assets: Record<string, Asset>, pages: Resident[], redraw:
   let busy = false
   let desired = new Set<Resident>()
   // The base set stays resident. Only the optional promotions are capped.
-  // Decoded RGBA16F requires eight bytes per texel regardless of EXR size.
+  // RGBA16F and the paired RGBA8 layers both cost eight bytes per texel.
   function select(y: number) {
     let remaining = (mobile ? 32 : 96) * 1024 * 1024
     const selected = new Set<Resident>()

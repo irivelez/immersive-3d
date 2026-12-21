@@ -4,6 +4,7 @@ import {
 } from 'three'
 import dimensions from '../../../../studio/dimensions.json' with { type: 'json' }
 import { mirrorProjection } from './camera'
+import type { finishPass } from './finish'
 
 // One honed plane spans the hall. A mirror camera preserves parallax at every
 // bay and sees columns and the far window even when they leave the main frame.
@@ -23,12 +24,13 @@ export function reflectionPass(renderer: WebGLRenderer, enabled: boolean) {
   const screen = new Vector2()
   const uniforms = {
     floorMin: { value: [-width, 0] }, floorMax: { value: [width, hall.length] },
-    mirrored: { value: false }, planeHeight: { value: level },
+    mirrored: { value: false }, linearOutput: { value: false }, planeHeight: { value: level },
     reflectionEnabled: { value: !!target }, reflected: { value: target?.texture ?? null },
     viewport: { value: screen }, mirrorFocal: { value: 0 },
   }
-  function render(scene: Scene, camera: PerspectiveCamera) {
+  function render(scene: Scene, camera: PerspectiveCamera, finish: ReturnType<typeof finishPass>) {
     renderer.info.reset()
+    uniforms.linearOutput.value = !!finish
     if (target && floors.length) {
       renderer.getDrawingBufferSize(screen)
       target.setSize(Math.ceil(screen.x / 3), Math.ceil(screen.y / 3))
@@ -46,7 +48,8 @@ export function reflectionPass(renderer: WebGLRenderer, enabled: boolean) {
       for (const mesh of floors) mesh.visible = true
       uniforms.mirrored.value = false
     }
-    renderer.render(scene, camera)
+    if (finish) finish.render(scene, camera)
+    else renderer.render(scene, camera)
   }
   renderer.info.autoReset = false
   return {

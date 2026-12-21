@@ -95,3 +95,35 @@ class AtlasTest(unittest.TestCase):
             unwrap(vertices, [(0, 1, 2)], [1], 8, 4)
         with self.assertRaisesRegex(ValueError, "positive"):
             unwrap(vertices, [(0, 1, 2)], [0], 128, 2)
+
+    def test_open_fluted_belt_and_detached_caps(self):
+        vertices, faces = drum()
+        for index in (0, -1):
+            copy = [vertices[i] for i in faces[index]]
+            faces[index] = tuple(range(len(vertices), len(vertices) + len(copy)))
+            vertices.extend(copy)
+        uv, stats = unwrap(vertices, faces, [1] * len(faces), 512, 2)
+        self.assertEqual(stats["charts"], 3)
+        self.assertTrue(all(signed_area(poly) > 0 for poly in uv))
+
+    def test_chamfered_paving_is_a_single_receiver(self):
+        vertices = [(x, y, z) for inset, z in [(0, -.004), (.004, 0)]
+                    for x, y in [(inset, inset), (1-inset, inset), (1-inset, 1-inset), (inset, 1-inset)]]
+        faces = [(4, 5, 6, 7)] + [(i, (i+1) % 4, (i+1) % 4 + 4, i+4) for i in range(4)]
+        uv, stats = unwrap(vertices, faces, [1] * 5, 256, 2)
+        self.assertEqual(stats["charts"], 1)
+        self.assertTrue(all(signed_area(poly) > 0 for poly in uv))
+        self.assertAlmostEqual(sum(map(signed_area, uv)), stats["occupancy"])
+
+    def test_diagonal_bars_fit_without_wasting_the_bounding_square(self):
+        vertices = [(0, 0, 0), (1, 1, 0), (.98, 1.02, 0), (-.02, .02, 0)]
+        uv, stats = unwrap(vertices, [(0, 1, 2, 3)], [1], 512, 2)
+        self.assertGreater(signed_area(uv[0]), .018)
+        self.assertLess(stats["packed"], .03)
+
+    def test_subpixel_cap_uses_at_least_one_pixel_within_its_gutter(self):
+        vertices = [(0, 0, 0), (32, 0, 0), (32, 32, 0), (0, 32, 0),
+                    (0, 0, 1), (.0001, 0, 1), (.0001, .0001, 1), (0, .0001, 1)]
+        uv, stats = unwrap(vertices, [(0, 1, 2, 3), (4, 5, 6, 7)], [1, 1], 256, 2)
+        self.assertAlmostEqual(signed_area(uv[1]) * 256**2, 1)
+        self.assertAlmostEqual(stats["occupancy"], sum(map(signed_area, uv)))

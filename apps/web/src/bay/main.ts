@@ -4,6 +4,7 @@ import {
 import shots from '../../../../studio/shots/shots.json' with { type: 'json' }
 import mid from '../../../../studio/bake/mid.json' with { type: 'json' }
 import { frame, type Lens } from './camera'
+import { finishPass } from './finish'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { illumination, type Bake } from './lighting'
@@ -43,7 +44,7 @@ async function start() {
   const tier = params.get('tier') ?? (capture ? 'full' : 'auto')
   const mobile = matchMedia('(pointer:coarse)').matches
   let loadedBytes = [bake.assets.lut, bake.assets.ambient, bake.assets.visibility, bake.assets.sky]
-    .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength)
+    .reduce((sum, asset) => sum + asset.bytes, manifest.byteLength + (bake.assets.density?.bytes ?? 0))
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const [models, lighting] = await Promise.all([
     loadPages(pages, mobile, async page => {
@@ -57,6 +58,7 @@ async function start() {
     }),
     illumination(bake, params.get('air') !== '0', reflection),
   ])
+  const finish = finishPass(renderer, params.get('finish') === '0' ? null : bake.finish, lighting.display)
   scene.add(lighting.environment)
   let geometryBytes = 0
   const buffers = new Set()
@@ -67,7 +69,7 @@ async function start() {
         throw new Error('Expected PBR factors and TEXCOORD_1 for every architectural surface.')
       }
       const original = mesh.material
-      const floor = original.name === 'AX_paving_marble'
+      const floor = original.name === 'AX_paving_marble' || original.name === 'AX_basalt_black'
       if (floor) reflection.floors.push(mesh)
       mesh.material = lighting.surface(original.name, original.color, original.roughness, floor, model.uniform)
       original.dispose()
@@ -83,12 +85,13 @@ async function start() {
   }
   const residents: Resident[] = models
   function draw() {
-    reflection.render(scene, camera)
+    reflection.render(scene, camera, finish)
     const detailed = residents.filter(item => item.uniform.value !== item.coarse)
     const lightBytes = residents.reduce((sum, item) => sum + item.coarse.image.data!.byteLength +
       (item.uniform.value === item.coarse ? 0 : item.uniform.value.image.data!.byteLength), 0)
     window.__bay = {
-      camera: lens, exposure: bake.exposure, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      camera: lens, exposure: bake.exposure, finishBytes: finish?.bytes ?? 0,
+      calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       reflectionBytes: reflection.bytes, geometryBytes, lightBytes, textureBytes: lighting.textureBytes + lightBytes,
       firstFrameAssetBytes: loadedBytes, tier, pages: pages.length, position: camera.position.toArray(),
       residentAssetBytes: detailed.reduce((sum, item) => sum + bake.assets[item.page.light]!.bytes, loadedBytes),

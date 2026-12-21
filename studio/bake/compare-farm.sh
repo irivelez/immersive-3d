@@ -3,11 +3,16 @@
 # bash studio/bake/compare-farm.sh /path/to/bake /path/to/S5_reveal.jpg ['?query']
 # bash studio/bake/compare-farm.sh /path/to/bake /path/to/views-directory ['?query']
 # Set BAY_REVIEW_ONLY=1 to keep only the JPEGs and metrics in OUT.
+# Set BAY_VERIFY=1 to write verification.json and report failure after capturing.
 # bash studio/bake/compare-farm.sh --check  # run the complete workspace suite
 # The farm owns OUT. Keep the install disposable and never modify system packages.
 set -euo pipefail
 if [[ "${1:-}" == --check ]]; then
   [[ $# == 1 ]] || { echo '--check takes no other arguments' >&2; exit 2; }
+  if [[ -n "${BAY_ASSETS:-}" ]]; then
+    BAY_ASSETS="$(realpath "$BAY_ASSETS")"
+    export BAY_ASSETS
+  fi
 else
   BAY_ASSETS="$(realpath "${1:?pass the baked asset directory}")"
   export BAY_ASSETS
@@ -56,7 +61,7 @@ mkdir -p "$temp/project/studio/bake"
 cp -R apps package.json package-lock.json tsconfig.json "$temp/project/"
 cp studio/dimensions.json "$temp/project/studio/"
 cp -R studio/shots "$temp/project/studio/"
-cp studio/bake/compare*.mjs studio/bake/mid.json "$temp/project/studio/bake/"
+cp studio/bake/compare*.mjs studio/bake/verify.mjs studio/bake/mid.json "$temp/project/studio/bake/"
 if [[ "$1" == --check ]]; then
   cp -R tests scripts docs playwright.config.ts "$temp/project/"
 fi
@@ -65,6 +70,12 @@ export npm_config_cache="$cache/npm"
 npm ci --no-audit --no-fund --ignore-scripts
 export FONTCONFIG_PATH="$temp" FONTCONFIG_FILE="$temp/fonts.conf"
 export LD_LIBRARY_PATH="$temp/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+verified=0
+if [[ "${BAY_VERIFY:-0}" == 1 ]]; then
+  node studio/bake/verify.mjs "${BAY_ASSETS:?requires a baked asset directory}" \
+    > "${OUT:?requires a farm job}/verification.json" || verified=$?
+  if ((verified)); then echo "Verification failed, continuing diagnostics." >&2; fi
+fi
 if [[ "$1" == --check ]]; then
   # Resolve the shell path from this checkout's Playwright revision. Only the
   # temporary registry uses the portable Chromium binary, never the host cache.
@@ -79,3 +90,4 @@ if [[ "$1" == --check ]]; then
 else
   node studio/bake/compare.mjs "auto${3:-}" "$reference" "$output"
 fi
+exit "$verified"

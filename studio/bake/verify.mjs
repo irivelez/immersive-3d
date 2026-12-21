@@ -11,6 +11,7 @@ import { Box3, DataUtils, LoadingManager, Vector3 } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { unpackTile } from '../../apps/web/src/bay/tiles.ts'
 import dimensions from '../dimensions.json' with { type: 'json' }
 
 const { hall } = dimensions
@@ -30,7 +31,23 @@ function halfFloatPeak(data, stride) {
   return DataUtils.fromHalfFloat(peak)
 }
 
-function verifyTexture(key, buffer, bake, atlas) {
+async function verifyTexture(key, buffer, bake, atlas) {
+  if ((key === 'light' || key === 'preview') && bake.encoding === 'AXT1') {
+    const { data, width, height } = await unpackTile(buffer)
+    requireValid(key === 'light' ? width === atlas.size : width < atlas.size &&
+      atlas.size % width === 0 && atlas.size / width <= atlas.margin, 'Bad material map dimensions or padding')
+    const n = width * width * 4
+    let peak = 0, colour = 0, gloss = 0, metal = 0
+    for (let i = 0; i < n; i += 4) {
+      peak = Math.max(peak, data[i], data[i + 1], data[i + 2])
+      metal = Math.max(metal, data[i + 3])
+      colour = Math.max(colour, data[n + i], data[n + i + 1], data[n + i + 2])
+      gloss = Math.max(gloss, data[n + i + 3])
+    }
+    requireValid(peak > 0 && colour > 0 && gloss > 0, 'Missing light, colour or roughness')
+    return { width, height, peak: (2 ** (19 * peak / 255) - 1) / 4096,
+      maxColour: (colour / 255) ** 2, maxRoughness: gloss / 255, maxMetallic: metal / 255, bytes: data.byteLength }
+  }
   if (key === 'light' || key === 'preview' || key === 'sky') {
     const { width, height, data } = new EXRLoader().parse(buffer)
     requireValid(data instanceof Uint16Array && data.length === width * height * 4, `${key}: expected RGBA16F`)
@@ -46,14 +63,14 @@ function verifyTexture(key, buffer, bake, atlas) {
   const bytes = buffer.byteLength
   if (key === 'lut') {
     requireValid(bytes === 4 * bake.lut.size ** 3, 'Incorrect RGBA8 LUT size')
-  } else if (key === 'ambient' || key === 'visibility') {
+  } else if (key === 'ambient' || key === 'visibility' || key === 'density') {
     const ambient = key === 'ambient'
-    const size = ambient ? bake.volume.gridSize : bake.volume.shadowSize
+    const size = ambient || key === 'density' ? bake.volume.gridSize : bake.volume.shadowSize
     const stride = ambient ? 4 : 1
     const bands = ambient ? bake.volume.bands ?? 1 : 1
     requireValid(bytes === size.reduce((a, b) => a * b) * stride * 2 * bands, `${key}: grid size mismatch`)
     const peak = halfFloatPeak(new Uint16Array(buffer), stride)
-    if (ambient) requireValid(peak > 0, 'Black ambient field')
+    if (ambient || key === 'density') requireValid(peak > 0, 'Empty probe field')
   } else {
     warnings.push(`${key}: verified hash only, omitted from texture budget`)
     return { bytes: 0 }
@@ -171,6 +188,14 @@ async function verify(dir) {
   requireValid(bake.schema === 1 && bake.assets, 'Unknown or incomplete bay manifest')
   const pages = bake.pages ?? [{ mesh: 'mesh', light: 'light', atlas: bake.atlas, geometry: bake.geometry }]
   requireValid(Array.isArray(pages) && pages.length, 'No lightmap pages')
+  if (bake.encoding) {
+    requireValid(bake.encoding === 'AXT1' && bake.assets.density, 'Bad surface encoding or missing haze')
+    requireValid(bake.clearHeight === hall.ceiling.clear_height, 'Bake and hall dimensions differ')
+    for (const material of ['marble_white', 'paving_marble', 'limestone_ashlar', 'cedar']) {
+      const scan = bake.scans?.[material]
+      requireValid(scan?.source && scan.license === 'CC0-1.0' && scan.id, 'Missing scan attribution for ' + material)
+    }
+  }
   const roles = new Map()
   let cursor = 0
   for (const page of pages) {
@@ -207,7 +232,7 @@ async function verify(dir) {
     if (ref?.role === 'mesh') {
       meshes.set(key, await verifyGeometry(data, ref.page.geometry, floor, asset.file))
     } else {
-      textures[key] = verifyTexture(ref?.role ?? key, data, bake, ref?.page.atlas)
+      textures[key] = await verifyTexture(ref?.role ?? key, data, bake, ref?.page.atlas)
       if (!ref) {
         sharedDownloadBytes += bytes.byteLength
         sharedTextureBytes += textures[key].bytes
