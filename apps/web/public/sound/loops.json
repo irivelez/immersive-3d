@@ -1,0 +1,35 @@
+{
+ "_doc": "Seamless location beds, Ogg Opus, 48 kHz stereo. Our own synthesis (studio/sound), CC0. Play with AudioBufferSourceNode.loop = true; set loopStart and loopEnd (seconds) to guard against decoders that keep encoder padding.",
+ "loops": {
+  "harbour": {
+   "file": "harbour.ogg",
+   "samples": 1920000,
+   "sample_rate": 48000,
+   "seconds": 40.0,
+   "loopStart": 0.0,
+   "loopEnd": 40.0,
+   "loudness_lufs": -26.0,
+   "bytes": 217674
+  },
+  "walk": {
+   "file": "walk.ogg",
+   "samples": 1920000,
+   "sample_rate": 48000,
+   "seconds": 40.0,
+   "loopStart": 0.0,
+   "loopEnd": 40.0,
+   "loudness_lufs": -32.0,
+   "bytes": 172095
+  },
+  "hall": {
+   "file": "hall.ogg",
+   "samples": 2880000,
+   "sample_rate": 48000,
+   "seconds": 60.0,
+   "loopStart": 0.0,
+   "loopEnd": 60.0,
+   "loudness_lufs": -38.0,
+   "bytes": 258306
+  }
+ }
+}

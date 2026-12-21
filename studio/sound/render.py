@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Render the location sound: stems, the arrival film's mix and the browser loops.
+
+    python3 studio/sound/render.py stems            # .scratch/sound/stems/*.wav
+    python3 studio/sound/render.py film [timeline]  # .scratch/film/sound/arrival-mix.{wav,m4a}
+    python3 studio/sound/render.py loops            # apps/web/public/sound/*.ogg + loops.json
+    python3 studio/sound/render.py all
+
+The timeline is read from origin/studio/film:studio/film/timeline.json, a path, or, failing
+both, the fallback of 8, 8, 7, 12 and 5 s. Needs numpy, scipy and ffmpeg (libopus, aac_at or aac).
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from dsp import SR, db, fade, filt  # noqa: E402
+import scenes  # noqa: E402
+
+REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
+
+
+def main_checkout():
+    """The shared .scratch lives in the main checkout, also when this runs from a worktree."""
+    try:
+        common = subprocess.run(['git', '-C', REPO, 'rev-parse', '--git-common-dir'], capture_output=True, text=True,
+                                check=True).stdout.strip()
+        return os.path.dirname(os.path.abspath(os.path.join(REPO, common)))
+    except Exception:
+        return REPO
+
+
+SCRATCH = os.path.join(main_checkout(), '.scratch')
+FALLBACK = [('sea', 'harbour', 8.0, 'cut'), ('walk', 'walk', 8.0, 'cut'), ('steps', 'threshold', 7.0, 'hidden'),
+            ('hall', 'hall reveal', 12.0, 'cut'), ('up', 'hall', 5.0, 'end')]
+
+
+def write24(path, x):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    x = np.clip(np.asarray(x, dtype=float), -1.0, 1.0 - 1 / 8388608)
+    i = np.ascontiguousarray(np.round(x.T * 8388607).astype('<i4'))
+    data = i.view(np.uint8).reshape(-1, 4)[:, :3].tobytes()
+    ch = x.shape[0]
+    hdr = b'RIFF' + (36 + len(data)).to_bytes(4, 'little') + b'WAVEfmt ' + (16).to_bytes(4, 'little')
+    hdr += (1).to_bytes(2, 'little') + ch.to_bytes(2, 'little') + SR.to_bytes(4, 'little')
+    hdr += (SR * ch * 3).to_bytes(4, 'little') + (ch * 3).to_bytes(2, 'little') + (24).to_bytes(2, 'little')
+    hdr += b'data' + len(data).to_bytes(4, 'little')
+    with open(path, 'wb') as f:
+        f.write(hdr + data)
+
+
+def ffmpeg(*args):
+    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *args], check=True)
+
+
+def decode(path):
+    raw = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', path, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype='<f4').reshape(-1, 2).T.astype(float)
+
+
+def peak_db(x):
+    return 20 * np.log10(np.max(np.abs(x)) + 1e-12)
+
+
+def report(name, x):
+    print(f'{name:28s} {x.shape[1] / SR:6.2f} s  {scenes.loudness(x):6.1f} LUFS  peak {peak_db(x):6.1f} dBFS', flush=True)
+
+
+# ---------------------------------------------------------------------------------------
+
+def stems():
+    out = os.path.join(SCRATCH, 'sound', 'stems')
+    irs = scenes.irs()
+    jobs = [('harbour', lambda: scenes.harbour(40.0, at='quay').render(irs), -24),
+            ('walk', lambda: scenes.walk(40.0).render(irs), -27),
+            ('threshold', lambda: scenes.arrival_interior(16.0, door=7.0, ramp=(6.5, 8.0), steps_end=12.0).render(irs), -30),
+            ('hall', lambda: scenes.hall(60.0).render(irs), -38)]
+    for name, fn, target in jobs:
+        x = scenes.at_loudness(fn(), target)
+        x = fade(x, 0.5, 1.0)
+        write24(os.path.join(out, f'{name}.wav'), x)
+        report(f'stem {name}', x)
+
+
+def timeline(arg=None):
+    text = None
+    if arg and os.path.exists(arg):
+        text = open(arg).read()
+    else:
+        try:
+            subprocess.run(['git', '-C', REPO, 'fetch', '-q', 'origin', 'studio/film'], capture_output=True, timeout=30)
+            text = subprocess.run(['git', '-C', REPO, 'show', 'origin/studio/film:studio/film/timeline.json'],
+                                  capture_output=True, text=True, check=True).stdout
+        except Exception:
+            local = os.path.join(SCRATCH, 'film', 'timeline.json')
+            text = open(local).read() if os.path.exists(local) else None
+    if text is None:
+        t, segs = 0.0, []
+        for name, sound, d, cut in FALLBACK:
+            segs.append(dict(name=name, sound=sound, start=t, end=t + d, out=dict(type=cut)))
+            t += d
+        return dict(version='fallback', duration=t, segments=segs, fade_in=dict(end=1.0), fade_out=dict(start=t - 1, end=t))
+    return json.loads(text)
+
+
+def film(arg=None):
+    tl = timeline(arg)
+    dur = float(tl['duration'])
+    segs = tl['segments']
+    irs = scenes.irs()
+    n = int(round(dur * SR))
+    mix = np.zeros((2, n))
+    print(f'timeline version {tl.get("version")}: ' + ', '.join(f'{s["name"]} {s["start"]}-{s["end"]} ({s.get("sound")})' for s in segs))
+
+    def place(x, start, end, xf_in, xf_out, pre=0.0):
+        """Lay x (which begins at start - pre) into the mix from start to end with short fades."""
+        i0, i1 = int(round(start * SR)), int(round(end * SR))
+        a = int(round(pre * SR))
+        seg = x[:, a:a + (i1 - i0)].copy()
+        seg = fade(seg, xf_in, 0)
+        if xf_out:
+            # Let the cut fall at `end`, with a short overlap into the next shot.
+            tail = x[:, a + (i1 - i0):a + (i1 - i0) + int(xf_out * SR)]
+            tail = fade(tail, 0, xf_out)
+            seg = np.concatenate([seg, tail], axis=1)
+        j1 = min(n, i0 + seg.shape[1])
+        mix[:, i0:j1] += seg[:, :j1 - i0]
+
+    i = 0
+    while i < len(segs):
+        s = segs[i]
+        sound = (s.get('sound') or '').lower()
+        start, end = float(s['start']), float(s['end'])
+        if 'harbour' in sound:
+            x = scenes.at_loudness(scenes.harbour(end - start + 1.0, seed=11, at='ship', composed=True).render(irs), -23)
+            place(x, start, end, 0.0, 0.03)
+            report(f'film {s["name"]} harbour', x)
+            i += 1
+        elif 'walk' in sound:
+            pre = 2.0
+            x = scenes.at_loudness(scenes.walk(end - start + pre + 1.0, seed=12).render(irs), -27)
+            place(x, start, end, 0.03, 0.03, pre)
+            report(f'film {s["name"]} walk', x)
+            i += 1
+        elif 'threshold' in sound:
+            # The threshold and every hall segment after it are one continuous move.
+            door = float(s['out']['at']) if s.get('out', {}).get('type') == 'hidden' else end
+            stop = dur
+            for k in range(i + 1, len(segs)):
+                if 'hall' not in (segs[k].get('sound') or '').lower():
+                    stop = float(segs[k]['start'])
+                    break
+            span = stop - start
+            x = scenes.arrival_interior(span + 0.5, seed=13, door=door - start, ramp=(door - start - 0.5, door - start + 1.0),
+                                        steps_end=min(span, door - start + 6.0)).render(irs)
+            life = scenes.Mix(span + 0.5)
+            scenes.hall_life(life, np.random.default_rng(14), door - start + 0.8, span + 0.5,
+                             dove_at=(float(segs[-1]['start']) - start + 1.0) if 'hall' in (segs[-1].get('sound') or '') and
+                             float(segs[-1]['start']) > door + 2 else None)
+            x = x + life.render(irs)
+            gain = -27 - scenes.loudness(x[:, :int((door - start) * SR)])
+            x = x * db(gain)
+            place(x, start, stop, 0.03, 0.0)
+            report(f'film {s["name"]}+hall interior', x)
+            while i < len(segs) and float(segs[i]['start']) < stop:
+                i += 1
+        else:
+            x = scenes.at_loudness(scenes.hall(end - start + 1.0, seed=15).render(irs), -36)
+            place(x, start, end, 0.03, 0.0)
+            i += 1
+    fi = float(tl.get('fade_in', {}).get('end', 1.0))
+    fo0, fo1 = float(tl.get('fade_out', {}).get('start', dur - 1)), float(tl.get('fade_out', {}).get('end', dur))
+    t = np.arange(n) / SR
+    g = np.clip(t / max(fi * 1.2, 1e-3), 0, 1) ** 2
+    g *= np.where(t > fo0 - 0.3, np.cos(np.clip((t - fo0 + 0.3) / (fo1 - fo0 + 0.3), 0, 1) * np.pi / 2) ** 2, 1)
+    mix *= g
+    pk = peak_db(mix)
+    if pk > -3.0:
+        mix *= db(-3.0 - pk)
+    out = os.path.join(SCRATCH, 'film', 'sound')
+    wav = os.path.join(out, 'arrival-mix.wav')
+    write24(wav, mix)
+    m4a = os.path.join(out, 'arrival-mix.m4a')
+    try:
+        ffmpeg('-i', wav, '-c:a', 'aac_at', '-b:a', '256k', m4a)
+    except subprocess.CalledProcessError:
+        ffmpeg('-i', wav, '-c:a', 'aac', '-b:a', '256k', m4a)
+    report('film mix', mix)
+    with open(os.path.join(out, 'arrival-mix.json'), 'w') as f:
+        json.dump(dict(timeline_version=tl.get('version'), duration=dur, samples=n, sample_rate=SR,
+                       loudness_lufs=round(scenes.loudness(mix), 1), peak_dbfs=round(pk, 1),
+                       segments=[(s['name'], s['start'], s['end'], s.get('sound')) for s in segs]), f, indent=1)
+    print(wav)
+    print(m4a)
+
+
+def loops():
+    """Seamless beds for the browser. Each is rendered periodic (events and reverb tails wrap
+    round), so the last sample runs into the first; Ogg Opus at 48 kHz."""
+    irs = scenes.irs()
+    dest = os.path.join(REPO, 'apps', 'web', 'public', 'sound')
+    os.makedirs(dest, exist_ok=True)
+    jobs = [('harbour', lambda: scenes.harbour(40.0, seed=21, periodic=True, at='quay').render(irs), -26, '48k'),
+            ('walk', lambda: scenes.walk(40.0, seed=22, periodic=True, steps=False).render(irs), -32, '40k'),
+            ('hall', lambda: scenes.hall(60.0, seed=24, periodic=True).render(irs), -38, '40k')]
+    meta = {}
+    total = 0
+    for name, fn, target, rate in jobs:
+        x = scenes.at_loudness(fn(), target)
+        pk = peak_db(x)
+        if pk > -1.5:
+            x *= db(-1.5 - pk)
+        tmp = os.path.join(SCRATCH, 'sound', 'loops', f'{name}.wav')
+        write24(tmp, x)
+        ogg = os.path.join(dest, f'{name}.ogg')
+        ffmpeg('-i', tmp, '-c:a', 'libopus', '-b:a', rate, '-vbr', 'on', '-application', 'audio', '-map_metadata', '-1', ogg)
+        y = decode(ogg)
+        size = os.path.getsize(ogg)
+        total += size
+        seam = np.max(np.abs(y[:, 0] - y[:, -1]))
+        step_q = np.percentile(np.abs(np.diff(y, axis=1)), 99)
+        meta[name] = dict(file=f'{name}.ogg', samples=x.shape[1], sample_rate=SR, seconds=x.shape[1] / SR,
+                          loopStart=0.0, loopEnd=x.shape[1] / SR, loudness_lufs=round(scenes.loudness(x), 1), bytes=size)
+        print(f'loop {name:10s} {x.shape[1] / SR:5.1f} s  decoded {y.shape[1]} of {x.shape[1]} samples  '
+              f'seam jump {seam:.4f} vs 99th pct step {step_q:.4f}  {size / 1024:.0f} kB  {scenes.loudness(x):.1f} LUFS', flush=True)
+    with open(os.path.join(dest, 'loops.json'), 'w') as f:
+        json.dump(dict(_doc='Seamless location beds, Ogg Opus, 48 kHz stereo. Our own synthesis (studio/sound), CC0. '
+                            'Play with AudioBufferSourceNode.loop = true; set loopStart and loopEnd (seconds) to guard '
+                            'against decoders that keep encoder padding.', loops=meta), f, indent=1)
+    print(f'loops total {total / 1024:.0f} kB')
+
+
+if __name__ == '__main__':
+    cmd = sys.argv[1] if len(sys.argv) > 1 else 'all'
+    if cmd in ('stems', 'all'):
+        stems()
+    if cmd in ('film', 'all'):
+        film(sys.argv[2] if cmd == 'film' and len(sys.argv) > 2 else None)
+    if cmd in ('loops', 'all'):
+        loops()
