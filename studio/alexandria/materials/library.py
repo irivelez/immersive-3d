@@ -34,6 +34,7 @@ DEFAULTS = dict(
     blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
     normal=0.5, grain_small=2.8, clusters=0.0, soften=0.0, soft_edge=0.0, dull=0.0, vast=0.0, batches=0.0, aisle_dark=0.0, veins=0.0, grime_tint=None, tooling=0.0,
     blockrough=0.05, broad=0.0, grain_dir=None, handrub=None, path_rough=0.22, facets=0.16, floor_reach=0.7,
+    pits=0.0,
 )
 
 RECIPES = {
@@ -69,10 +70,13 @@ RECIPES = {
                           grime=0.3, grime_dist=0.2, dust=0.5, dust_where="edges", polish=0.9, macro=0.06,
                           bevel=None, blockvar=0.08, blockhue=0.04, joint_dark=0.5, jitter=0.0015, odd=0.1,
                           stains=0.1, normal=0.0, vast=0.12, batches=0.06, aisle_dark=0.1, blockrough=0.06),
-    "paving_limestone": dict(target=(0.36, 0.31, 0.24), rough=0.8, asset="rock_boulder_dry", contrast=0.6,
-                             relief=0.003, joints="paving", breakup=True, grime=0.3, dust=0.3,
-                             macro=0.08, bevel=None, normal=0.25, vast=0.1, batches=0.05, blockvar=0.05,
-                             blockhue=0.01),
+    # approach paving: Alexandria's local stone, a fairly uniform cream oolitic limestone. Isotropic
+    # mottling and fine pores, stone to stone tone, polish where feet pass, a little dust. Procedural:
+    # the boulder scan's streaks ran along each long stone and read as wooden decking in S3.
+    "paving_limestone": dict(target=(0.36, 0.31, 0.24), rough=0.8, rough_var=0.08, grain=2.6, grain_amp=0.16,
+                             relief=0.0005, joints="paving", grime=0.3, dust=0.3, macro=0.08, bevel=None,
+                             normal=0.0, vast=0.1, batches=0.05, blockvar=0.05, blockhue=0.01, pits=1.0,
+                             polish=0.5, path_rough=0.58),
     # The red dado and plinths: a dark, fine-grained red stone like Egyptian porphyry, a deep
     # purple-red ground (albedo about 0.05) with a few small pinkish feldspar crystals of 2-8 mm, so that
     # from a few metres it reads as one dark red stone, not a speckled counter top. Polished,
@@ -396,6 +400,12 @@ def layered(g, spec):
         stain = g.smooth(0.55, 0.78, g.noise(g.world(), 0.45, detail=4.0))
         factor = g.mul(factor, g.madd(stain, -spec["stains"], 1.0))
     colour = g.vscale(colour, factor)
+    if spec["pits"]:                                       # fine pores and pits of 1-3 mm, scattered
+        cell = g.voronoi(vec, 160.0)                       # cells of about 6 mm, half of them pitted
+        keep = g.smooth(0.5, 0.56, g.split(g.voronoi(vec, 160.0, output="Color"))[0])
+        pit = g.mul(g.sub(1.0, g.smooth(0.1, 0.28, cell)), keep)
+        colour = g.vscale(colour, g.madd(pit, -0.22 * spec["pits"], 1.0))
+        rough = g.madd(pit, 0.08 * spec["pits"], rough)
 
     nz = g.split(g.normal())[2]
     if spec["grime"]:                                      # dirt and shade in recesses
