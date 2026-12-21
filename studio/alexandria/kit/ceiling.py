@@ -36,7 +36,12 @@ def coffer(wx, wy, depth, rib, detail):
     """One coffer, centred on the origin. z = 0 is the soffit of its ribs and it rises to z = depth,
     so place it with its soffit where the ribs should hang. `rib` is the full rib width shared
     with the next coffer; three receding steps (two at detail 0) hold the shadow, and at
-    detail 2 a gilt rosette hangs in the middle."""
+    detail 2 a gilt rosette hangs in the middle.
+
+    Each moulding (a rib side, a step side) is its own piece of cedar with its own tone, the
+    panel is four or five planks with real seams running along X, and from detail 1 the
+    arrises carry 15 mm chamfers. Build a second coffer with wx and wy swapped and turn it a
+    quarter for panels whose planks run the other way."""
     name = f"AX_coffer_{wx:.2f}x{wy:.2f}_{depth:.2f}_d{detail}"
     mesh = _cached(name)
     if mesh is not None:
@@ -44,22 +49,48 @@ def coffer(wx, wy, depth, rib, detail):
     part = Part(name)
     hx, hy = wx / 2, wy / 2
     r = rib / 2
+    # profile from the rib's centre line inwards: (inset from the rib's inner edge, height);
+    # a step closes at each concave corner, where the next piece starts
     if detail == 0:
         steps = [(0.0, 0.0), (0.0, depth * 0.55), (0.14, depth * 0.55), (0.14, depth)]
+        convex, concave = (), (2,)
     else:
         steps = [(0.0, 0.0), (0.02, depth * 0.40), (0.13, depth * 0.40), (0.15, depth * 0.70),
                  (0.24, depth * 0.70), (0.26, depth)]
-    rings = [(hx, hy, 0.0)] + [(hx - r - inset, hy - r - inset, z) for inset, z in steps]
-
-    def ring(sx, sy, z):
-        return part.verts([(-sx, -sy, z), (sx, -sy, z), (sx, sy, z), (-sx, sy, z)])
-
-    built = [ring(*spec) for spec in rings]
-    for a, b in zip(built, built[1:]):
+        convex, concave = (1, 3, 5), (2, 4)
+    profile = [(-r, 0.0)] + steps
+    points, pieces, piece = [], [], 0
+    for i, (inset, z) in enumerate(profile):
+        if i in convex:                                  # a 15 mm chamfer on the arris
+            for k in (i - 1, i + 1):
+                da, dz = profile[k][0] - inset, profile[k][1] - z
+                n = math.hypot(da, dz)
+                points.append((inset + da / n * 0.015, z + dz / n * 0.015))
+                pieces.append(piece)
+            continue
+        points.append((inset, z))
+        if i in concave:
+            piece += 1
+        pieces.append(piece)
+    if detail:                                           # up to the backs of the plank chamfers
+        points.append((points[-1][0], depth + 0.006))
+        pieces.append(piece)
+    rings = [part.verts([(-sx, -sy, z), (sx, -sy, z), (sx, sy, z), (-sx, sy, z)])
+             for sx, sy, z in ((hx - r - inset, hy - r - inset, z) for inset, z in points)]
+    for i, (a, b) in enumerate(zip(rings, rings[1:])):
         for j in range(4):
             k = (j + 1) % 4
+            part.current_rand = masonry.jitter(pieces[i], j, 3) * 0.98 + 0.01
             part.face([a[j], b[j], b[k], a[k]], "cedar")
-    part.face(built[-1][::-1], "cedar")
+    # the panel: planks along X with V-jointed seams
+    px, py = hx - r - points[-1][0], hy - r - points[-1][0]
+    down = frame((0.0, 0.0, depth), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0))   # normal -z, chamfers recede up
+    planks = max(3, round(2 * py / 0.36)) if detail else 1
+    for i in range(planks):
+        part.current_rand = masonry.jitter(i, 17, 5) * 0.98 + 0.01
+        b0, b1 = -py + 2 * py * i / planks, -py + 2 * py * (i + 1) / planks
+        part.tile(down, -px, px, -b1, -b0, 0.006 if detail else 0.0, "cedar")
+    part.current_rand = 0.0
     if detail >= 2:
         rosette(part, depth, min(0.42, min(hx, hy) - r - 0.36))
     return part.mesh(name)

@@ -30,6 +30,8 @@ from ..kit.masonry import frame
 
 # --- our numbers (invention), derived from the shared ones where they can be ----------
 DECK = 0.30                 # gallery deck: boards on joists
+PLANKS = 0.08               # the deck's planks; the joists fill the rest of DECK below them
+JOIST = 0.16                # joist width; eight joists to a bay, one on each bay line
 BEAM = 0.30                 # transverse gallery beam under the deck
 CONSOLE = 1.20              # height of a gallery console
 AISLE_BEAM = 0.60           # aisle ceiling beams hang 21.0 to 21.6
@@ -42,7 +44,7 @@ NAVE_EAVE = 1.3             # nave eaves beyond the clerestory's outer face, cut
 NAVE_ROOF_PITCH = 13.0
 NAVE_ROOF_THICK = 0.30
 BAND = 0.6                  # width of the dark floor bands
-FAR_SPLAY = 0.6             # the far window's reveal opens this much each way toward the hall
+FAR_SPLAY = 0.75            # the far window's reveal opens this much each way toward the hall
 NEAR = 25.0                 # at detail 1 ashlar blocks are modelled within this distance of the
                             # door; at detail 2 along the whole wall (the stacks shot is close)
 
@@ -266,22 +268,26 @@ def aisle_wall(ctx, coll, g, side):
     for level in g.levels:
         part.box(face, face + 0.05, 0.0, g.L, level - 0.004, level + 0.22, "marble_white")
         boards = ctx.detail >= 1
-        part.box(face, face + g.deep - 0.15, 0.0, g.L, level - DECK, level - (0.006 if boards else 0.0), "cedar",
-                 skip="x")
+        part.box(face, face + g.deep - 0.15, 0.0, g.L, level - PLANKS + (0.006 if boards else 0.0),
+                 level - (0.006 if boards else 0.0), "cedar", skip="x")
         if boards:
             deck_boards(part, face, face + g.deep - 0.30, 0.0, g.L, level, key=int(level))
+            deck_boards(part, face, face + g.deep - 0.30, 0.0, g.L, level - PLANKS, key=int(level), under=True)
+        # joists from the wall to the edge beam, on the bay lines over the consoles' beams and
+        # seven between: the gallery soffit reads as timber
+        count = g.bays * 8
+        for j in range(count + 1):
+            y = min(max(j * g.bay / 8, JOIST / 2), g.L - JOIST / 2)
+            part.current_rand = masonry.jitter(j, int(level), 11)
+            part.box(face, face + g.deep - 0.30, y - JOIST / 2, y + JOIST / 2, level - DECK, level - PLANKS,
+                     "cedar", skip="xZ")
+        part.current_rand = 0.0
         part.box(face + g.deep - 0.30, face + g.deep, 0.0, g.L, level - DECK - BEAM, level + 0.10, "cedar")
         if ctx.detail >= 1:
             edge = face + g.deep
             part.box(edge, edge + 0.035, 0.0, g.L, level - 0.02, level + 0.10, "cedar")          # kerb nosing
             part.box(edge, edge + 0.02, 0.0, g.L, level - 0.32, level - 0.26, "cedar")           # bead
             part.box(edge, edge + 0.045, 0.0, g.L, level - DECK - BEAM, level - DECK - BEAM + 0.07, "cedar")
-        if ctx.detail >= 1:
-            for k in range(g.bays):
-                for j in range(1, 6):
-                    y = k * g.bay + j * g.bay / 6
-                    part.box(face, face + g.deep - 0.30, y - 0.06, y + 0.06, level - DECK - 0.18, level - DECK,
-                             "cedar")
     lib.add(name, part.mesh(), coll)
 
     # pilasters on the bay lines, one per storey, and the consoles that carry the galleries
@@ -306,10 +312,20 @@ def aisle_wall(ctx, coll, g, side):
             lib.add(f"niche_frame_{name[-1]}_{b:02d}_{z0:.1f}", mesh, coll, loc=(x, (y0 + y1) / 2, z0), rot=rot)
 
 
-def deck_boards(part, x0, x1, y0, y1, z, key=0):
+def deck_boards(part, x0, x1, y0, y1, z, key=0, under=False):
     """Cedar planks along the gallery, about 0.24 m wide and 3 to 5 m long with staggered
-    butt joints, each a chamfered tile so the joints are real."""
-    xy = frame((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    butt joints, each a chamfered tile so the joints are real. `under` lays the same planks'
+    undersides, facing down, for the soffit between the joists."""
+    if under:
+        yx = frame((0.0, 0.0, z), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0))          # normal -z
+
+        def lay(a0, a1, b0, b1, bevel, lift):
+            part.tile(yx, b0, b1, a0, a1, bevel, "cedar", lift=lift)
+    else:
+        xy = frame((0.0, 0.0, z), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+
+        def lay(a0, a1, b0, b1, bevel, lift):
+            part.tile(xy, a0, a1, b0, b1, bevel, "cedar", lift=lift)
     n = max(1, round((x1 - x0) / 0.24))
     width = (x1 - x0) / n
     for i in range(n):
@@ -321,8 +337,7 @@ def deck_boards(part, x0, x1, y0, y1, z, key=0):
             b0, b1 = max(y, y0), min(y + length, y1)
             if b1 - b0 > 0.3:
                 part.current_rand = masonry.jitter(i, j, key, 7)
-                part.tile(xy, min(a0, a1), max(a0, a1), b0, b1, 0.004, "cedar",
-                          lift=0.0015 * part.current_rand)
+                lay(min(a0, a1), max(a0, a1), b0, b1, 0.004, 0.0015 * part.current_rand)
             y += length
             j += 1
     part.current_rand = 0.0
@@ -609,14 +624,18 @@ def nave_ceiling(ctx, coll, g):
     clear_bay = g.bay - beam_w
     wy = clear_bay / 2
     depth = 0.72
-    cell = ceiling.coffer(wx, wy, depth, 0.30, ctx.detail)
+    # two coffers whose panel planks run across each other, alternating like a chequer, so
+    # the grain changes direction from panel to panel
+    cells = (ceiling.coffer(wx, wy, depth, 0.30, ctx.detail), ceiling.coffer(wy, wx, depth, 0.30, ctx.detail))
     soffit = top - depth - 0.05
     for k in range(g.bays):
         for r in range(2):
             y = k * g.bay + beam_w / 2 + wy * (r + 0.5)
             for c in range(cols):
                 x = -wall + plate + wx * (c + 0.5)
-                lib.add(f"coffer_{k:02d}_{r}_{c}", cell, coll, loc=(x, y, soffit))
+                turn = (2 * k + r + c) % 2
+                lib.add(f"coffer_{k:02d}_{r}_{c}", cells[turn], coll, loc=(x, y, soffit),
+                        rot=(0.0, 0.0, math.pi / 2 * turn))
 
 
 def aisle_ceilings(ctx, coll, g):
@@ -762,45 +781,7 @@ def door(ctx, coll, g):
     part.sweep(inside, [(-w, 0.0), (-w, h), (w, h), (w, 0.0)],
                [(-0.03, 0.0), (-0.03, 0.10), (0.55, 0.10), (0.60, 0.05), (0.60, 0.0)], "marble_white")
     lib.add("door_frame", part.mesh(), coll)
-
-    leaf = door_leaf(w - 0.03, h - 0.04, ctx.detail)
-    hinge_y = 0.12 + 0.20
-    lib.add("door_leaf_R", leaf, coll, loc=(w - 0.05, hinge_y, 0.02), rot=(0.0, 0.0, math.radians(-100)))
-    lib.add("door_leaf_L", leaf, coll, loc=(-w + 0.05, hinge_y, 0.02), rot=(0.0, 0.0, math.radians(-80)))
-
-
-def door_leaf(width, height, detail):
-    """A bronze-clad leaf hinged on its local z axis, reaching along -x, 0.4 m thick and the same
-    on both faces: stiles, rails and sunk panels, and at detail 2 rows of bronze bosses."""
-    name = f"AX_door_leaf_{width:.2f}_{height:.2f}_d{detail}"
-    mesh = bpy.data.meshes.get(name)
-    if mesh is not None:
-        return mesh
-    part = Part(name)
-    half = 0.15
-    part.box(-width, 0.0, -half, half, 0.0, height, "bronze")
-    stile, rail = 0.42, 0.50
-    rows = 6
-    for s in (-1, 1):
-        y0, y1 = (half, half + 0.05) if s > 0 else (-half - 0.05, -half)
-        for x0, x1 in ((-width, -width + stile), (-width / 2 - stile / 2, -width / 2 + stile / 2), (-stile, 0.0)):
-            part.box(x0, x1, y0, y1, 0.0, height, "bronze")
-        panel_h = (height - rail) / rows
-        for r in range(rows + 1):
-            z = r * panel_h
-            part.box(-width + stile, -stile, y0, y1, z, z + rail, "bronze")
-        if detail >= 2:
-            if s < 0:
-                fr = frame((0.0, y0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
-            else:
-                fr = frame((0.0, y1, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
-            for r in range(rows + 1):
-                z = r * panel_h + rail / 2
-                n = 7
-                for i in range(n):
-                    x = -width + stile + (width - 2 * stile) * (i + 0.5) / n
-                    part.dome(fr, x if s < 0 else -x, z, 0.06, 0.045, "bronze")
-    return part.mesh(name)
+    # the leaves are the approach team's (spaces/approach.py): pivot stiles at x = +/-2.92, y = 0.30
 
 
 # --------------------------------------------------------------------------------------
@@ -839,8 +820,8 @@ def far_opening(ctx, coll, g):
     w, z0, z1 = rv.xi, rv.z0i, rv.z1i
     inside = frame((0.0, g.L, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))      # normal -y, into the hall
     path = [(-w, z0), (-w, z1), (w, z1), (w, z0)]
-    profile = [(-0.03, 0.0), (-0.03, 0.50), (0.30, 0.50), (0.30, 0.40), (0.58, 0.40), (0.58, 0.30),
-               (0.85, 0.30), (0.85, 0.0)]
+    profile = [(-0.03, 0.0), (-0.03, 0.45), (0.25, 0.45), (0.25, 0.36), (0.48, 0.36), (0.48, 0.27),
+               (0.70, 0.27), (0.70, 0.0)]                  # outer edge 5.95 m off the axis, clear of the cornice
     part.sweep(inside, path, profile, "marble_white", closed=True)
     # a hood over the frame: frieze band and cornice, projecting into the hall
     top = z1 + profile[-1][0]
@@ -857,12 +838,12 @@ def far_opening(ctx, coll, g):
     # the grille, set near the outer face at the back of the reveal: a dark bronze lattice of
     # square cells, ten across, each with a lozenge linking the midpoints of its sides, so the
     # far window reads as a pattern of light (about 40% open). The bars are heavy enough (2 px
-    # in S5 at 1920) not to dissolve into the light. Analogy: Roman bronze transennae.
+    # in S5 at 1920) not to dissolve in the haze. Analogy: Roman bronze transennae.
     grille = Part("far_grille")
     metal = "bronze_patina"
     w, z0, z1 = rv.xg, rv.z0g, rv.z1g
     y0, y1 = g.L + g.t - 0.45, g.L + g.t - 0.18
-    border, bar, thin = 0.32, 0.20, 0.09
+    border, bar, thin = 0.38, 0.26, 0.10
     cols = 10
     rows = max(1, round((z1 - z0 - 2 * border) / ((2 * w - 2 * border) / cols)))
     xs = [-w + border + i * (2 * w - 2 * border) / cols for i in range(cols + 1)]
