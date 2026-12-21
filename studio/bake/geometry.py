@@ -1,5 +1,6 @@
 """Bound the cost of the repeated hall kit before flattening it into UV receivers."""
 from contextlib import contextmanager
+from math import hypot
 
 
 def _shaft_faces(order, base_height):
@@ -19,6 +20,32 @@ def _shaft_faces(order, base_height):
     return start, end + 1
 
 
+def _align_stops(order, start, end):
+    """Keep the first and last 3 mm of each flute from folding across a diagonal.
+
+    A full-width plain ring joins a narrow 14-degree stop. Match its angular
+    samples to the stop, keeping both the circular profile and all flute cuts.
+    The studio grid, including its independent top cap, remains intact.
+    """
+    cap = order.f[end - 1]
+    width = len(cap)
+    rings = range(order.f[start][0], cap[0], width)
+    plain = []
+    for i in rings:
+        radii = [hypot(x, y) for x, y, _ in order.v[i:i + width]]
+        plain.append(max(radii) - min(radii) < 1e-8)
+    joins = [(a, b) if p else (b, a)
+             for a, b, p, q in zip(rings, rings[1:], plain, plain[1:]) if p != q]
+    if len(joins) != 2:
+        raise ValueError("Expected two transitions from plain rings to fluted stops")
+    for rim, stop in joins:
+        for j in range(width):
+            x, y, z = order.v[rim + j]
+            u, v, _ = order.v[stop + j]
+            scale = hypot(x, y) / hypot(u, v)
+            order.v[rim + j] = (u * scale, v * scale, z)
+
+
 def focal_column(kit, spec):
     """Use the studio's six-step flute stops and 1.5 mm arrises at eye level.
 
@@ -32,6 +59,7 @@ def focal_column(kit, spec):
     review, fine = column(1), column(2)
     first, last = _shaft_faces(review, spec.base_height)
     start, end = _shaft_faces(fine, spec.base_height)
+    _align_stops(fine, start, end)
     result = kit.Geo()
     for order, a, b in ((review, 0, first), (fine, start, end), (review, last, len(review.f))):
         # These are independent components. Preserve source indices within
@@ -107,7 +135,7 @@ def adapt(hall, focus, detail, fine_shafts=False):
 
 
 def _fan(points):
-    """Find a stable triangulation for small, planar caps in the studio kit.
+    """Find a stable triangulation for fragile planar caps in the studio kit.
 
     The tiny last circle on a volute needs radial spokes. A console profile
     instead has a reflex corner, so find a visible vertex for its fan. Leave
@@ -129,8 +157,17 @@ def _fan(points):
     def turn(a, b, c):
         return sign * ((b[0]-a[0]) * (c[1]-a[1]) - (c[0]-a[0]) * (b[1]-a[1]))
 
-    if radius < .001 and all(turn((0, 0), xy[j-1], xy[j]) > 0 for j in range(n)):
-        return centre, [(n, j-1 if j else n-1, j) for j in range(n)]
+    if n > 256:
+        # Ears on the fine shaft's 288-sided cap can invert at float32
+        # precision. Only accept a level circle within world-space rounding.
+        radii = [hypot(x, y) for x, y in xy]
+        if axis != 2 or any(p[2] != points[0][2] for p in points) or max(radii) - min(radii) > .00002:
+            return None
+    if n > 256 or radius < .001:
+        if all(turn((0, 0), xy[j-1], xy[j]) > 0 for j in range(n)):
+            return centre, [(n, (j-1) % n, j) for j in range(n)]
+        if n > 256:
+            return None
     if min(turn(xy[j-2], xy[j-1], xy[j]) for j in range(n)) > radius**2 * 1e-5:
         return None
     # Require every oriented triangle to be inside the original contour.
@@ -168,7 +205,7 @@ def clean(geometry):
             face = tuple(face[j] for j in keep)
             corners = [corners[j] for j in keep]
             edges += 1
-        split = _fan([vertices[v] for v in face]) if 4 < len(face) <= 32 else None
+        split = _fan([vertices[v] for v in face]) if 4 < len(face) <= 32 or len(face) > 256 else None
         if split:
             centre, triangles = split
             if centre is not None:
