@@ -844,6 +844,15 @@ def ring(b, centre, radius, r, heading, segments=12):
 
 
 # -- the colonnaded walk ------------------------------------------------------------------
+def syssition(ctx):
+    """ax-syssition's dining hall west of the walk (its own module and group), or None. The
+    walk gives up the dark room behind one door and the Mouseion's rooms clear its footprint
+    only when that group is in the shot, so no other shot shows a hole where it would be."""
+    if "syssition" not in (getattr(ctx, "groups", None) or ()):
+        return None
+    return D.get("syssition")
+
+
 def walk(ctx, coll, at):
     W = D.walk
     detail = ctx.detail
@@ -903,6 +912,7 @@ def walk(ctx, coll, at):
     lib.add("walk_paving", floor.mesh(), coll)
 
     # the far stoa's back wall, with doors into the rooms of the Mouseion and a bench run
+    dining = syssition(ctx)
     st = Builder("walk_stoas", seed=52).use(ASHLAR)
     top_wall = eave + 0.6
     door_w, door_h = 2.6, 5.4
@@ -927,7 +937,9 @@ def walk(ctx, coll, at):
         st.block().cbox(outer - 0.16, outer + 0.05, y0 - 0.75, y1 + 0.75, z_sty + door_h, z_sty + door_h + 0.75, 0.02)
         st.block().cbox(outer - 0.42, outer + 0.05, y0 - 0.95, y1 + 0.95, z_sty + door_h + 0.75,
                         z_sty + door_h + 0.98, 0.02)
-        # the dark room beyond
+        # the dark room beyond, except where the scholars' dining hall opens off this door
+        if dining is not None and abs(y - dining.door_y) < 0.1:
+            continue
         st.use("stucco_white")
         room = (outer + 0.9, outer + 6.0, y - 3.5, y + 3.5, z_sty, z_sty + 6.5)
         st.block().box(room[0], room[1], room[2], room[3], room[4] - 0.2, room[4])
@@ -1046,11 +1058,20 @@ def beyond(ctx, coll, at):
                 b.block().prism([(y0 - 0.5, g + h), (ym, g + h + rise), (y1 + 0.5, g + h)], "x", x0 - 0.5, x1 + 0.5)
             b.use(stone)
 
-    # the Mouseion's rooms behind the far stoa of the walk
+    # the Mouseion's rooms behind the far stoa of the walk, cut back clear of the scholars'
+    # dining hall when that is in the shot
+    dining = syssition(ctx)
     y = y_n
     while y < at.forecourt_far - 4:
         y1 = min(at.forecourt_far, y + rng.uniform(18, 30))
-        block(14.0, rng.uniform(24, 32), y, y1, rng.uniform(13.5, 16.5))
+        x1, h = rng.uniform(24, 32), rng.uniform(13.5, 16.5)
+        pieces = [(y, y1)]
+        if dining is not None:
+            fx0, fx1, fy0, fy1 = dining.footprint
+            if fx0 < x1 and 14.0 < fx1:
+                pieces = [(a, c) for a, c in ((y, min(y1, fy0 - 0.5)), (max(y, fy1 + 0.5), y1)) if c - a > 4.0]
+        for a, c in pieces:
+            block(14.0, x1, a, c, h)
         y = y1 + rng.uniform(0.0, 3.0)
     # right of the forecourt and along the hall
     for x0, x1, y0, y1, h, roof in (
