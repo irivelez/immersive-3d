@@ -231,7 +231,7 @@ def scrape(rng, duration=0.55):
         body += signal.sosfilt(sos('band', (f / (1 + 0.5 / q), f * (1 + 0.5 / q)), 2), exc) * (0.6 + 0.8 * rng.random())
     grit = filt(rng.standard_normal(m), 'band', (1400, 5200)) * push * (0.2 + filt(rng.random(m), 'low', 40))
     buf = np.zeros(n)
-    buf[:m] = body + 0.35 * grit
+    buf[:m] = body + 0.15 * grit
     mode(buf, duration + 0.01, 176 * (0.9 + 0.2 * rng.random()), 0.03, 0.6 * np.max(np.abs(body)))
     grain(buf, duration + 0.01, 0.002, 0.02, 820, 1.6, 0.8 * np.max(np.abs(body)), rng)
     return fade(buf / (np.max(np.abs(buf)) + 1e-12), 0.01, 0.05)

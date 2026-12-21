@@ -160,7 +160,12 @@ def film(arg=None):
             x = scenes.arrival_interior(span + 0.5, seed=13, door=door - start, ramp=(door - start - 0.5, door - start + 1.0),
                                         steps_end=min(span, door - start + 6.0)).render(irs)
             life = scenes.Mix(span + 0.5)
-            scenes.hall_life(life, np.random.default_rng(14), door - start + 0.8, span + 0.5,
+            # As the hall opens: a roll opened at the near tables, someone crossing far off, and
+            # once our steps have stopped, a stool pushed back.
+            h = door - start
+            scenes.hall_life(life, np.random.default_rng(14), h + 0.8, span + 0.5,
+                             composed=[('unroll', h + 3.2, 0.45, 19), ('crossing', h + 4.4, -0.65, 48),
+                                       ('scrape', h + 8.0, -0.4, 30)],
                              dove_at=(float(segs[-1]['start']) - start + 1.0) if 'hall' in (segs[-1].get('sound') or '') and
                              float(segs[-1]['start']) > door + 2 else None)
             x = x + life.render(irs)

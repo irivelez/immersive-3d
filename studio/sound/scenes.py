@@ -18,7 +18,7 @@ import voices
 
 # Rough peak levels at 1 m, dB.
 L = dict(shout=0, answer=-4, grunt=-8, talk=-9, gull=-6, slap=-16, lap=-30, wash=-8, oar=-20,
-         creak=-30, mallet=-2, block=-16, step=-24, walker=-26, unroll=-40, scrape=-22, read=-30,
+         creak=-30, mallet=-2, block=-16, step=-24, walker=-26, unroll=-40, scrape=-24, read=-30,
          sparrow=-20, coo=-30, wings=-18)
 
 
@@ -95,6 +95,17 @@ def harbour(dur, seed=1, periodic=False, at='ship', composed=False):
                     if rng.random() < 0.6:
                         m.add(water.creak(rng, kind='oar', duration=0.35, tension=0.5 + 0.4 * rng.random()), (tt - 0.15) % dur,
                               az=side * 0.6, dist=3 + 2 * oar, gain=L['creak'] + 2, sends={'out': -30})
+    else:
+        # From the quay: a boat rowed past, 40 m off at the ends of its run and 18 m abeam.
+        t0, stroke = 0.15 * dur, 2.4
+        for j in range(int(0.45 * dur / stroke)):
+            f = j * stroke / (0.45 * dur)
+            d = 18 + 22 * abs(2 * f - 1)
+            for side in (-1, 1):
+                tt = (t0 + j * stroke + 0.03 * rng.standard_normal()) % dur
+                m.add(water.oar_stroke(rng), tt, az=-0.7 + 1.4 * f + 0.05 * side, dist=d, gain=L['oar'], sends={'out': -22})
+                m.add(water.creak(rng, kind='oar', duration=0.35, tension=0.4 + 0.5 * rng.random()), (tt - 0.15) % dur,
+                      az=-0.7 + 1.4 * f, dist=d, gain=L['creak'] + 4, sends={'out': -24})
     for ts in poisson(rng, dur, 0.35):
         kind = 'rope' if rng.random() < 0.7 else 'timber'
         m.add(water.creak(rng, kind=kind, duration=0.5 + 0.9 * rng.random(), tension=rng.random()), ts,
@@ -196,7 +207,24 @@ def walk(dur, seed=2, periodic=False, steps=True):
     return m
 
 
-def hall_life(m, rng, t0, t1, readers=True, dove_at=None):
+def crossing(m, rng, t, steps=12, d=(45, 60), az=(-0.6, -0.2), S=None):
+    """Someone walking across the far floor, in leather soles."""
+    for j in range(steps):
+        f = j / steps
+        x = step(rng, 'walker', 'left' if j % 2 else 'right')
+        m.add(x * (0.8 + 0.3 * rng.random()) / np.max(np.abs(x)), t + j * 0.6, az=az[0] + (az[1] - az[0]) * f,
+              dist=d[0] + (d[1] - d[0]) * f, gain=L['walker'], sends=S)
+
+
+def hall_life(m, rng, t0, t1, readers=True, dove_at=None, composed=()):
+    """composed: (kind, time, az, dist) for 'unroll', 'scrape' or 'crossing', placed for sure."""
+    for kind, t, az, d in composed:
+        if kind == 'unroll':
+            m.add(unroll(rng, 2.6), t, az=az, dist=d, gain=L['unroll'], sends={'hall': -21})
+        elif kind == 'scrape':
+            m.add(scrape(rng, 0.5), t, az=az, dist=d, gain=L['scrape'], sends={'hall': -21})
+        elif kind == 'crossing':
+            crossing(m, rng, t, 12, (d, d * 1.3), (az, az + 0.4), {'hall': -21})
     """The hall at work in near silence: readers in the far aisles, someone crossing far off, a
     roll opened, a stool pushed back. Everything feeds the hall at -21 dB (critical distance)."""
     S = {'hall': -21}
@@ -240,7 +268,11 @@ def hall(dur, seed=4, periodic=False):
     rng = np.random.default_rng(seed)
     m = Mix(dur, periodic)
     hall_tone(m, rng)
-    hall_life(m, rng, 0.0, dur)
+    # Each of the hall's sounds at least once a minute, the rest at random.
+    k = dur / 60.0
+    hall_life(m, rng, 0.0, dur, composed=[('crossing', 3 * k, -0.6, 50), ('unroll', 13 * k, 0.4, 20),
+                                          ('scrape', 26 * k, -0.5, 32), ('crossing', 35 * k, 0.2, 65),
+                                          ('unroll', 44 * k, -0.3, 26), ('scrape', 53 * k, 0.6, 38)])
     return m
 
 
