@@ -520,16 +520,18 @@ def _overlap(a, b, gap=0.03):
     return True
 
 
-def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None):
+def _table_set(coll, kit, rng, tag, centre, yaw, lamp=None, lamp_end=None, away=None):
     """A table at `centre` with its length along `yaw`, stools along both long sides, an open
-    roll in front of most seats, closed rolls stacked down the middle."""
+    roll in front of most seats, closed rolls stacked down the middle. `away` (+1 or -1) is the
+    end the lamp must stand at when another table is pushed against the other one."""
     H = D.kit.table.height
     L, W = D.kit.table.length, D.kit.table.width
     count = 1
     _place(coll, f"table_{tag}", rng.choice(kit.tables), (centre[0], centre[1], 0.0), yaw)
     # the lamp stand first, off a corner, clear of the table ends; the seats keep clear of it
     if lamp:
-        lx = (lamp_end or rng.choice((-1, 1))) * (L / 2 + rng.uniform(0.12, 0.22))
+        end = lamp_end or rng.choice((-1, 1))
+        lx = (away or end) * (L / 2 + rng.uniform(0.12, 0.22))
         ly = rng.choice((-1, 1)) * (W / 2 + rng.uniform(0.3, 0.42))
         count += _lamp(coll, kit, f"lamp_{tag}", _local(centre, yaw, lx, ly), lit=(lamp == "lit"), rng=rng)
     footprints = [(lx, ly, 0.2, 0.2, 0.0)] if lamp else []
@@ -783,7 +785,8 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
                     s_pair = rng.choice((-1, 1))
                     centre.y = yc + s_pair * rng.uniform(1.1, 1.3)
                 # across the aisle, a lamp goes at the wall end, away from the column plinths
-                objects += _table_set(coll, kit, rng, tag, centre, yaw, lamp, lamp_end=side if across else None)
+                objects += _table_set(coll, kit, rng, tag, centre, yaw, lamp, lamp_end=side if across else None,
+                                      away=s_pair if pair else None)
                 tables += 1
                 if pair:
                     # a second table pushed against the first's end, not quite square to it
@@ -806,15 +809,20 @@ def build(ctx, coll, rng, roll_meshes, ladders=()):
             # nearest y 45 on the right and y 64 on the left (bays 7 and 11), and the camera
             # proposed for S8 (#32) looks at the right one in bay 11, at (5.55, 62.1, 0.74).
             kept = (side, b) in ((1, 7), (-1, 11), (1, 11))
-            if b % 2 == 1 and (rng.random() < 0.85 or kept):
-                jx, jy = rng.uniform(-0.03, 0.12), rng.uniform(-0.6, 0.6)
-                skew = rng.uniform(-0.1, 0.1) if rng.random() < 0.35 else rng.uniform(-0.03, 0.03)
-                if kept:        # close to where they stood; the same draws, so the rest stays put
+            present = b % 2 == 1 and rng.random() < 0.85
+            if present or (kept and b % 2 == 1):
+                # a kept table the draw left out takes its own stream, so the rest of the floor
+                # is laid out as if it were not there
+                tag = f"N{'LR'[side > 0]}{b:02d}"
+                trng = rng if present else random.Random(f"{ctx.seed}:{tag}")
+                jx, jy = trng.uniform(-0.03, 0.12), trng.uniform(-0.6, 0.6)
+                skew = trng.uniform(-0.1, 0.1) if trng.random() < 0.35 else trng.uniform(-0.03, 0.03)
+                if kept:        # close to where they stood, and not quite square
                     jx, jy, skew = jx * 0.3, jy * 0.25, skew * 0.3
                 # seats stay out of the clear 8 m
                 edge = Vector((side * (NAVE_CLEAR + (1.55 if kept else 1.6) + jx), yc + jy, 0.0))
                 yaw = math.pi / 2 + skew
-                objects += _table_set(coll, kit, rng, f"N{'LR'[side > 0]}{b:02d}", edge, yaw)
+                objects += _table_set(coll, kit, trng, tag, edge, yaw)
                 tables += 1
     # rolls dropped on the floor: in the right aisle beyond the S7 ladder, in the left aisle,
     # and at the nave edge, each clear of tables, seats and the figures' standing room
