@@ -33,7 +33,6 @@
     "modules": ["approach", "hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0025, "haze_anisotropy": 0.6,
-    "air": { "sun_size": 0.22 },
     "camera": { "pos": [0.6, -21.1, 0.55], "look_at": [0.0, -2.4, 0.55], "focal": 20.0, "shift_y": 0.2 },
     "white_balance": 8200,
     "exposure_bias": -0.5
@@ -43,7 +42,6 @@
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0025, "haze_anisotropy": 0.6,
-    "air": { "sun_size": 0.22 },
     "camera": { "pos": [1.4, 4.0, 1.6], "look_at": [1.4, 95.0, 12.77], "focal": 20.0 },
     "look": "AgX - Base Contrast",
     "white_balance": 8200,
@@ -54,7 +52,6 @@
     "modules": ["hall", "dressing"],
     "sun": "hall",
     "haze": 0.0025, "haze_anisotropy": 0.6,
-    "air": { "sun_size": 0.22 },
     "camera": { "pos": [4.5, 56.0, 1.6], "look_at": [-6.0, 72.0, 22.0], "focal": 18.0 },
     "white_balance": 8200,
     "exposure_bias": -0.65,
@@ -65,7 +62,6 @@
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0025, "haze_anisotropy": 0.6,
-    "air": { "sun_size": 0.22 },
     "camera": { "pos": [11.2, 66.0, 1.6], "look_at": [15.8, 84.0, 3.2], "focal": 40.0, "fstop": 4.0 },
     "white_balance": 8200,
     "exposure_bias": 0.0
@@ -75,7 +71,6 @@
     "modules": ["hall", "dressing", "people"],
     "sun": "hall",
     "haze": 0.0025, "haze_anisotropy": 0.6,
-    "air": { "sun_size": 0.22 },
     "camera": { "pos": [-14.6, 54.0, 15.8], "look_at": [5.55, 62.1, 0.74], "focal": 28.0 },
     "white_balance": 8200,
     "exposure_bias": -0.8
