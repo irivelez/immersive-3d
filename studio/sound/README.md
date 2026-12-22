@@ -6,11 +6,37 @@ style of the old WebAudio score (`apps/web/src/sound.ts`). There are no recordin
 there is nothing to add to `studio/assets/manifest.json`.
 
 ```bash
-python3 studio/sound/render.py film     # mix to origin/studio/film:studio/film/timeline.json (or a path)
-python3 studio/sound/render.py stems    # the four stems, 48 kHz 24-bit
-python3 studio/sound/render.py loops    # browser beds: apps/web/public/sound/*.ogg and loops.json
-python3 studio/sound/render.py all
+python3 studio/sound/render.py film     # v3 mix to origin/studio/film:studio/film/timeline.json (or a path)
+python3 studio/sound/render.py loops    # v3 browser beds: apps/web/public/sound/*.ogg and loops.json
+python3 studio/sound/render.py stems    # the v2 stems (voices, steps), 48 kHz 24-bit
+python3 studio/sound/render.py film-v2  # the v2 mix, kept for reference
+python3 studio/sound/render.py loops-v2
 ```
+
+## Current: v3, a quiet ambience that sounds real
+
+Neon listened to the v2 mix. It found fake formant voices, drum-pad footsteps on a metronome, a
+boxy and narrow hall, a hiss burst, and 80–94 % of the energy under 300 Hz. The creative
+director chose a quiet, simple ambience instead (`quiet.py`, `render.film_quiet`,
+`render.loops_quiet`). There are no voices and no footsteps, because the camera floats.
+
+- **Harbour.** Gentle surf on irregular swells, at intervals within ±35 % of 5.2 s. It is built as a
+  cloud of water grains, each ear with its own: spray fizz 1.3–6 kHz, bubble plops after van den
+  Doel, and a wave body. Small 15–40 ms laps at 1.5–6 kHz peak near -22 dBFS. No creaks.
+- **Cut to the walk.** The harbour fades 15 dB over 3.5 s while a low-pass sweeps to 1.8 kHz. It then
+  stays as the harbour far behind, under a soft wind bed that dims a little under the porch.
+- **Hall.** The outside bleeds in through the door into a decorrelated diffuse field. RT60 is about
+  5 s, damped above 3.5 kHz, with 70 ms pre-delay, notches at 104, 170, 240 and 451 Hz (-5 dB, Q 6),
+  and about 70 % wet. It crossfades in over the hidden cut.
+- **Tone.** High-pass at 50 Hz (12 dB/oct), -7 dB around 160 Hz, and +4 dB above 4 kHz on the water.
+- **Measured (film, timeline v2, 29.000 s).**
+  - -26.3 LUFS integrated, true peak -9.3 dBTP.
+  - Harbour -22.5, walk -28.6, hall -28.5 LUFS.
+  - Hall L/R correlation 0.02.
+  - 18 % of the energy under 300 Hz.
+- **Loops.** Harbour -26, walk -31 and hall -32 LUFS, 710 kB in all, L/R correlation 0.00–0.01.
+
+The sections below describe v2, whose code is kept in `scenes.py`.
 
 Needs Python 3.11 with numpy 2.4 and scipy 1.16, plus `ffmpeg` with libopus and AAC. A full run
 takes under a minute on a laptop. Rendered audio stays out of git:
@@ -19,7 +45,7 @@ takes under a minute on a laptop. Rendered audio stays out of git:
 |---|---|
 | Film mix (WAV 48 kHz 24-bit, AAC 256 kb/s, a JSON note of timeline version and loudness) | `.scratch/film/sound/arrival-mix.{wav,m4a,json}` |
 | Stems: harbour (on the quay), walk, threshold (one move from the podium steps into the hall), hall | `.scratch/sound/stems/*.wav` |
-| Loops (Ogg Opus, 48 kHz stereo, 632 kB in all) | `apps/web/public/sound/` with `loops.json` |
+| Loops (Ogg Opus, 48 kHz stereo, 710 kB in all) | `apps/web/public/sound/` with `loops.json` |
 
 `.scratch` is the one in the main checkout, also when run from a worktree.
 

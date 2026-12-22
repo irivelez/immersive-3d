@@ -386,6 +386,66 @@ def loops():
     print(f'loops total {total / 1024:.0f} kB')
 
 
+def loops_quiet():
+    """v3 beds for the browser, built like the v3 film: no voices or steps. harbour: surf and
+    laps; walk: light wind with the harbour far behind; hall: the outside bleeding in through
+    the door, as room tone. Rendered periodic, Ogg Opus with wrap-around context."""
+    import quiet
+    dest = os.path.join(REPO, 'apps', 'web', 'public', 'sound')
+    os.makedirs(dest, exist_ok=True)
+    rng = np.random.default_rng(41)
+    sec = 40.0
+    n = int(sec * SR)
+    surf, env = quiet.surf(sec, rng, periodic=True)
+    water = quiet.eq(surf, 'highshelf', 4000, 4.0, circular=True)
+    lp = quiet.eq(quiet.laps(n, rng, env, rate=2.4, periodic=True), 'highshelf', 4000, 4.0, circular=True)
+    harbour = quiet.tone(water, circular=True)
+    harbour *= db(-26.0 - scenes.loudness(harbour))
+    harbour += quiet.tone(lp, circular=True) * db(-25.0) / (np.max(np.abs(lp)) + 1e-12)
+    far = filt(water, 'low', 1800, 2, circular=True)
+    wind = quiet.wind(sec, rng, periodic=True)
+    far *= db(scenes.loudness(wind) - 15.0 - scenes.loudness(far) + 6.0)
+    outside = quiet.tone(wind + far, circular=True)
+    walk = outside * db(-31.0 - scenes.loudness(outside))
+    # The hall loop is 60 s: the outside bed tiled 1.5 times would repeat, so build its own.
+    n2 = int(60.0 * SR)
+    rng2 = np.random.default_rng(42)
+    s2, _ = quiet.surf(60.0, rng2, periodic=True)
+    o2 = quiet.tone(quiet.wind(60.0, rng2, periodic=True) +
+                    filt(s2, 'low', 1800, 2, circular=True) * db(-9.0), circular=True)
+    wet, bleed = quiet.hall_room(o2, rng2, periodic=True)
+    hall = 0.84 * wet + 0.55 * bleed
+    hall *= db(-32.0 - scenes.loudness(hall))
+    meta, total = {}, 0
+    for name, x, rate in (('harbour', harbour, '48k'), ('walk', walk, '40k'), ('hall', hall, '40k')):
+        pk = peak_db(x)
+        if pk > -3.0:
+            x = x * db(-3.0 - pk)
+        tmp = os.path.join(SCRATCH, 'sound', 'loops', f'{name}.wav')
+        write24(tmp, x)
+        ogg = os.path.join(dest, f'{name}.ogg')
+        encode_loop(x, ogg, rate)
+        y = decode(ogg)
+        assert y.shape[1] == x.shape[1], f'{name}: decoded {y.shape[1]} samples, expected {x.shape[1]}'
+        e = y - x
+        w = int(0.01 * SR)
+        seam = np.sqrt(np.mean(np.concatenate([e[:, -w:], e[:, :w]], axis=1) ** 2))
+        med = np.median([np.sqrt(np.mean(e[:, i:i + 2 * w] ** 2)) for i in range(0, e.shape[1] - 2 * w, 2 * w)])
+        corr = float(np.corrcoef(x[0], x[1])[0, 1])
+        size = os.path.getsize(ogg)
+        total += size
+        meta[name] = dict(file=f'{name}.ogg', samples=x.shape[1], sample_rate=SR, seconds=x.shape[1] / SR,
+                          loopStart=0.0, loopEnd=x.shape[1] / SR, loudness_lufs=round(scenes.loudness(x), 1), bytes=size)
+        print(f'loop {name:8s} {x.shape[1] / SR:5.1f} s  decoded {y.shape[1]} of {x.shape[1]}  seam codec error '
+              f'{20 * np.log10(seam):.1f} dB vs median {20 * np.log10(med):.1f}  L/R corr {corr:.2f}  '
+              f'{size / 1024:.0f} kB  {scenes.loudness(x):.1f} LUFS  peak {peak_db(x):.1f}', flush=True)
+    with open(os.path.join(dest, 'loops.json'), 'w') as f:
+        json.dump(dict(_doc='Seamless location beds (v3: no voices or steps), Ogg Opus, 48 kHz stereo. Our own '
+                            'synthesis (studio/sound), CC0. Play with AudioBufferSourceNode.loop = true; set loopStart '
+                            'and loopEnd (seconds) to guard against decoders that keep encoder padding.', loops=meta), f, indent=1)
+    print(f'loops total {total / 1024:.0f} kB')
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'all'
     if cmd in ('stems', 'all'):
@@ -395,4 +455,6 @@ if __name__ == '__main__':
     if cmd == 'film-v2':
         film(sys.argv[2] if len(sys.argv) > 2 else None)
     if cmd in ('loops', 'all'):
+        loops_quiet()
+    if cmd == 'loops-v2':
         loops()
