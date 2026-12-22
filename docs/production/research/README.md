@@ -4,6 +4,7 @@ Background research for the project. Each note keeps its sources and marks what 
 
 | Note | Question | Written |
 | --- | --- | --- |
+| [codebase-map.md](codebase-map.md) | The earlier app's code: what its 70 tests lock down, what to reuse and what is tied to its room | 20 Dec 2026 |
 | [q2-baked-lighting.md](q2-baked-lighting.md) | Baked lighting at run time in three.js r187 | 20 Dec 2026 |
 | [q3-assets.md](q3-assets.md) | Asset delivery: compression, level of detail and streaming | 20 Dec 2026 |
 | [q4a-materials.md](q4a-materials.md) | CC0 material and HDRI libraries: licences, APIs and candidates | 20 Dec 2026 |

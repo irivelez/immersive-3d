@@ -25,6 +25,14 @@ This file lets any agent take over as lead, whether Astra in Codex, Claude in a 
 
 The hall is 36 m clear, 162 m long, with 19.7 m Ionic columns; the numbers are in [SCALE.md](SCALE.md). It is our interpretation, labelled as such; the evidence is in [reference/Evidence.json](reference/Evidence.json).
 
+## The earlier build
+
+The version made before 20 December, which the owner credits to Astra, is the only complete visit so far. It is a reading room with an 8 m ceiling and a 21 m walk, with free movement, a guided walk, spatial sound, touch and keyboard controls, an illustrated fallback and three encounters: the reader in lapis, the lost catalogue and Eratosthenes' bronze. Open [play/Alejandria.html](../../play/Alejandria.html) offline, or serve `apps/web/index.html`. Its page and its 70 tests are unchanged.
+
+- **Reused by the new build:** `controls.ts`, `navigation.ts` (now a factory, `createNavigation(world)`), the offline packaging in `offline.mjs`, and the evidence records.
+- **Not carried over yet:** the three encounters, the guided walk, the spatial sound engine and the illustrated fallback. The brief keeps all of them, so M3 is not done without them.
+- **Before you start,** walk through it. No record shows that the lead or the teams of 20 and 21 December did; they worked from its code and documents. [research/codebase-map.md](research/codebase-map.md) says what each module does and what ties it to the old room.
+
 ## What to do next, in order of value
 
 1. **M1: make the bay pass as footage.** Fix #8's check (see the table below), merge [#37](https://github.com/irivelez/immersive-3d/pull/37) into `web/bake-pipeline`, build the cut-down first-frame pages from [m4/first-frame.md](m4/first-frame.md), and run the blind footage test with a fresh Astra and a fresh Claude. Astra leads this in #8.
