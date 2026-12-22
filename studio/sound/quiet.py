@@ -263,3 +263,35 @@ def loudness_of(x, a=None, b=None):
     i0 = 0 if a is None else int(a * SR)
     i1 = x.shape[1] if b is None else int(b * SR)
     return loudness(x[:, i0:i1])
+
+
+# ---------------------------------------------------------------------------------------
+# v4 (Neon on v3): water weight in place of spray.
+
+
+def water_eq(x):
+    """6 dB/oct low-pass at 2.5 kHz and -5 dB across 1-4 kHz (a broad dip centred on 2 kHz)."""
+    return eq(filt(x, 'low', 2500, 1), 'peak', 2000, -5.0, 0.7)
+
+
+def water_weight(x, t, rng, trim=(3.8, 5.4), trim_db=-3.5):
+    """The surf with weight: water_eq, the 3.8-5.4 s peaks trimmed, and +5 dB at 60-110 Hz
+    riding slow swells of 2-3 s (the mass of water moving under the hull)."""
+    y = water_eq(x)
+    a, b = trim
+    ramp = np.clip(np.minimum((t - a) / 0.25, (b - t) / 0.25), 0, 1)
+    y = y * db(trim_db * ramp)
+    n = y.shape[1]
+    m = np.zeros(n)
+    s = t[0]
+    while s < t[-1]:
+        d = rng.uniform(2.0, 3.0)
+        u = np.clip((t - s) / d, 0, 1)
+        m += (0.55 + 0.45 * rng.random()) * np.sin(np.pi * u) ** 2 * ((t >= s) & (t < s + d))
+        s += d
+    band = filt(y, 'band', (60, 110), 2)
+    e_band = np.mean(band ** 2)
+    low = np.stack([filt(rng.standard_normal(n), 'band', (60, 110), 2) for _ in range(2)])
+    low = (0.6 * low + 0.4 * low.mean(0)) * m
+    low *= np.sqrt((10 ** 0.5 - 1) * e_band / (np.mean(low ** 2) + 1e-20))
+    return y + low

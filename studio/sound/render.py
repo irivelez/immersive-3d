@@ -265,7 +265,7 @@ def smooth(u):
     return u * u * (3 - 2 * u)
 
 
-def film_quiet(arg=None, levels=(-22.5, -27.8, -28.5)):
+def film_quiet(arg=None, levels=(-22.5, -27.8, -28.5), v=4):
     """v3 (creative director, after Neon's review): no voices, no footsteps; surf, then wind with
     the harbour far behind, then the hall's room tone. Times follow the timeline."""
     import quiet
@@ -286,8 +286,14 @@ def film_quiet(arg=None, levels=(-22.5, -27.8, -28.5)):
     peaks = [(-3.5 * k, 0.8), (1.2 * k, 0.75), (4.7 * k, 1.0), (4.7 * k + 6.6, 0.85), (4.7 * k + 11.3, 0.7),
              (4.7 * k + 17.2, 0.9), (4.7 * k + 22.3, 0.8), (4.7 * k + 27.5, 0.85)]
     surf, env = quiet.surf(dur + pre, rng, peaks=peaks, offset=pre)
-    surf = quiet.tone(quiet.eq(surf, 'highshelf', 4000, 4.0))
+    if v >= 4:
+        # v4 (Neon on v3: "shower spray, no weight of water"): weight in place of spray.
+        surf = quiet.water_weight(quiet.tone(surf), t, rng)
+    else:
+        surf = quiet.tone(quiet.eq(surf, 'highshelf', 4000, 4.0))
     wind = quiet.tone(quiet.wind(dur + pre, rng))
+    if v >= 4:
+        wind = filt(wind, 'low', 1200, 1)  # colonnade air, 6 dB/oct above 1.2 kHz
     # The harbour: full until a second before the cut, then down 15 dB over 3.5 s while a
     # low-pass sweeps to 1.8 kHz; it stays as the harbour far behind.
     f0, f1 = sea_end - 1.0, sea_end + 2.5
@@ -296,21 +302,36 @@ def film_quiet(arg=None, levels=(-22.5, -27.8, -28.5)):
     win = lambda a, b: slice(int((a + pre) * SR), int((b + pre) * SR))
     harbour *= db(levels[0] - scenes.loudness(harbour[:, win(1.2, f0)]))
     # Small laps against the hull and the stones, 15-40 ms at 1.5-6 kHz, peaking near -22 dBFS.
-    lp = quiet.tone(quiet.eq(quiet.laps(n_all, rng, env, rate=2.4), 'highshelf', 4000, 4.0))
-    lp *= db(-21.0) / (np.max(np.abs(lp)) + 1e-12)
+    lp = quiet.laps(n_all, rng, env, rate=2.4)
+    lp = quiet.water_eq(quiet.tone(lp)) if v >= 4 else quiet.tone(quiet.eq(lp, 'highshelf', 4000, 4.0))
+    lp *= db(-21.0 if v < 4 else -24.0) / (np.max(np.abs(lp)) + 1e-12)
     harbour += quiet.sweep_lowpass(lp, np.exp(np.log(20000) + (np.log(1800) - np.log(20000)) * u)) * db(-15 * u)
     wind_in = smooth((t - (sea_end - 2.0)) / 3.0)
     gw = 0.0
+    rms = lambda x: 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)
     for _ in range(4):
         outside = harbour + wind * wind_in * db(gw)
-        gw += levels[1] - scenes.loudness(outside[:, win(sea_end + 4.0, door - 2.5)])
+        if v >= 4:
+            gw += -40.0 - rms(outside[:, win(sea_end + 3.0, door - 3.0)])  # Neon: -38 to -42 dBFS RMS
+        else:
+            gw += levels[1] - scenes.loudness(outside[:, win(sea_end + 4.0, door - 2.5)])
     outside = harbour + wind * wind_in * db(gw)
     # Under the porch roof, nearing the door: a little quieter and duller.
     p = smooth((t - (door - 3.0)) / 2.5)
     porch = quiet.sweep_lowpass(outside, np.exp(np.log(20000) + (np.log(7000) - np.log(20000)) * p)) * db(-3 * p)
     wet, bleed = quiet.hall_room(outside, rng)
     room = 0.84 * wet + 0.55 * bleed
-    room *= db(levels[2] - scenes.loudness(room[:, win(door + 2.0, dur - 1.0)]))
+    if v >= 4:
+        # Quieter than outside, and dark: air absorption over a 5 s decay (12 dB/oct at 600 Hz).
+        room = filt(room, 'low', 600, 2)
+        # A still room: ride out the far swells that reach it through the door (slow leveller,
+        # 2 s smoothing, 80 % of the deviation removed).
+        envl = np.sqrt(filt(np.mean(room ** 2, axis=0), 'low', 0.25, 1) + 1e-20)
+        ref = np.sqrt(np.mean(room[:, win(door + 2.0, dur - 1.0)] ** 2))
+        room *= (ref / envl) ** 0.8
+        room *= db(-44.5 - rms(room[:, win(door + 2.0, dur - 1.0)]))
+    else:
+        room *= db(levels[2] - scenes.loudness(room[:, win(door + 2.0, dur - 1.0)]))
     v = np.clip((t - (door - 0.5)) / 1.5, 0, 1)
     mix = porch * np.cos(v * np.pi / 2) + room * np.sin(v * np.pi / 2)
     mix = mix[:, int(pre * SR):int(pre * SR) + n]
@@ -332,6 +353,8 @@ def film_quiet(arg=None, levels=(-22.5, -27.8, -28.5)):
     except subprocess.CalledProcessError:
         ffmpeg('-i', wav, '-c:a', 'aac', '-b:a', '256k', m4a)
     # Measurements: loudness per section, correlation in the hall, energy by band.
+    seg_rms = {name: round(rms(mix[:, int(a * SR):int(b * SR)]), 1) for name, a, b in
+               (('harbour 1.2-5', 1.2, sea_end - 1.0), ('colonnade', sea_end + 3.0, door - 0.5), ('hall', door + 2.0, dur - 1.0))}
     seg_l = {name: round(scenes.loudness(mix[:, int(a * SR):int(b * SR)]), 1) for name, a, b in
              (('harbour 1.2-5', 1.2, sea_end - 1.0), ('walk+steps', sea_end + 4.0, door - 0.5), ('hall', door + 2.0, dur - 1.0))}
     h = mix[:, int((door + 2.0) * SR):int((dur - 1.0) * SR)]
@@ -339,8 +362,9 @@ def film_quiet(arg=None, levels=(-22.5, -27.8, -28.5)):
     spec = np.abs(np.fft.rfft(mix.mean(0))) ** 2
     f = np.fft.rfftfreq(n, 1 / SR)
     low, high = float(spec[f < 300].sum() / spec.sum()), float(spec[f > 4000].sum() / spec.sum())
-    meta = dict(version='v3 quiet', timeline_version=tl.get('version'), duration=dur, samples=n, sample_rate=SR,
+    meta = dict(version=f'v{v} quiet', timeline_version=tl.get('version'), duration=dur, samples=n, sample_rate=SR,
                 loudness_lufs=round(scenes.loudness(mix), 1), peak_dbfs=round(peak_db(mix), 1), sections_lufs=seg_l,
+                sections_rms_dbfs=seg_rms,
                 hall_lr_correlation=round(corr, 3), energy_below_300hz=round(low, 3), energy_above_4khz=round(high, 4))
     with open(os.path.join(out, 'arrival-mix.json'), 'w') as fh:
         json.dump(meta, fh, indent=1)
