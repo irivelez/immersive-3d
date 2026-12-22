@@ -84,9 +84,16 @@ Three things are lost without her Mac:
 - **Device tests:** M4 is measured on her own laptop and phone.
 - **This session's local agents:** they are not lost work, because each one leaves its work in a PR.
 
-To hand the lead to Astra in Codex, paste this:
+To hand the lead to Astra in Codex's cloud, where work continues while the owner's computer sleeps ([Codex Cloud](https://learn.chatgpt.com/docs/cloud)):
+
+1. In Codex, choose **Work in > Cloud**, then **Create environment** for `irivelez/immersive-3d`, connecting GitHub if asked. Select **Get started**, check the setup, then **Publish**.
+2. Under the environment's **Network access**, allow unrestricted internet access. The lead needs GitHub, npm, `api.runpod.io` and each pod at `<pod>-8000.proxy.runpod.net`, and an allowlist needs its own entry for every subdomain ([cloud environments](https://learn.chatgpt.com/codex/environments/cloud-environments)).
+3. To render, save a new RunPod key in the environment as `RUNPOD_API_KEY`. An HTTP secret keeps the raw key out of the task and should be enough, because `runpod.py` sends the key only in the `Authorization` header to `api.runpod.io`, never to a pod; this is untested. An environment variable also works, and the task can then read the key.
+4. Paste this:
 
 > You are now the lead of irivelez/immersive-3d. Read docs/production/HANDOFF.md, docs/production/BRIEF.md and the "How to continue" section of every open pull request. Drive M1 to M4, running independent work in parallel. Use one branch and one draft PR per change. Render only on the RunPod farm, with RUNPOD_API_KEY from your environment. Stay within docs/production/BUDGET.md and ask the owner before spending more. Never publish or deploy: hosting is her decision. Update HANDOFF.md at each merge point. Report to her with the result first, a link and proof.
+
+Codex's documentation describes the owner opening each pull request after reviewing the work, and does not say that a cloud task can open one itself. A GitHub token in the environment would let the lead open them; that is a new key, so it is the owner's decision.
 
 ## The lead's loop
 
