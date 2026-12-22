@@ -11,7 +11,7 @@ This file lets any agent take over as lead, whether Astra in Codex, Claude in a 
 | The look bible: eight path-traced frames at 3840 x 2160 | [m0/frames](m0/frames/README.md): previews at 1600 px. The 16-bit PNGs are not in git. | Final for M0. Verdicts in [reviews](reviews/2026-12-21-finals.md). |
 | The arrival film: two cuts from the colonnaded walk through the great door into the hall, with location sound | Not in git, because it is video. The owner has both files. The code is in [#35](https://github.com/irivelez/immersive-3d/pull/35) and the sound in [#46](https://github.com/irivelez/immersive-3d/pull/46). | The second cut, 19 s, is the one to show: it goes dark at the door and comes up inside it, and its sound can be heard on a laptop (−27 LUFS). A fresh Neon failed both cuts as footage ([review](reviews/2026-12-21-finals.md)). The opening at sea is missing: most of its frames finished on pods that ended themselves while the Mac slept, and no money was left to render them again. |
 | The panorama tour: Cycles panoramas you look around in the browser, moving from point to point | Merged in [#36](https://github.com/irivelez/immersive-3d/pull/36). Its How to continue section explains how to build and serve it. | Eight of ten points are good enough to show. P01 and P02 still show the placeholder harbour, and the interiors predate today's air and people: about 1.5 GPU-hours of renders are owed. A private preview: hosting is the owner's decision. |
-| The M1 bay: Cycles light baked into a walkable WebGL bay | [#8](https://github.com/irivelez/immersive-3d/pull/8), with sunbeams and air in [#37](https://github.com/irivelez/immersive-3d/pull/37) | In progress (Astra). A fresh reviewer said the reveal could briefly pass for footage, until stepped marble highlights and repeated surfaces gave it away. |
+| The lit hall, called the M1 bay: Cycles light and studio surfaces baked for the whole 162 m hall, walkable in the browser | [#8](https://github.com/irivelez/immersive-3d/pull/8), with sunbeams and air in [#37](https://github.com/irivelez/immersive-3d/pull/37) | In progress (Astra). A fresh reviewer said the reveal could briefly pass for footage, until stepped marble highlights and repeated surfaces gave it away. Its baked files are not in git: see [Baked files of the lit hall](#baked-files-of-the-lit-hall). |
 
 ## Where it stands
 
@@ -33,7 +33,18 @@ The version made before 20 December, which the owner credits to Astra, is the on
 - **Not carried over yet:** the three encounters, the guided walk, the spatial sound engine and the illustrated fallback. The brief keeps all of them, so M3 is not done without them.
 - **Before you start,** walk through it. No record shows that the lead or the teams of 20 and 21 December did; they worked from its code and documents. [research/codebase-map.md](research/codebase-map.md) says what each module does and what ties it to the old room.
 
+## Baked files of the lit hall
+
+[#8](https://github.com/irivelez/immersive-3d/pull/8) calls its work a bay, but its bake covers the whole hall in six sections, from 0 to 162 m. The baked files are not in git.
+
+- **The only complete copy** is on the owner's Mac, in `.scratch/astra-bake/studio/out/m1-local/`: 26 files, 82 MB. On 22 December each one matched the checksum in its `bay.json`. Keep it: baking the hall again needs GPU money. `studio/out/web-bay/` beside it holds the built page with the same files.
+- **To serve it from source,** set `BAY_ASSETS` to that folder and use `apps/web/vite.bay.config.mjs` on `web/bake-pipeline`.
+- **What it lacks:** the 30 reading-set objects of the later bake `astra-140226-17572`. Only that bake's manifest was kept.
+- **`.scratch/astra-bake` is no longer a git checkout.** The lead's clean-up on 22 December removed its git data. Its files match `web/bake-pipeline` at fcbd88a, so no work was lost. Make a new worktree to continue that branch.
+
 ## What to do next, in order of value
+
+*This is the previous lead's list, for background only. On 22 December the owner said she will give Astra its goal herself, so take the goal from her.*
 
 1. **M1: make the bay pass as footage.** Fix #8's check (see the table below), merge [#37](https://github.com/irivelez/immersive-3d/pull/37) into `web/bake-pipeline`, build the cut-down first-frame pages from [m4/first-frame.md](m4/first-frame.md), and run the blind footage test with a fresh Astra and a fresh Claude. Astra leads this in #8.
 2. **Fix what the reviewers named in the finals** (below), cheapest first: exposure and white balance trims in `studio/shots/shots.json`, then materials, then geometry. Re-render at review quality and judge again.
@@ -82,12 +93,13 @@ These are the teams' own notes, in their words where possible, plus the reviewer
 
 ## Running without the owner's Mac
 
-Nothing in the build needs her Mac:
+Apart from the baked hall files, nothing in the build needs her Mac:
 - The code, decisions, briefs and reviews are on GitHub.
 - The GPUs are on RunPod.
 - A cloud lead needs only `RUNPOD_API_KEY` in its environment. Her cloud environment `3d-video` holds a RunPod key. Keys are revoked after each run, so check it with `runpod.py balance` first.
 
-Three things are lost without her Mac:
+Four things are lost without her Mac:
+- **The baked hall files:** the only complete copy is on the Mac ([details](#baked-files-of-the-lit-hall)). A cloud task cannot show the lit hall without them unless the hall is baked again, which costs GPU money.
 - **Neon:** its Gemini login lives on the Mac. A Gemini key in a cloud environment would be a new key and needs her approval.
 - **Device tests:** M4 is measured on her own laptop and phone.
 - **This session's local agents:** they are not lost work, because each one leaves its work in a PR.
@@ -97,7 +109,7 @@ To hand the lead to Astra in Codex's cloud, where work continues while the owner
 1. In Codex, choose **Work in > Cloud**, then **Create environment** for `irivelez/immersive-3d`, connecting GitHub if asked. Select **Get started**, check the setup, then **Publish**.
 2. Under the environment's **Network access**, allow unrestricted internet access. The lead needs GitHub, npm, `api.runpod.io` and each pod at `<pod>-8000.proxy.runpod.net`, and an allowlist needs its own entry for every subdomain ([cloud environments](https://learn.chatgpt.com/codex/environments/cloud-environments)).
 3. To render, save a new RunPod key in the environment as `RUNPOD_API_KEY`. An HTTP secret keeps the raw key out of the task and should be enough, because `runpod.py` sends the key only in the `Authorization` header to `api.runpod.io`, never to a pod; this is untested. An environment variable also works, and the task can then read the key.
-4. Paste this:
+4. Give it your goal. This is the previous lead's draft, if you want one to start from:
 
 > You are now the lead of irivelez/immersive-3d. Read docs/production/HANDOFF.md, docs/production/BRIEF.md and the "How to continue" section of every open pull request. Drive M1 to M4, running independent work in parallel. Use one branch and one draft PR per change. Render only on the RunPod farm, with RUNPOD_API_KEY from your environment. Stay within docs/production/BUDGET.md and ask the owner before spending more. Never publish or deploy: hosting is her decision. Update HANDOFF.md at each merge point. Report to her with the result first, a link and proof.
 
