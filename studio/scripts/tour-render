@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Render points of the look-around tour on the farm and bring back their JPEGs.
+#   studio/scripts/tour-render POINT[,POINT...] [-- tour.py arguments]
+#   studio/scripts/tour-render P06_inside -- --width 1024 --samples 128     # a quick test
+#   studio/scripts/tour-render P06_inside,P07_nave -- --samples 256         # 4096 x 2048 finals
+# Points are keys of studio/shots/tour.json; they render one after another in one farm job.
+# Commit first: the farm renders the pushed commit (see studio/farm/run). The images land in
+# studio/out/farm/JOB/ (or $FARM_OUT/JOB/): POINT-4096.jpg, POINT-2048.jpg, POINT-512.jpg
+# and POINT.json. apps/web/scripts/tour-panos.mjs gathers them for the page.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+points="${1:?usage: tour-render POINT[,POINT...] [-- tour.py arguments]}"
+shift
+[[ "${1:-}" == "--" ]] && shift
+preset=final
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  [[ "${args[$i]}" == "--preset" ]] && preset="${args[$((i + 1))]}"
+done
+extra="$(printf ' %q' "$@")"
+[[ "$extra" == " ''" ]] && extra=""
+line="flock /workspace/jobs/fetch.lock python3 studio/scripts/fetch_assets.py --preset $preset >/dev/null"
+line+=" && for p in ${points//,/ }; do"
+line+=' $BLENDER --background --factory-startup --threads 8 --python-exit-code 1'
+line+=" --python studio/scripts/tour.py -- --shot \$p --preset $preset --out \$OUT$extra || exit 1; done"
+FARM_MAX_MB="${FARM_MAX_MB:-60}" exec "$here/../farm/run" "$line"
