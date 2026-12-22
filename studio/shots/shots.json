@@ -76,5 +76,15 @@
     "camera": { "pos": [-14.6, 54.0, 15.8], "look_at": [5.55, 62.1, 0.74], "focal": 28.0 },
     "white_balance": 8200,
     "exposure_bias": -0.8
+  },
+  "S10_syssition": {
+    "title": "The common dining hall of the scholars",
+    "modules": ["syssition"],
+    "sun": "hall",
+    "haze": 0.0,
+    "syssition_air": 0.0025, "haze_anisotropy": 0.6,
+    "camera": { "pos": [23.2, -122.9, -0.5], "look_at": [62.0, -124.3, -0.5], "focal": 24.0, "shift_y": 0.12 },
+    "white_balance": 8200,
+    "exposure_bias": -0.5
   }
 }

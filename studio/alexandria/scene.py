@@ -17,6 +17,7 @@ GROUPS = {
     "harbour": ["alexandria.spaces.harbour"],
     "dressing": ["alexandria.props.dressing"],
     "people": ["alexandria.people.cast"],
+    "syssition": ["alexandria.spaces.syssition", "alexandria.props.dining"],
 }
 
 
