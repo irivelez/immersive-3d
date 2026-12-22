@@ -30,13 +30,36 @@ These are the eight reference frames that milestone M0 asks for. Blender Cycles 
 
 ## Verdicts
 
-Neon and Astra's review of all eight finals began once S1's preview landed at 19:48. Their verdicts were not in when this page was written; they will be added here.
+Neon and Astra judged the eight 1600 px previews at 21:37. Each reviewer was fresh and was asked the same question. The full review is in [docs/production/reviews/2026-12-21-finals.md](../../reviews/2026-12-21-finals.md).
 
-The lead has approved S5, S6 and S8 as rendered, and S4 with both door leaves open.
+| Shot | v1 (Neon / Astra) | Finals (Neon / Astra) |
+| --- | --- | --- |
+| S1 Arrival by sea | FAIL / FAIL | FAIL / FAIL |
+| S2 The forecourt | FAIL / CLOSE | FAIL / CLOSE |
+| S3 The colonnaded walk | FAIL / CLOSE | CLOSE / CLOSE |
+| S4 The threshold | CLOSE / CLOSE | CLOSE / CLOSE |
+| S5 The reveal | CLOSE / CLOSE | CLOSE / CLOSE |
+| S6 Looking up | CLOSE / PASS | CLOSE / PASS |
+| S7 The stacks | FAIL / FAIL | FAIL / FAIL |
+| S8 The reading floor | FAIL / FAIL | FAIL / FAIL |
+
+Where the two reviewers agree, most important first:
+1. The people are the first giveaway in S2, S3, S7 and S8. They look stiff, glossy and doll-like, and their feet barely meet the floor.
+2. The stone shows no wear or variation.
+3. The harbour needs real water, wakes, bellied sails and rigging.
+4. S8's sun pools clip: bring it down 0.8 to 1.2 stops. Its columns fill about half the frame: move the camera along the gallery and use a 35 to 40 mm lens.
+5. Repetition shows in the rolls, the cupboards and the rosettes.
+
+They also noted:
+- S4's left leaf is crushed to black: lift it about 0.8 stop.
+- Neon saw a roof slab poking out behind S2's pediment.
+- S5 needs more height: tilt the camera up 6 to 8°.
+
+The lead approved S1, S4, S5, S6 and S8 as rendered.
 
 ### Notes for the next round
 
-Astra reviewed S5, S6 and S8 at 1600 px at 17:02. These notes are recorded here but not applied: the finals render `studio/shots/shots.json` as it stands on `main`.
+Astra reviewed S5, S6 and S8 at 1600 px at 17:02. These notes are recorded here but not applied: the finals render `studio/shots/shots.json` as it stands on `main`. For S8's exposure and camera, the finals review above is newer and goes further, so follow that.
 
 | Shot | Change | Why | Worst tell |
 | --- | --- | --- | --- |
@@ -48,11 +71,10 @@ Retest each change against the current frame at the same size. S5 should show bo
 
 ## Still wrong
 
-- S8: the sun patches clip. In the patch right of the table, 82% of the sampled pixels are at 250 or above (Astra).
-- S5: the figures and galleries on the left sit in deep shadow, and the floor in shade reads cool grey. The floor's gloss is left to the next round: no material changes went into the finals.
+Besides the reviewers' points above:
+- S5: the floor in shade reads cool grey. The floor's gloss is left to the next round: no material changes went into the finals.
 - S6: the deepest aisle shade goes nearly black. At 1:1 and 2.5 times the brightness it shows a faint mottle at 512 samples.
 - S7: at 1:1 and twice the brightness, the hazy ceiling joists show a mild mottle.
-- S4: the open bronze leaves read as near-black slabs in the reveals.
 - S5, S6 and S8 were not re-rendered at 1536 samples, the level found clean in deep shade.
 - The hall frames use the true 0.53° sun, so the clerestory grille prints softly in the sun pools.
 
