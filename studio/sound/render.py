@@ -470,15 +470,105 @@ def loops_quiet():
     print(f'loops total {total / 1024:.0f} kB')
 
 
+def v4_beds(seed=41, sec=(40.0, 40.0, 60.0)):
+    """The three v4 places as seamless beds (Neon passed v4 on 2026-12-21): harbour water with
+    weight, colonnade air with the harbour far behind, the hall's dark still room tone. Levels
+    follow the film: -25, -39.5 and -44.5 dBFS RMS."""
+    import quiet
+    rms = lambda x: 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)
+    rng = np.random.default_rng(seed)
+    # Harbour
+    n = int(sec[0] * SR)
+    surf, env = quiet.surf(sec[0], rng, periodic=True)
+    water = quiet.water_weight_loop(quiet.tone(surf, circular=True), rng)
+    lp = quiet.laps(n, rng, env, rate=2.4, periodic=True)
+    lp = quiet.eq(quiet.filt(quiet.tone(lp, circular=True), 'low', 2500, 1, True), 'peak', 2000, -5.0, 0.7, True)
+    harbour = water * db(-25.0 - rms(water)) + lp * db(-24.0) / (np.max(np.abs(lp)) + 1e-12)
+    # Colonnade
+    n = int(sec[1] * SR)
+    s1, _ = quiet.surf(sec[1], rng, periodic=True)
+    far = filt(quiet.tone(s1, circular=True), 'low', 1800, 2, circular=True)
+    wind = filt(quiet.tone(quiet.wind(sec[1], rng, periodic=True), circular=True), 'low', 1200, 1, circular=True)
+    walk = wind * db(-41.0 - rms(wind)) + far * db(-46.0 - rms(far))
+    walk *= db(-39.5 - rms(walk))
+    # Hall: the outside bleeding in through the door, dark and still
+    s2, _ = quiet.surf(sec[2], rng, periodic=True)
+    w2 = quiet.tone(quiet.wind(sec[2], rng, periodic=True), circular=True)
+    f2 = filt(quiet.tone(s2, circular=True), 'low', 1800, 2, circular=True)
+    outside = w2 * db(-41.0 - rms(w2)) + f2 * db(-46.0 - rms(f2))
+    wet, bleed = quiet.hall_room(outside, rng, periodic=True)
+    hall = filt(0.84 * wet + 0.55 * bleed, 'low', 600, 2, circular=True)
+    hall = quiet.level_still(hall, periodic=True)
+    hall *= db(-44.5 - rms(hall))
+    return dict(harbour=harbour, walk=walk, hall=hall)
+
+
+def loops_v4():
+    dest = os.path.join(REPO, 'apps', 'web', 'public', 'sound')
+    os.makedirs(dest, exist_ok=True)
+    beds = v4_beds()
+    meta, total = {}, 0
+    for name, rate in (('harbour', '48k'), ('walk', '32k'), ('hall', '32k')):
+        x = beds[name]
+        tmp = os.path.join(SCRATCH, 'sound', 'loops', f'{name}.wav')
+        write24(tmp, x)
+        ogg = os.path.join(dest, f'{name}.ogg')
+        encode_loop(x, ogg, rate)
+        y = decode(ogg)
+        assert y.shape[1] == x.shape[1], f'{name}: decoded {y.shape[1]} samples, expected {x.shape[1]}'
+        e = y - x
+        w = int(0.01 * SR)
+        seam = np.sqrt(np.mean(np.concatenate([e[:, -w:], e[:, :w]], axis=1) ** 2))
+        med = np.median([np.sqrt(np.mean(e[:, i:i + 2 * w] ** 2)) for i in range(0, e.shape[1] - 2 * w, 2 * w)])
+        jump = np.max(np.abs(x[:, 0] - x[:, -1]))
+        step = np.percentile(np.abs(np.diff(x, axis=1)), 99)
+        r = 20 * np.log10(np.sqrt(np.mean(x ** 2)))
+        size = os.path.getsize(ogg)
+        total += size
+        meta[name] = dict(file=f'{name}.ogg', samples=x.shape[1], sample_rate=SR, seconds=x.shape[1] / SR,
+                          loopStart=0.0, loopEnd=x.shape[1] / SR, rms_dbfs=round(r, 1),
+                          loudness_lufs=round(scenes.loudness(x), 1), bytes=size)
+        print(f'loop {name:8s} {x.shape[1] / SR:4.0f} s  decoded {y.shape[1]}/{x.shape[1]}  source seam {jump:.5f} '
+              f'(99th step {step:.5f})  codec error at seam {20 * np.log10(seam):.1f} dB vs median {20 * np.log10(med):.1f}  '
+              f'L/R {np.corrcoef(x[0], x[1])[0, 1]:.2f}  {r:.1f} dBFS RMS  {scenes.loudness(x):.1f} LUFS  '
+              f'peak {peak_db(x):.1f}  {size / 1024:.0f} kB', flush=True)
+    with open(os.path.join(dest, 'loops.json'), 'w') as f:
+        json.dump(dict(_doc='Seamless location beds, v4 (the arrival film\'s sound, passed by Neon 2026-12-21): no '
+                            'voices or steps. Ogg Opus, 48 kHz stereo, our own synthesis (studio/sound), CC0. Levels '
+                            'follow the film: harbour loudest, colonnade 14.5 dB under it, the hall 19.5 dB under it. '
+                            'Play with AudioBufferSourceNode.loop = true; set loopStart and loopEnd (seconds) to guard '
+                            'against decoders that keep encoder padding.', loops=meta), f, indent=1)
+    print(f'loops total {total / 1024:.0f} kB')
+
+
+def stems_v4():
+    """48 kHz 24-bit stems of v4: the three beds (seamless) and the threshold, cut from the passed
+    film mix (12-26 s, the door at 6 s into the stem)."""
+    out = os.path.join(SCRATCH, 'sound', 'stems')
+    os.makedirs(out, exist_ok=True)
+    beds = v4_beds(seed=51)
+    for name in ('harbour', 'walk', 'hall'):
+        write24(os.path.join(out, f'{name}.wav'), beds[name])
+        report(f'stem {name}', beds[name])
+    film = decode(os.path.join(SCRATCH, 'film', 'sound', 'arrival-mix.wav'))
+    th = fade(film[:, int(12.0 * SR):int(26.0 * SR)], 0.3, 1.0)
+    write24(os.path.join(out, 'threshold.wav'), th)
+    report('stem threshold', th)
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'all'
     if cmd in ('stems', 'all'):
+        stems_v4()
+    if cmd == 'stems-v2':
         stems()
-    if cmd in ('film', 'all'):
-        film_quiet(sys.argv[2] if cmd == 'film' and len(sys.argv) > 2 else None)
+    if cmd == 'film':
+        film_quiet(sys.argv[2] if len(sys.argv) > 2 else None)
     if cmd == 'film-v2':
         film(sys.argv[2] if len(sys.argv) > 2 else None)
     if cmd in ('loops', 'all'):
+        loops_v4()
+    if cmd == 'loops-v3':
         loops_quiet()
     if cmd == 'loops-v2':
         loops()

@@ -295,3 +295,40 @@ def water_weight(x, t, rng, trim=(3.8, 5.4), trim_db=-3.5):
     low = (0.6 * low + 0.4 * low.mean(0)) * m
     low *= np.sqrt((10 ** 0.5 - 1) * e_band / (np.mean(low ** 2) + 1e-20))
     return y + low
+
+
+def circ_smooth(p, hz):
+    """Zero-phase first-order smoothing of a periodic signal (FFT), for envelopes of loops."""
+    n = len(p)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    return np.fft.irfft(np.fft.rfft(p) / np.sqrt(1 + (f / hz) ** 2), n)
+
+
+def water_weight_loop(x, rng):
+    """water_weight for a loop: circular filters, and 2-3 s swell bumps that tile the loop."""
+    y = eq(filt(x, 'low', 2500, 1, True), 'peak', 2000, -5.0, 0.7, True)
+    n = y.shape[1]
+    dur = n / SR
+    k = max(1, int(round(dur / 2.5)))
+    d = rng.uniform(2.0, 3.0, k)
+    d *= dur / d.sum()
+    t = np.arange(n) / SR
+    m = np.zeros(n)
+    s = 0.0
+    for di in d:
+        u = np.clip((t - s) / di, 0, 1)
+        m += (0.55 + 0.45 * rng.random()) * np.sin(np.pi * u) ** 2 * ((t >= s) & (t < s + di))
+        s += di
+    band = filt(y, 'band', (60, 110), 2, True)
+    e_band = np.mean(band ** 2)
+    low = np.stack([filt(noise(n, rng, 0.0), 'band', (60, 110), 2, True) for _ in range(2)])
+    low = (0.6 * low + 0.4 * low.mean(0)) * m
+    low *= np.sqrt((10 ** 0.5 - 1) * e_band / (np.mean(low ** 2) + 1e-20))
+    return y + low
+
+
+def level_still(x, strength=0.8, hz=0.25, periodic=False):
+    """Slow leveller: remove `strength` of the slow level swings (the room stays still)."""
+    p = np.mean(x ** 2, axis=0)
+    env = np.sqrt(np.maximum(circ_smooth(p, hz) if periodic else filt(p, 'low', hz, 1), 1e-20))
+    return x * (np.sqrt(np.mean(p)) / env) ** strength

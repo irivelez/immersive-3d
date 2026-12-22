@@ -1,5 +1,5 @@
 {
- "_doc": "Seamless location beds (v3: no voices or steps), Ogg Opus, 48 kHz stereo. Our own synthesis (studio/sound), CC0. Play with AudioBufferSourceNode.loop = true; set loopStart and loopEnd (seconds) to guard against decoders that keep encoder padding.",
+ "_doc": "Seamless location beds, v4 (the arrival film's sound, passed by Neon 2026-12-21): no voices or steps. Ogg Opus, 48 kHz stereo, our own synthesis (studio/sound), CC0. Levels follow the film: harbour loudest, colonnade 14.5 dB under it, the hall 19.5 dB under it. Play with AudioBufferSourceNode.loop = true; set loopStart and loopEnd (seconds) to guard against decoders that keep encoder padding.",
  "loops": {
   "harbour": {
    "file": "harbour.ogg",
@@ -8,8 +8,9 @@
    "seconds": 40.0,
    "loopStart": 0.0,
    "loopEnd": 40.0,
-   "loudness_lufs": -26.0,
-   "bytes": 300708
+   "rms_dbfs": -25.0,
+   "loudness_lufs": -22.5,
+   "bytes": 301092
   },
   "walk": {
    "file": "walk.ogg",
@@ -18,8 +19,9 @@
    "seconds": 40.0,
    "loopStart": 0.0,
    "loopEnd": 40.0,
-   "loudness_lufs": -31.0,
-   "bytes": 169884
+   "rms_dbfs": -39.5,
+   "loudness_lufs": -36.6,
+   "bytes": 133743
   },
   "hall": {
    "file": "hall.ogg",
@@ -28,8 +30,9 @@
    "seconds": 60.0,
    "loopStart": 0.0,
    "loopEnd": 60.0,
-   "loudness_lufs": -32.0,
-   "bytes": 256402
+   "rms_dbfs": -44.5,
+   "loudness_lufs": -43.0,
+   "bytes": 225905
   }
  }
 }

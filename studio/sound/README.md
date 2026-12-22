@@ -6,14 +6,47 @@ style of the old WebAudio score (`apps/web/src/sound.ts`). There are no recordin
 there is nothing to add to `studio/assets/manifest.json`.
 
 ```bash
-python3 studio/sound/render.py film     # v3 mix to origin/studio/film:studio/film/timeline.json (or a path)
-python3 studio/sound/render.py loops    # v3 browser beds: apps/web/public/sound/*.ogg and loops.json
-python3 studio/sound/render.py stems    # the v2 stems (voices, steps), 48 kHz 24-bit
-python3 studio/sound/render.py film-v2  # the v2 mix, kept for reference
-python3 studio/sound/render.py loops-v2
+python3 studio/sound/render.py loops    # v4 browser beds: apps/web/public/sound/*.ogg and loops.json
+python3 studio/sound/render.py stems    # v4 stems, 48 kHz 24-bit: harbour, walk, hall (seamless) and threshold
+python3 studio/sound/render.py film     # re-render the v4 film mix (only on request: the passed mix is final)
+python3 studio/sound/render.py all      # loops and stems, not the film
 ```
 
-## Current: v3, a quiet ambience that sounds real
+## Current: v4, passed by Neon on 2026-12-21
+
+Neon's verdict on the v4 film mix was "Yes … ready to accompany the film tonight … Ship it."
+(`.scratch/neon/r8/neon-v4.txt`). v4 is v3 below with two fixes after Neon's review of v3:
+
+- **Inside quieter than outside.** Colonnade -39.5 dBFS RMS with a 6 dB/oct low-pass at 1.2 kHz.
+  Hall -44.5 dBFS RMS with a 12 dB/oct low-pass at 600 Hz on the room and its reverb, and a slow
+  leveller so the far swells don't lift it.
+- **Water with weight.** Harbour (-25 dBFS RMS, the loudest place): a 6 dB/oct low-pass at 2.5 kHz,
+  -5 dB across 1–4 kHz and +5 dB at 60–110 Hz riding 2–3 s swells. In the film only, the 3.8–5.4 s
+  peaks are trimmed 3.5 dB.
+- **Film measurements** (timeline v2, 29.000 s):
+
+  | Section | RMS (dBFS) | LUFS |
+  |---|---|---|
+  | Harbour | -24.9 | -22.5 |
+  | Colonnade | -39.4 | -36.7 |
+  | Hall | -44.5 | -43.2 |
+
+  The whole mix is -26.4 LUFS integrated with a true peak of -9.1 dBTP. Hall L/R correlation 0.03.
+- **Loops** (`render.loops_v4`), 645 kB in all. Each decodes to its exact length, and the codec error
+  at the seam equals the stream's median.
+
+  | Bed | Length | RMS (dBFS) |
+  |---|---|---|
+  | Harbour | 40 s | -25.0 |
+  | Walk | 40 s | -39.5 |
+  | Hall | 60 s | -44.5 |
+
+- **Stems** (`render.stems_v4`): the three beds, plus the threshold cut from the passed film mix
+  (12–26 s; the door is 6 s into the stem).
+
+The older renderers stay for reference only: `film-v2`, `stems-v2` and `loops-v3`.
+
+## v3, a quiet ambience that sounds real
 
 Neon listened to the v2 mix. It found fake formant voices, drum-pad footsteps on a metronome, a
 boxy and narrow hall, a hiss burst, and 80–94 % of the energy under 300 Hz. The creative
@@ -44,8 +77,8 @@ takes under a minute on a laptop. Rendered audio stays out of git:
 | Output | Where |
 |---|---|
 | Film mix (WAV 48 kHz 24-bit, AAC 256 kb/s, a JSON note of timeline version and loudness) | `.scratch/film/sound/arrival-mix.{wav,m4a,json}` |
-| Stems: harbour (on the quay), walk, threshold (one move from the podium steps into the hall), hall | `.scratch/sound/stems/*.wav` |
-| Loops (Ogg Opus, 48 kHz stereo, 710 kB in all) | `apps/web/public/sound/` with `loops.json` |
+| Stems (v4): harbour, walk and hall (seamless), and the threshold from the film mix | `.scratch/sound/stems/*.wav` |
+| Loops (Ogg Opus, 48 kHz stereo, 645 kB in all) | `apps/web/public/sound/` with `loops.json` |
 
 `.scratch` is the one in the main checkout, also when run from a worktree.
 
