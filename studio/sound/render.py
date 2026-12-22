@@ -470,7 +470,7 @@ def loops_quiet():
     print(f'loops total {total / 1024:.0f} kB')
 
 
-def v4_beds(seed=41, sec=(40.0, 40.0, 60.0)):
+def v4_beds(seed=41, sec=(40.0, 40.0, 60.0), wind_db=-44.5):
     """The three v4 places as seamless beds (Neon passed v4 on 2026-12-21): harbour water with
     weight, colonnade air with the harbour far behind, the hall's dark still room tone. Levels
     follow the film: -25, -39.5 and -44.5 dBFS RMS."""
@@ -484,21 +484,19 @@ def v4_beds(seed=41, sec=(40.0, 40.0, 60.0)):
     lp = quiet.laps(n, rng, env, rate=2.4, periodic=True)
     lp = quiet.eq(quiet.filt(quiet.tone(lp, circular=True), 'low', 2500, 1, True), 'peak', 2000, -5.0, 0.7, True)
     harbour = water * db(-25.0 - rms(water)) + lp * db(-24.0) / (np.max(np.abs(lp)) + 1e-12)
-    # Colonnade
-    n = int(sec[1] * SR)
-    s1, _ = quiet.surf(sec[1], rng, periodic=True)
-    far = filt(quiet.tone(s1, circular=True), 'low', 1800, 2, circular=True)
-    wind = filt(quiet.tone(quiet.wind(sec[1], rng, periodic=True), circular=True), 'low', 1200, 1, circular=True)
-    walk = wind * db(-41.0 - rms(wind)) + far * db(-46.0 - rms(far))
-    walk *= db(-39.5 - rms(walk))
+    # Colonnade, as in the film: mostly the harbour far behind (its weight kept, low-passed to
+    # 1.8 kHz), with light air under 1.2 kHz.
+    def outside(dur):
+        s, _ = quiet.surf(dur, rng, periodic=True)
+        far = filt(quiet.water_weight_loop(quiet.tone(s, circular=True), rng), 'low', 1800, 2, circular=True)
+        air = filt(quiet.tone(quiet.wind(dur, rng, periodic=True), circular=True), 'low', 1200, 1, circular=True)
+        x = far * db(-40.5 - rms(far)) + air * db(wind_db - rms(air))
+        return x * db(-39.5 - rms(x))
+    walk = outside(sec[1])
     # Hall: the outside bleeding in through the door, dark and still
-    s2, _ = quiet.surf(sec[2], rng, periodic=True)
-    w2 = quiet.tone(quiet.wind(sec[2], rng, periodic=True), circular=True)
-    f2 = filt(quiet.tone(s2, circular=True), 'low', 1800, 2, circular=True)
-    outside = w2 * db(-41.0 - rms(w2)) + f2 * db(-46.0 - rms(f2))
-    wet, bleed = quiet.hall_room(outside, rng, periodic=True)
+    wet, bleed = quiet.hall_room(outside(sec[2]), rng, periodic=True)
     hall = filt(0.84 * wet + 0.55 * bleed, 'low', 600, 2, circular=True)
-    hall = quiet.level_still(hall, periodic=True)
+    hall = quiet.level_still(hall, 0.9, periodic=True)
     hall *= db(-44.5 - rms(hall))
     return dict(harbour=harbour, walk=walk, hall=hall)
 

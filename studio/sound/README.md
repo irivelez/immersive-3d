@@ -32,8 +32,11 @@ Neon's verdict on the v4 film mix was "Yes … ready to accompany the film tonig
   | Hall | -44.5 | -43.2 |
 
   The whole mix is -26.4 LUFS integrated with a true peak of -9.1 dBTP. Hall L/R correlation 0.03.
-- **Loops** (`render.loops_v4`), 645 kB in all. Each decodes to its exact length, and the codec error
-  at the seam equals the stream's median.
+- **Loops** (`render.loops_v4`), 643 kB in all. The walk, and the outside that reaches the hall, are
+  layered as in the film: mostly the harbour far behind (with its weight, low-passed to 1.8 kHz) and
+  light air under 1.2 kHz. Each band (40–110 Hz, above 3 kHz, above 4 kHz) is within 1 dB of the
+  film's. Each loop decodes to its exact length, and the codec error at the seam equals the stream's
+  median. No click: the energy above 2 kHz in the 5 ms across each seam is at the stream's median.
 
   | Bed | Length | RMS (dBFS) |
   |---|---|---|
@@ -78,7 +81,7 @@ takes under a minute on a laptop. Rendered audio stays out of git:
 |---|---|
 | Film mix (WAV 48 kHz 24-bit, AAC 256 kb/s, a JSON note of timeline version and loudness) | `.scratch/film/sound/arrival-mix.{wav,m4a,json}` |
 | Stems (v4): harbour, walk and hall (seamless), and the threshold from the film mix | `.scratch/sound/stems/*.wav` |
-| Loops (Ogg Opus, 48 kHz stereo, 645 kB in all) | `apps/web/public/sound/` with `loops.json` |
+| Loops (Ogg Opus, 48 kHz stereo, 643 kB in all) | `apps/web/public/sound/` with `loops.json` |
 
 `.scratch` is the one in the main checkout, also when run from a worktree.
 
@@ -91,7 +94,8 @@ takes under a minute on a laptop. Rendered audio stays out of git:
   and block knocks.
 - `voices.py`: unintelligible voices (a glottal source through gliding formants) for the crew's
   calls and for reading aloud, a yellow-legged gull, a house sparrow, a rock dove's coo and wings.
-- `scenes.py`: the four places, with the levels and spaces below.
+- `scenes.py`: the four places of v2, with the levels and spaces below.
+- `quiet.py`: the quiet ambience of v3 and v4: surf, laps, wind, the hall's room and the tone EQ.
 - `render.py`: stems, the film mix and the loops.
 
 ## How the places are built (our design, from studio/dimensions.json)
@@ -131,4 +135,4 @@ ffmpeg's decoder: the decoded length matches to the sample, and the codec error 
 same as the stream's median codec error. Play each loop with `AudioBufferSourceNode.loop = true`
 and set `loopStart`/`loopEnd` from `loops.json` as a guard against decoders that keep padding.
 
-Spectrograms of the v2 mix and of the hall stem are in `studio/previews/sound/`.
+Spectrograms of the v4 film mix and of the v4 hall bed are in `studio/previews/sound/`.

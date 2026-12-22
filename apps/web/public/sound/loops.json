@@ -20,8 +20,8 @@
    "loopStart": 0.0,
    "loopEnd": 40.0,
    "rms_dbfs": -39.5,
-   "loudness_lufs": -36.6,
-   "bytes": 133743
+   "loudness_lufs": -37.2,
+   "bytes": 136967
   },
   "hall": {
    "file": "hall.ogg",
@@ -31,8 +31,8 @@
    "loopStart": 0.0,
    "loopEnd": 60.0,
    "rms_dbfs": -44.5,
-   "loudness_lufs": -43.0,
-   "bytes": 225905
+   "loudness_lufs": -43.3,
+   "bytes": 220266
   }
  }
 }
