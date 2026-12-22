@@ -9,6 +9,8 @@ from .. import lib
 
 def apply(ctx):
     spec = ctx.shot.camera
+    if spec.get("projection") == "equirect":
+        return panorama(spec)
     data = bpy.data.cameras.new("AX_camera")
     data.sensor_fit = 'HORIZONTAL'
     data.sensor_width = 36.0
@@ -27,5 +29,26 @@ def apply(ctx):
         data.dof.aperture_fstop = fstop
         data.dof.aperture_blades = 9
         data.dof.focus_distance = spec.get("focus") or (Vector(spec.look_at) - Vector(spec.pos)).length
+    bpy.context.scene.camera = camera
+    return camera
+
+
+def panorama(spec):
+    """A full sphere (equirectangular) from the eye, kept level: the middle of the image
+    looks along look_at's compass direction and its horizon is the image's middle row.
+    The frame should be twice as wide as it is high (studio/scripts/tour.py sets it)."""
+    data = bpy.data.cameras.new("AX_camera")
+    data.type = 'PANO'
+    for owner in (data, getattr(data, "cycles", None)):   # moved from cycles to the camera in 4.x
+        try:
+            owner.panorama_type = 'EQUIRECTANGULAR'
+            break
+        except (AttributeError, TypeError):
+            continue
+    data.clip_start = 0.05
+    data.clip_end = 30000.0
+    camera = lib.add("AX_camera", data, "look", loc=spec.pos)
+    pos, target = Vector(spec.pos), Vector(spec.look_at)
+    lib.look_at(camera, (target.x, target.y, pos.z))
     bpy.context.scene.camera = camera
     return camera

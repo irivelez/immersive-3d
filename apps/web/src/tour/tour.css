@@ -1,0 +1,138 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #050505;
+  color: #f3efe6;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#tour { position: fixed; inset: 0; }
+
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+}
+#view:active { cursor: grabbing; }
+body[data-ready] #view { opacity: 1; }
+
+/* the rings on the floor that lead to the next and previous points */
+#spots { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.spot {
+  --size: 64px;
+  --flat: 0.5;
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* a generous hit area around a flat ring, centred on the ring */
+  width: calc(var(--size) + 16px);
+  height: max(48px, calc(var(--size) * var(--flat) + 20px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  will-change: transform;
+}
+.ring {
+  display: block;
+  flex: none;
+  width: var(--size);
+  height: calc(var(--size) * var(--flat));
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 252, 244, 0.82);
+  background: radial-gradient(closest-side, rgba(255, 250, 238, 0.04), rgba(255, 250, 238, 0.16));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22), 0 0 14px rgba(0, 0, 0, 0.28);
+  transition: border-color 160ms, background 160ms, transform 160ms;
+}
+.spot:hover .ring, .spot:focus-visible .ring {
+  border-color: #fff;
+  background: radial-gradient(closest-side, rgba(255, 250, 238, 0.12), rgba(255, 250, 238, 0.32));
+  transform: scale(1.08);
+}
+.spot:focus { outline: none; }
+.spot:focus-visible .ring { box-shadow: 0 0 0 3px rgba(255, 214, 140, 0.9); }
+.name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 2px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 12px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 160ms;
+  pointer-events: none;
+}
+.spot:hover .name, .spot:focus-visible .name { opacity: 1; }
+
+/* the one line of text */
+#line {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  right: 72px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: rgba(243, 239, 230, 0.78);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  user-select: none;
+}
+
+#gyro {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 1px solid rgba(255, 252, 244, 0.45);
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.35);
+  color: #f3efe6;
+  cursor: pointer;
+}
+#gyro[aria-pressed="true"] { background: rgba(243, 239, 230, 0.9); color: #111; }
+#gyro svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+
+#notice, .plain {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  max-width: min(80vw, 440px);
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+}
+
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #view, .ring, .name { transition: none; }
+}
