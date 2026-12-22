@@ -1037,7 +1037,13 @@ if __name__ == '__main__':
     import time
     from scipy.io import wavfile
 
-    out = '/Users/irina/AI-driven-OS/projects/immersive-3d/.scratch/sound/dev/voices'
+    # .scratch/sound/dev/voices of the project, also from a .scratch/wt/<name> worktree.
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    up = os.path.dirname(root)
+    if os.path.basename(up) == 'wt' and os.path.basename(os.path.dirname(up)) == '.scratch':
+        out = os.path.join(os.path.dirname(up), 'sound', 'dev', 'voices')
+    else:
+        out = os.path.join(root, '.scratch', 'sound', 'dev', 'voices')
     os.makedirs(out, exist_ok=True)
     jobs = [
         ('shout', lambda r, i: crew_call(r, 'shout', info=i), (1, 2, 3, 4)),
