@@ -123,14 +123,12 @@
   "delivered": [
     {
       "name": "arrival-v1",
-      "_doc": "The director's cut of 21:40, after the farm lost the sea and the hall's last 0.9 s when the Mac slept (19:14-21:34) and the budget ran out: it opens on the walk and ends inside the hall. studio/film/assemble.sh arrival-v1 144-674 with FADE_IN=0.5 FADE_OUT=0.75.",
+      "_doc": "The director's cut of 21:45, after the farm lost the sea and the hall's last 0.9 s when the Mac slept (19:14-21:34) and the budget ran out: it opens on the walk and ends inside the hall, with the doorway's black hold shortened to about 0.4 s. FADE_IN=0.5 FADE_OUT=0.75 SKIP=428-455 STRIP=180,244,314,384,489,549,599,649 studio/film/assemble.sh arrival-v1 144-674",
       "frames": [
         144,
         674
       ],
-      "start": 6.0,
-      "end": 28.125,
-      "duration": 22.125,
+      "duration": 20.958,
       "fade_in_frames": 12,
       "fade_out_frames": 18,
       "sound": {
@@ -139,12 +137,22 @@
         "from": 6.0,
         "to": 28.125,
         "fade_in": 0.5,
-        "fade_out": 0.75
+        "fade_out": 0.75,
+        "skip": [
+          17.833,
+          19.0
+        ],
+        "crossfade": "0.4 s equal-power (qsin), centred on the join"
       },
       "files": [
         ".scratch/film/arrival-v1.mp4",
         ".scratch/film/arrival-v1-silent.mp4"
-      ]
+      ],
+      "skip": [
+        428,
+        455
+      ],
+      "count": 503
     }
   ]
 }
