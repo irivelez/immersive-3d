@@ -9,7 +9,8 @@
   "private": true,
   "scripts": {
     "dev": "vite", "build": "vite build --base=./", "offline": "npm run build && node offline.mjs",
-    "dev:monumental": "vite --config vite.monumental.mjs", "build:monumental": "vite build --config vite.monumental.mjs"
+    "dev:monumental": "vite --config vite.monumental.mjs", "build:monumental": "vite build --config vite.monumental.mjs",
+    "dev:tour": "vite --config vite.tour.mjs", "build:tour": "vite build --config vite.tour.mjs"
   },
   "type": "module"
 }

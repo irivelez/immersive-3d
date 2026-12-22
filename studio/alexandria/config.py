@@ -37,6 +37,10 @@ def load_json(path):
 
 D = load_json(STUDIO / "dimensions.json")
 SHOTS = load_json(STUDIO / "shots" / "shots.json")
+# Other shot files kept by their own teams; their keys starting with "_" are notes.
+for _extra in ("tour.json",):
+    if (STUDIO / "shots" / _extra).exists():
+        SHOTS.update({k: v for k, v in load_json(STUDIO / "shots" / _extra).items() if not k.startswith("_")})
 
 # The frame is 3840 x 2160 times `scale`.
 #   draft   640 x 360   runs on a CPU in well under a minute; no haze

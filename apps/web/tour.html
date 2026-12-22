@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Alejandría · look around the Library</title>
+</head>
+<body>
+<main id="tour">
+  <canvas id="view" tabindex="0" aria-label="Panorama of the Library of Alexandria. Drag or use the arrow keys to look around."></canvas>
+  <div id="spots"></div>
+  <p id="line">Rendered in Cycles · look around at <span id="count">ten points</span> · free walking comes with the real-time build</p>
+  <button id="gyro" type="button" aria-pressed="false" aria-label="Look around by turning the phone" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3 9a9 9 0 0 0 0 6M21 9a9 9 0 0 1 0 6"/></svg>
+  </button>
+  <p id="status" class="hidden-text" aria-live="polite"></p>
+  <p id="notice" role="alert" hidden></p>
+  <noscript><p class="plain">This tour needs JavaScript and WebGL 2.</p></noscript>
+</main>
+<script type="module" src="./src/tour/main.ts"></script>
+</body>
+</html>
