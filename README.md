@@ -9,6 +9,13 @@ A first-person visit to an imagined Library of Alexandria. Enter the hall, stand
 - [Daylight and surfaces](docs/daylight-study.md) explains the lighting model, study controls and how to regenerate the static assets.
 - **The cinematic build in progress:** the [creative brief](docs/production/BRIEF.md), the [look bible](docs/production/m0/frames/README.md), and the [handoff](docs/production/HANDOFF.md) that lets any agent lead the work from a clean checkout, with its [GPU budget](docs/production/BUDGET.md).
 
+## M1 bay study
+
+The [36 m comparison](docs/production/m1/README.md) shows the new hall in
+Cycles and WebGL. Follow [the separate bake and walk instructions](docs/production/m1/reproduction.md)
+to build `bay.html`, run its checks, or restore an earlier export. The large
+maps stay outside version control. The offline visit above is unchanged.
+
 ## Work in the prepared checkout
 
 Use the version in [`.node-version`](.node-version) with the matching existing workspaces and Playwright Chromium. Run commands from the repository root.

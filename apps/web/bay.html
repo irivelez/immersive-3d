@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#15120f">
+    <link rel="icon" href="data:,">
+    <title>Alexandria · The Great Hall</title>
+    <style>
+      :root { --gold: #ffedc7; color-scheme: dark; background: #15120f; color: var(--gold) }
+      body { margin: 0; overflow: hidden }
+      canvas { display: block; width: 100vw; height: 100dvh; cursor: grab }
+      canvas:active { cursor: grabbing }
+      #status { position: absolute; inset: 0; display: grid; place-content: center;
+        text-align: center; padding: 2rem; font: 1.1rem/1.6 Georgia, serif; letter-spacing: .04em }
+      #status[hidden] { display: none }
+    </style>
+  </head>
+  <body>
+    <canvas id="view" tabindex="0" aria-label="Great hall. WASD to walk, arrows to walk or turn, drag to look, Home to level."></canvas>
+    <div id="stick" hidden aria-hidden="true"><span></span></div>
+    <div id="status" role="status">Entering the great hall…</div>
+    <script type="module" src="./src/bay/main.ts"></script>
+  </body>
+</html>
