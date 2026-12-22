@@ -540,11 +540,11 @@ def loops_v4():
 
 
 def stems_v4():
-    """48 kHz 24-bit stems of v4: the three beds (seamless) and the threshold, cut from the passed
-    film mix (12-26 s, the door at 6 s into the stem)."""
+    """48 kHz 24-bit stems of v4: the three seamless beds (the lossless masters of the browser
+    loops) and the threshold, cut from the passed film mix (12-26 s; the door is 6 s in)."""
     out = os.path.join(SCRATCH, 'sound', 'stems')
     os.makedirs(out, exist_ok=True)
-    beds = v4_beds(seed=51)
+    beds = v4_beds()  # the same beds as the loops: these are their lossless masters
     for name in ('harbour', 'walk', 'hall'):
         write24(os.path.join(out, f'{name}.wav'), beds[name])
         report(f'stem {name}', beds[name])

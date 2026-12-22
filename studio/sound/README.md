@@ -44,8 +44,8 @@ Neon's verdict on the v4 film mix was "Yes … ready to accompany the film tonig
   | Walk | 40 s | -39.5 |
   | Hall | 60 s | -44.5 |
 
-- **Stems** (`render.stems_v4`): the three beds, plus the threshold cut from the passed film mix
-  (12–26 s; the door is 6 s into the stem).
+- **Stems** (`render.stems_v4`): the three beds (the lossless masters of the loops), plus the
+  threshold cut from the passed film mix (12–26 s; the door is 6 s into the stem).
 
 The older renderers stay for reference only: `film-v2`, `stems-v2` and `loops-v3`.
 
