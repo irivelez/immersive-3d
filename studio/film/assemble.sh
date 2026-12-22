@@ -59,14 +59,20 @@ PY
 
 start=$(python3 -c "print($first / $fps)")
 duration=$(python3 -c "print($count / $fps)")
-# fades: the film's own fade in and out when the span reaches them, else a short one so a
-# partial cut does not start or end on a hard edge
-fades=$(python3 -c "
+# fades: the film's own fade in and out where the span reaches them, else 0.5 s so a partial
+# span does not start or end on a hard edge (FADE_IN, FADE_OUT override), and the sound fades with
+# the picture there. At the
+# film's own ends the mix carries its fades and only a 50 ms guard is added.
+read -r fades afin afout < <(python3 -c "
+import os
 first, last, fps = $first, $last, $fps
-fin = $fade_in if first == 0 else 0.5
+fin = $fade_in if first == 0 else float(os.environ.get('FADE_IN', 0.5))
 end = (last + 1) / fps
-fout = ($fade_out_end - $fade_out_start) if last + 1 == $total else 0.5
-print(f'fade=t=in:st=0:d={fin},fade=t=out:st={end - first / fps - fout:.4f}:d={fout}')")
+fout = ($fade_out_end - $fade_out_start) if last + 1 == $total else float(os.environ.get('FADE_OUT', 0.5))
+afin = 0.05 if first == 0 else fin
+afout = 0.05 if last + 1 == $total else fout
+k = round(fout * fps)                    # the fade's frames, the last of them black
+print(f'fade=t=in:st=0:d={fin},fade=t=out:st={(last - first + 1 - k) / fps:.4f}:d={(k - 1) / fps:.4f}', afin, afout)")
 colour="scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv"
 mixes=("$film/sound/arrival-mix.wav" "$film/sound/arrival-mix.m4a")
 if [[ -n "${SOUND:-}" ]]; then
@@ -82,7 +88,7 @@ for candidate in ${mixes[@]+"${mixes[@]}"}; do
 done
 sound=(-an)
 if (( ${#audio[@]} )); then
-  sound=(-map 0:v -map 1:a -c:a aac -b:a 256k -af "afade=t=in:st=0:d=0.05,afade=t=out:st=$(python3 -c "print($duration - 0.05)"):d=0.05")
+  sound=(-map 0:v -map 1:a -c:a aac -b:a 256k -af "afade=t=in:st=0:d=$afin,afade=t=out:st=$(python3 -c "print($duration - $afout)"):d=$afout")
   echo "sound: ${audio[5]}"
 fi
 tags=(-color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv)

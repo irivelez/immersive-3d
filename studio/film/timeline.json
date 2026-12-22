@@ -119,5 +119,32 @@
       "_doc": "Hidden cut in the dark of the doorway: the picture sinks to black from 17.0 to 18.0, stays black to about 19.0, and the hall opens up from 19.0 to 20.6 as the exposure adjusts. Treat 3 and 4 as one continuous move: carry the sound through, e.g. a crossfade from outside air to the hall's room tone over 17.5 to 19.0."
     }
   ],
-  "_changes": "v2 (16:40): 29 s instead of 40, after the farm lost the first full render. Each segment now starts part-way into its v1 move: the sea 2 s in (6 s), the walk 2 s in (6 s), the steps 1 s in (6 s), the hall 1 s in (11 s); 'up' is cut, so the film ends on the hall reveal."
+  "_changes": "v2 (16:40): 29 s instead of 40, after the farm lost the first full render. Each segment now starts part-way into its v1 move: the sea 2 s in (6 s), the walk 2 s in (6 s), the steps 1 s in (6 s), the hall 1 s in (11 s); 'up' is cut, so the film ends on the hall reveal.",
+  "delivered": [
+    {
+      "name": "arrival-v1",
+      "_doc": "The director's cut of 21:40, after the farm lost the sea and the hall's last 0.9 s when the Mac slept (19:14-21:34) and the budget ran out: it opens on the walk and ends inside the hall. studio/film/assemble.sh arrival-v1 144-674 with FADE_IN=0.5 FADE_OUT=0.75.",
+      "frames": [
+        144,
+        674
+      ],
+      "start": 6.0,
+      "end": 28.125,
+      "duration": 22.125,
+      "fade_in_frames": 12,
+      "fade_out_frames": 18,
+      "sound": {
+        "mix": "arrival-mix v4 (ax-sound), passed by Neon",
+        "wav_md5": "7ad86a5302e724f37d0ff4c54c2920ef",
+        "from": 6.0,
+        "to": 28.125,
+        "fade_in": 0.5,
+        "fade_out": 0.75
+      },
+      "files": [
+        ".scratch/film/arrival-v1.mp4",
+        ".scratch/film/arrival-v1-silent.mp4"
+      ]
+    }
+  ]
 }
