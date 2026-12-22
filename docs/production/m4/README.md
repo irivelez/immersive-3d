@@ -4,6 +4,7 @@
 
 - [Tiers](#tiers): one module every entry imports, with `?tier=` and a capability probe.
 - [Offline package and the size of each tier](offline.md).
+- [First frame in 2.5 s and 3.5 s](first-frame.md): what the bay changes to get there.
 - [Measuring an entry](../../../scripts/benchmark/README.md#measuring-an-entry-m4): `scripts/benchmark/measure.mjs`, and `?meter` for a physical device.
 - [Device test](device-test.md): the owner's checklist.
 
@@ -65,6 +66,6 @@ Every run here is the agent's own. None is an M4 result.
 | Greybox, desktop profile, loopback | Chrome 159 headless, Apple M2 through Metal: hardware, on a machine shared with fifteen agents | 7.3 s, fresh profile | 57.9 fps, p90 16.7 ms | 0.15 MB |
 | Visit, desktop profile, loopback | Chromium headless, SwiftShader: **software-rendered** | 2.3 s (`alex:interactive`) | not meaningful | 0.49 MB |
 
-1. **The bay's first frame is too heavy for the targets.** It waits for all six page meshes and previews: 25.9 MB in the newest manifest. That is about 10 s at the desktop profile's 20 Mbps and 51 s at the phone's 4 Mbps, against 2.5 s and 3.5 s. Both ceilings are met. See [offline.md](offline.md#the-bay-misses-the-first-frame-target) for what would fix it.
+1. **The bay's first frame is too heavy for the targets.** It waits for all six page meshes and previews: 25.9 MB in the newest manifest. That is about 10 s at the desktop profile's 20 Mbps and 51 s at the phone's 4 Mbps, against 2.5 s and 3.5 s. Both ceilings are met. [first-frame.md](first-frame.md) gives the plan: page proxies of about 4.9 MB on desktop and 1.4 MB on the phone.
 2. **A cold real GPU starts slowly.** On the M2 in a fresh Chrome profile, the greybox's script arrived at 0.24 s and its first frame at 7.3 s. Under SwiftShader it took 0.3 s. Context creation and Metal shader compilation dominate on a cold cache, and a first-time visitor has a cold cache. The device test compares a first open with a reload.
 3. **Software numbers are labelled.** Every run whose renderer matches SwiftShader, llvmpipe or WARP says `software-rendered: not a device measurement`. That covers every headless run on CI.

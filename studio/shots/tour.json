@@ -1,0 +1,121 @@
+{
+  "_doc": "The look-around tour (apps/web/tour.html): ten points along the visitor's route, in route order, each a full-sphere panorama from a person's eye (1.6 m above the floor they stand on). Same keys as shots.json; camera.projection 'equirect' makes the camera a level panorama whose middle looks along look_at's compass direction (focal and shift do not apply; the sea and the people are built all round it). Render with studio/scripts/tour.py, which makes the frame 2:1. label names the point in its rings ('Walk to the quay'). view.look_at (optional) is where the page first looks when the tour opens at that point. finish: no fringe, vignette or grain in a panorama (the page adds its own grain).",
+  "P01_deck": {
+    "title": "On deck in the Great Harbour",
+    "label": "the ship",
+    "modules": ["harbour", "approach", "hall"],
+    "sun": "arrival",
+    "haze": 0.00018,
+    "haze_where": "site",
+    "camera": {"projection": "equirect", "pos": [709.5, -1861.2, -1.2], "look_at": [0.0, -239.0, -1.2]},
+    "view": {"look_at": [513.0, -1648.0, 40.0]},
+    "exposure_bias": 0.0,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P02_quay": {
+    "title": "The quay",
+    "label": "the quay",
+    "modules": ["harbour", "approach", "hall"],
+    "sun": {"elevation": 10.0, "azimuth": 68.5},
+    "haze": 0.0002,
+    "haze_where": "site",
+    "camera": {"projection": "equirect", "pos": [0.0, -226.0, -1.9], "look_at": [0.0, 0.0, -1.9]},
+    "exposure_bias": 0.0,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P03_walk": {
+    "title": "The colonnaded walk",
+    "label": "the colonnaded walk",
+    "modules": ["approach", "hall", "harbour"],
+    "sun": "walk",
+    "haze": 0.0002,
+    "haze_where": "site",
+    "camera": {"projection": "equirect", "pos": [-1.5, -136.0, -0.8], "look_at": [-1.5, 0.0, -0.8]},
+    "exposure_bias": 0.0,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P04_forecourt": {
+    "title": "The forecourt",
+    "label": "the forecourt",
+    "modules": ["approach", "hall", "harbour"],
+    "sun": "forecourt",
+    "haze": 0.0002,
+    "haze_where": "site",
+    "camera": {"projection": "equirect", "pos": [-3.0, -52.0, -0.8], "look_at": [-3.0, 0.0, -0.8]},
+    "view": {"look_at": [0.0, -12.0, 12.0]},
+    "exposure_bias": 0.0,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P05_porch": {
+    "title": "The porch, at the great door",
+    "label": "the porch",
+    "modules": ["approach", "hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "camera": {"projection": "equirect", "pos": [0.8, -9.5, 1.6], "look_at": [0.8, 60.0, 1.6]},
+    "view": {"look_at": [0.8, 30.0, 6.0]},
+    "white_balance": 8200,
+    "exposure_bias": -0.5,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P06_inside": {
+    "title": "Inside the door",
+    "label": "the hall, just inside the door",
+    "modules": ["approach", "hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "camera": {"projection": "equirect", "pos": [1.2, 5.0, 1.6], "look_at": [1.2, 95.0, 1.6]},
+    "view": {"look_at": [1.2, 95.0, 9.0]},
+    "white_balance": 8200,
+    "exposure_bias": -1.0,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P07_nave": {
+    "title": "Mid-nave, under the clerestory",
+    "label": "the middle of the nave",
+    "modules": ["approach", "hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "camera": {"projection": "equirect", "pos": [-1.2, 76.0, 1.6], "look_at": [-1.2, 160.0, 1.6]},
+    "view": {"look_at": [-1.2, 110.0, 16.0]},
+    "white_balance": 8200,
+    "exposure_bias": -1.0,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P08_stacks": {
+    "title": "An aisle among the stacks",
+    "label": "the stacks",
+    "modules": ["approach", "hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "camera": {"projection": "equirect", "pos": [11.2, 66.0, 1.6], "look_at": [11.2, 160.0, 1.6]},
+    "view": {"look_at": [15.8, 84.0, 5.0]},
+    "white_balance": 8200,
+    "exposure_bias": -1.2,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P09_gallery": {
+    "title": "The upper gallery, over the reading floor",
+    "label": "the upper gallery",
+    "modules": ["approach", "hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "camera": {"projection": "equirect", "pos": [-14.9, 46.0, 15.8], "look_at": [-14.9, 160.0, 15.8]},
+    "view": {"look_at": [5.0, 108.0, 1.5]},
+    "white_balance": 8200,
+    "exposure_bias": -1.8,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  },
+  "P10_shrine": {
+    "title": "The far end, at the shrine of the Muses",
+    "label": "the shrine of the Muses",
+    "modules": ["approach", "hall", "dressing", "people"],
+    "sun": "hall",
+    "haze": 0.0025, "haze_anisotropy": 0.6,
+    "camera": {"projection": "equirect", "pos": [-2.5, 146.5, 1.6], "look_at": [-2.5, 200.0, 1.6]},
+    "view": {"look_at": [0.0, 162.0, 14.0]},
+    "white_balance": 8200,
+    "exposure_bias": -1.0,
+    "finish": {"fringe": 0.0, "vignette": 0.0, "grain": 0.0}
+  }
+}

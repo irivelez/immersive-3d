@@ -34,7 +34,7 @@ DEFAULTS = dict(
     blockvar=0.08, blockhue=0.035, joint_dark=0.45, jitter=0.0, odd=0.0, bedding=0.0, stains=0.0,
     normal=0.5, grain_small=2.8, clusters=0.0, soften=0.0, soft_edge=0.0, dull=0.0, vast=0.0, batches=0.0, aisle_dark=0.0, veins=0.0, grime_tint=None, tooling=0.0,
     blockrough=0.05, broad=0.0, grain_dir=None, handrub=None, path_rough=0.22, facets=0.16, floor_reach=0.7,
-    pits=0.0,
+    pits=0.0, edge_dirt=0.0, path_dark=0.05,
 )
 
 RECIPES = {
@@ -71,12 +71,15 @@ RECIPES = {
                           bevel=None, blockvar=0.08, blockhue=0.04, joint_dark=0.5, jitter=0.0015, odd=0.1,
                           stains=0.1, normal=0.0, vast=0.12, batches=0.06, aisle_dark=0.1, blockrough=0.06),
     # approach paving: Alexandria's local stone, a fairly uniform cream oolitic limestone. Isotropic
-    # mottling and fine pores, stone to stone tone, polish where feet pass, a little dust. Procedural:
-    # the boulder scan's streaks ran along each long stone and read as wooden decking in S3.
-    "paving_limestone": dict(target=(0.36, 0.31, 0.24), rough=0.8, rough_var=0.08, grain=2.6, grain_amp=0.16,
-                             relief=0.0005, joints="paving", grime=0.3, dust=0.3, macro=0.08, bevel=None,
-                             normal=0.0, vast=0.1, batches=0.05, blockvar=0.05, blockhue=0.01, pits=1.0,
-                             polish=0.5, path_rough=0.58),
+    # mottling and fine pores; each stone +/-12 % in value and a little warmer or cooler; dirt worked
+    # into the joints and gathered at the foot of steps and column bases; a slightly darker, polished
+    # track down the middle; a little dust. Procedural: the boulder scan's streaks ran along each long
+    # stone and read as wooden decking in S3.
+    "paving_limestone": dict(target=(0.36, 0.31, 0.24), rough=0.8, rough_var=0.08, grain=2.6, grain_amp=0.22,
+                             relief=0.0005, joints="paving", grime=0.7, grime_dist=0.3,
+                             grime_tint=(0.2, 0.16, 0.11), edge_dirt=0.35, dust=0.3, macro=0.08, bevel=None,
+                             normal=0.0, vast=0.1, batches=0.05, blockvar=0.12, blockhue=0.03, pits=1.0,
+                             polish=0.7, path_rough=0.45, path_dark=0.1),
     # The red dado and plinths: a dark, fine-grained red stone like Egyptian porphyry, a deep
     # purple-red ground (albedo about 0.05) with a few small pinkish feldspar crystals of 2-8 mm, so that
     # from a few metres it reads as one dark red stone, not a speckled counter top. Polished,
@@ -165,7 +168,7 @@ def build(material, name, colour, roughness, metallic, scans_allowed=True):
         spec["asset"] = None
     off = switched_off()
     if "nogrime" in off:
-        spec.update(grime=0.0, dust=0.0, floor_grime=0.0, stains=0.0)
+        spec.update(grime=0.0, dust=0.0, floor_grime=0.0, stains=0.0, edge_dirt=0.0)
     if "nobump" in off:
         spec.update(relief=0.0, normal=0.0, tooling=0.0, bevel=None)
     if "nosss" in off:
@@ -415,6 +418,11 @@ def layered(g, spec):
             colour = g.vlerp(colour, spec["grime_tint"], g.mul(occl, 0.35 * spec["grime"]))
         colour = g.vscale(colour, g.madd(occl, -0.45 * spec["grime"], 1.0))
         rough = g.madd(occl, 0.12 * spec["grime"], rough)
+    if spec["edge_dirt"]:                                  # dirt worked into and along the joints of
+        turn = g.sub(1.0, g.vmath('DOT_PRODUCT', g.bevel(0.025), g.normal()))   # modelled blocks: where
+        band = g.smooth(0.003, 0.06, turn)                 # a rounded normal turns away near an arris
+        colour = g.vscale(colour, g.madd(band, -spec["edge_dirt"], 1.0))
+        rough = g.madd(band, 0.1, rough)
     if spec["floor_grime"]:                                # splash and scuff along the floor
         z = g.split(g.world())[2]
         band = g.mul(g.sub(1.0, g.smooth(0.05, spec["floor_reach"], g.madd(g.noise(g.world(), 1.3), 0.35, z))),
@@ -426,7 +434,7 @@ def layered(g, spec):
         path = g.mul(path, g.madd(g.noise(g.world(), 0.35, detail=2.0), 0.6, 0.7))
         rough = g.lerp(rough, spec["path_rough"], g.mul(g.clamp01(path), spec["polish"]))
         rough = g.madd(g.noise(g.world(), 6.0, detail=3.0), 0.08, g.sub(rough, 0.04))   # scuffs
-        colour = g.vscale(colour, g.madd(path, -0.05, 1.0))
+        colour = g.vscale(colour, g.madd(path, -spec["path_dark"], 1.0))
     if spec["dust"]:                                       # dust settles on what faces up
         up = g.smooth(0.55, 0.95, nz)
         if spec["dust_where"] == "edges":                  # floors: only where nobody walks
