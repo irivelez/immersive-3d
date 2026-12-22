@@ -332,8 +332,8 @@ def film_quiet(arg=None, levels=(-22.5, -27.8, -28.5), v=4):
         room *= db(-44.5 - rms(room[:, win(door + 2.0, dur - 1.0)]))
     else:
         room *= db(levels[2] - scenes.loudness(room[:, win(door + 2.0, dur - 1.0)]))
-    v = np.clip((t - (door - 0.5)) / 1.5, 0, 1)
-    mix = porch * np.cos(v * np.pi / 2) + room * np.sin(v * np.pi / 2)
+    xf = np.clip((t - (door - 0.5)) / 1.5, 0, 1)
+    mix = porch * np.cos(xf * np.pi / 2) + room * np.sin(xf * np.pi / 2)
     mix = mix[:, int(pre * SR):int(pre * SR) + n]
     tt = np.arange(n) / SR
     fi = float(tl.get('fade_in', {}).get('end', 1.0))
